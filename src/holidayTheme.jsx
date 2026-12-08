@@ -1,5 +1,7 @@
-// Homeroom holiday touches: string lights under the top bar, falling snow
-// and a snow cap on the Teacher's Desk.
+// Homeroom holiday touches: string lights under the top bar, falling snow,
+// a snow cap on the Teacher's Desk, and peppermint touches on the feed
+// (photo rings, a moving candy stripe on the composer, a candy-striped liked
+// heart, Tip/Question tags shaped like gift tags on a string).
 // Only shows in the holiday season (Dec 1 to Jan 6), so it switches itself
 // off in January with no code change.
 
@@ -95,6 +97,23 @@ export const HOLIDAY_CSS = `
 .gc-sec-tab .hol-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #E5502F; margin-right: 6px; vertical-align: 1px;
   box-shadow: 0 0 8px 2px rgba(229,80,47,0.55); animation: hol-twinkle 3s ease-in-out infinite; }
 
+/* Peppermint touches on the Homeroom feed (CommunityFeed adds .cm-holiday) */
+@keyframes hol-candy { from { background-position: 0 0, 0 0; } to { background-position: 0 0, 28.28px 0; } }
+.cm-holiday .cm-composer::before { display: block; height: 5px; z-index: 1;
+  background: linear-gradient(180deg, rgba(255,255,255,0.45), rgba(255,255,255,0) 55%, rgba(120,10,30,0.10)),
+              repeating-linear-gradient(-45deg, #C8304B 0 5px, #fff 5px 10px);
+  animation: hol-candy 2.4s linear infinite; }
+.hol-pep { display: inline-flex; flex-shrink: 0; padding: 2.5px; border-radius: 50%;
+  background: repeating-conic-gradient(#C8304B 0 22.5deg, #fff 22.5deg 45deg); box-shadow: 0 1px 3px rgba(200,48,75,0.25); }
+.hol-pep > .cm-avatar { width: 36px; height: 36px; }
+.cm-holiday .cm-action-btn.is-liked { border: 2px solid transparent; padding: 4px 10px; color: #C8304B;
+  background: linear-gradient(#FBE3E7, #FBE3E7) padding-box, repeating-linear-gradient(-45deg, #C8304B 0 4px, #fff 4px 8px) border-box; }
+.cm-holiday .hol-twine { margin-left: auto; align-self: flex-start; margin-top: 4px; width: 13px; height: 9px; flex-shrink: 0;
+  border: 1.2px solid #C9A27A; border-right: none; border-bottom: none; border-radius: 9px 0 0 0; }
+.cm-holiday .hol-twine + .cm-post-tag { margin-left: -4px; border-radius: 0 6px 6px 0; padding: 3px 11px 3px 17px;
+  clip-path: polygon(7px 0, 100% 0, 100% 100%, 7px 100%, 0 50%);
+  background-image: radial-gradient(circle at 9px 50%, #fff 2px, transparent 2.6px); }
+
 @media (max-width: 720px) {
   .hol-garland { left: 18px; right: 18px; }
   .hol-swag:nth-child(n+7) { display: none; }
@@ -102,6 +121,6 @@ export const HOLIDAY_CSS = `
 }
 @media (prefers-reduced-motion: reduce) {
   .hol-snow { display: none; }
-  .hol-bulb, .gc-sec-tab .hol-dot { animation: none; }
+  .hol-bulb, .gc-sec-tab .hol-dot, .cm-holiday .cm-composer::before { animation: none; }
 }
 `;

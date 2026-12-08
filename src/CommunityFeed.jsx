@@ -222,12 +222,14 @@ function postTypeMeta(key) {
   return POST_TYPES.find((t) => t.key === key) || null;
 }
 
-function Avatar({ name, email, size, src }) {
-  return (
+function Avatar({ name, email, size, src, ring }) {
+  const circle = (
     <div className={`cm-avatar${size ? ` cm-avatar--${size}` : ""}${src ? " cm-avatar--photo" : ""}`} style={{ background: src ? "transparent" : avatarHue(email) }}>
       {src ? <img src={src} alt="" /> : initials(name, email)}
     </div>
   );
+  // Holiday: a peppermint-swirl ring around the photo.
+  return ring ? <span className="hol-pep">{circle}</span> : circle;
 }
 
 // Self-contained Community feed (banner, stats, composer, posts) -- shared by
@@ -714,7 +716,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
     : unhiddenPosts;
 
   return (
-    <div className="cmf-shell">
+    <div className={`cmf-shell${holiday ? " cm-holiday" : ""}`}>
       <style>{CSS}</style>
       {profile?.company_id && !authorId && (
         <div className="cm-scope-switch">
@@ -749,7 +751,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
           {!(composerOpen || draft || attachedLesson || uploadedImage || uploadedFile) ? (
             <div className="cm-composer cm-composer--closed" ref={composerRef}>
               <div className="cm-cl-top">
-                <Avatar name={myName} email={user.email} src={profile?.avatar_url || null} />
+                <Avatar name={myName} email={user.email} src={profile?.avatar_url || null} ring={holiday} />
                 <button type="button" className="cm-cl-fake" onClick={() => openComposer(null)}>
                   What's on your mind{holiday ? " this holiday season" : ""}{myName ? `, ${myName}` : ""}?
                 </button>
@@ -767,7 +769,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
           ) : (
             <div className="cm-composer cm-composer--open" ref={composerRef}>
               <div className="cm-co-head">
-                <Avatar name={myName} email={user.email} src={profile?.avatar_url || null} />
+                <Avatar name={myName} email={user.email} src={profile?.avatar_url || null} ring={holiday} />
                 <h3 className="cm-co-title">Create a post</h3>
                 <button type="button" className="cm-co-close" onClick={closeComposer} aria-label="Close"><CloseIcon /></button>
               </div>
@@ -894,7 +896,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
             return (
               <div className={`cm-post${p.id === focusPostId ? " is-focused" : ""}`} id={`cm-post-${p.id}`} key={p.id}>
                 <div className="cm-post-head">
-                  <Avatar name={nameFor(p.author_id, p.author_name)} email={p.author_email} size="sm" src={photoFor(p.author_id)} />
+                  <Avatar name={nameFor(p.author_id, p.author_name)} email={p.author_email} size="sm" src={photoFor(p.author_id)} ring={holiday} />
                   <div className="cm-post-headline">
                     {p.author_id ? (
                       <button type="button" className="cm-post-author cm-post-author--link" onClick={() => navigate(`/library/teacher/${p.author_id}`)}>
@@ -912,6 +914,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
                     <span className="cm-post-time">{timeAgo(p.created_at)}</span>
                     {p.edited_at && <span className="cm-edited" title="This post was edited">edited</span>}
                     {authorId && pinnedPostId === p.id && <span className="cm-pinned-tag">Pinned</span>}
+                    {type && holiday && <span className="hol-twine" aria-hidden="true" />}
                     {type && (
                       <span className={`cm-post-tag cm-post-tag--${type.key}`}>
                         <type.Icon />
