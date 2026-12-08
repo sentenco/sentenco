@@ -39,6 +39,9 @@ function planBanner(planInfo, isOwner) {
       sub: `Pro+ access ends ${fmtDate(planInfo.endsAt)}.`, bar: Math.min(100, Math.max(6, Math.round(((7 - days) / 7) * 100))), cta: "See plans",
     };
   }
+  if (planInfo.source === "pending") {
+    return { tone: "pro", chip: planName, line: "Checking your payment", sub: `On while we check, until ${fmtDate(planInfo.endsAt)}.`, bar: null, cta: "See payment" };
+  }
   if (planInfo.source === "grant") {
     return { tone: "pro", chip: planName, line: "Free access", sub: `Ends ${fmtDate(planInfo.endsAt)} (${days} ${days === 1 ? "day" : "days"} left).`, bar: null, cta: "Plans and codes" };
   }

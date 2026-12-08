@@ -1587,6 +1587,14 @@ export default function Library() {
       navigate("/library/admin/access");
       return;
     }
+    if (n.type === "qr_payment") {
+      navigate("/library/admin/payments");
+      return;
+    }
+    if (n.type.startsWith("payment_")) {
+      navigate("/library/subscription");
+      return;
+    }
     if (["connect_request", "connect_accepted", "new_follower"].includes(n.type) && n.actor_id) {
       navigate(`/library/teacher/${n.actor_id}`);
       return;

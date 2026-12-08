@@ -32,7 +32,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   // What the user can currently use, from the database function my_plan():
-  // { plan, source: "base"|"trial"|"grant"|"paid"|"owner", endsAt, trialAvailable }
+  // { plan, source: "base"|"trial"|"grant"|"paid"|"pending"|"owner", endsAt, trialAvailable }
   const [planInfo, setPlanInfo] = useState({ plan: "free", source: "none", endsAt: null, trialAvailable: false });
   const plan = planInfo.plan;
   // False until the plan for the current account has been looked up, so a gate

@@ -1,7 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "./AuthContext";
 import { supabase } from "./supabaseClient";
 import AuthForm from "./AuthForm";
+import QrPayDialog from "./QrPayDialog";
+
+// How teachers pay: "qr" = scan the Sentenco Maya QR, then the owner checks (sql/qr_payments.sql).
+// "checkout" = Maya Checkout (api/maya-checkout.js), once Maya gives live API keys.
+const PAY_WITH = "qr";
 
 function CheckIcon() {
   return (
@@ -125,6 +130,9 @@ function AccessPanel({ onNotice }) {
   } else if (planInfo.notSetUp) {
     headline = "Free trials are opening soon";
     sub = "We're setting up beta access. Check back in a little while.";
+  } else if (planInfo.source === "pending" && planInfo.endsAt) {
+    headline = `${PLAN_NAMES[plan]} is on while we check your payment`;
+    sub = `Everything in ${PLAN_NAMES[plan]} is unlocked until ${niceDate(planInfo.endsAt)}. When your payment is confirmed, your full pass starts from the day you paid.`;
   } else if (planInfo.source === "paid" && planInfo.endsAt) {
     headline = `${PLAN_NAMES[plan]} is active`;
     sub = `Paid until ${niceDate(planInfo.endsAt)} (${daysLeft(planInfo.endsAt)} day${daysLeft(planInfo.endsAt) === 1 ? "" : "s"} left). Buy another pass any time: it starts when this one ends.`;
@@ -150,7 +158,7 @@ function AccessPanel({ onNotice }) {
   return (
     <div className="sub-rib">
       <div className="sub-rib-text">
-        <p className="sub-rib-eyebrow">{planInfo.source === "paid" ? "Your plan" : active ? (planInfo.source === "trial" ? "Free trial" : "Free access") : "Beta access"}</p>
+        <p className="sub-rib-eyebrow">{planInfo.source === "paid" || planInfo.source === "pending" ? "Your plan" : active ? (planInfo.source === "trial" ? "Free trial" : "Free access") : "Beta access"}</p>
         <h3 className="sub-rib-title">{headline}</h3>
         <p className="sub-rib-sub">{sub}</p>
       </div>
@@ -199,12 +207,48 @@ async function callApi(path, body) {
   return { ok: res.ok, json };
 }
 
+// The teacher's latest QR payment: waiting, can't be found, confirmed or revoked.
+function QrPaymentStatus({ payment, onEdit }) {
+  if (!payment) return null;
+  const recent = payment.recent;
+  const label = `${PLAN_NAMES[payment.plan]}, ${payment.period === "year" ? "1 year" : "1 month"} (${peso(payment.amount)})`;
+  if (payment.review_status === "to_check") {
+    return (
+      <div className="sub-qr is-wait" role="status">
+        <div><b>Payment sent, we're checking it.</b> {label}.{payment.order_code ? ` Order ${payment.order_code}.` : ""} Reference {payment.reference_no}. We'll confirm it within 3 days.</div>
+        <button type="button" className="sub-qr-btn" onClick={onEdit}>Edit details</button>
+      </div>
+    );
+  }
+  if (payment.review_status === "cant_find") {
+    return (
+      <div className="sub-qr is-warn" role="alert">
+        <div><b>We couldn't find your payment.</b> Please check the reference number and the other details against your receipt. Your access stays on while you fix them.</div>
+        <button type="button" className="sub-qr-btn" onClick={onEdit}>Fix details</button>
+      </div>
+    );
+  }
+  if (payment.review_status === "revoked" && recent) {
+    return (
+      <div className="sub-qr is-warn" role="status">
+        <div><b>We couldn't confirm your payment</b> for {label}, so the access was turned off. If you did pay, message us with your receipt and we'll sort it out.</div>
+      </div>
+    );
+  }
+  if (payment.review_status === "confirmed" && recent) {
+    return <div className="sub-qr is-ok" role="status"><div><b>Payment confirmed.</b> {label}. Thank you!</div></div>;
+  }
+  return null;
+}
+
 export default function Subscription() {
   const { user, plan, planInfo, refreshPlan } = useAuth();
   const [period, setPeriod] = useState("month");
   const [notice, setNotice] = useState(null); // { kind: "ok" | "error" | "info", text }
   const [busyTier, setBusyTier] = useState(null);
   const [authMode, setAuthMode] = useState(null);
+  const [qrPay, setQrPay] = useState(null); // { plan, period, amount, existing? }
+  const [qrPayment, setQrPayment] = useState(null); // latest QR payment of this teacher
   const handled = useRef(false);
   const testMode = typeof window !== "undefined" && !/^(www\.)?sentenco\.com$/i.test(window.location.hostname);
 
@@ -239,8 +283,38 @@ export default function Subscription() {
     })();
   }, [user, refreshPlan]);
 
+  const fetchQrPayment = useCallback(() => {
+    if (!user) return Promise.resolve(null);
+    return supabase.from("payments")
+      .select("id, plan, period, amount, reference_no, claimed_paid_at, payer_name, payer_last4, review_status, reviewed_at, created_at, order_code")
+      .eq("user_id", user.id).eq("provider", "maya_qr")
+      .order("created_at", { ascending: false }).limit(1)
+      .then(({ data }) => {
+        const p = data?.[0];
+        // "recent" = checked or sent in the last 7 days (old confirmations stop showing).
+        return p ? { ...p, recent: Date.now() - new Date(p.reviewed_at || p.created_at).getTime() < 7 * 86400000 } : null;
+      });
+  }, [user]);
+  const loadQrPayment = () => fetchQrPayment().then(setQrPayment);
+  useEffect(() => {
+    let off = false;
+    fetchQrPayment().then((p) => { if (!off) setQrPayment(p); });
+    return () => { off = true; };
+  }, [fetchQrPayment]);
+
+  const waiting = user && qrPayment && (qrPayment.review_status === "to_check" || qrPayment.review_status === "cant_find");
+
   async function handleUpgrade(tier) {
     if (!user) { setAuthMode("signup"); return; }
+    if (PAY_WITH === "qr") {
+      if (waiting) {
+        setNotice({ kind: "info", text: "You already have a payment waiting to be checked. You can buy another pass once it's confirmed." });
+        return;
+      }
+      setNotice(null);
+      setQrPay({ plan: tier.key, period, amount: tier.price[period] });
+      return;
+    }
     setBusyTier(tier.key);
     setNotice(null);
     const { ok, json } = await callApi("/api/maya-checkout", { plan: tier.key, period });
@@ -265,6 +339,8 @@ export default function Subscription() {
         </div>
 
         <AccessPanel />
+
+        <QrPaymentStatus payment={user ? qrPayment : null} onEdit={() => setQrPay({ plan: qrPayment.plan, period: qrPayment.period, amount: qrPayment.amount, existing: qrPayment })} />
 
         {notice && (
           <div className={`sub-notice is-${notice.kind}`} role="status">
@@ -320,10 +396,17 @@ export default function Subscription() {
           })}
         </div>
 
-        <p className="sub-pay-note">
-          Pay on Maya's secure page with the Maya app, QR Ph (works with GCash and other banks) or a credit or debit card. Passes don't renew by themselves; we'll remind you before yours ends.
-          {testMode && <><br /><b>Test mode:</b> no real money moves here. Use Maya's test card 4123 4501 3100 1381, any name, 12/30, CVV 123, password mctest1.</>}
-        </p>
+        {PAY_WITH === "qr" ? (
+          <p className="sub-pay-note">
+            Pay by scanning our QR with GCash, Maya or your bank app. Your plan turns on as soon as you send your payment details, and we confirm the payment within 3 days. Passes don't renew by themselves; we'll remind you before yours ends.
+            {testMode && <><br /><b>Test mode:</b> payments sent here are marked Test and don't count as income.</>}
+          </p>
+        ) : (
+          <p className="sub-pay-note">
+            Pay on Maya's secure page with the Maya app, QR Ph (works with GCash and other banks) or a credit or debit card. Passes don't renew by themselves; we'll remind you before yours ends.
+            {testMode && <><br /><b>Test mode:</b> no real money moves here. Use Maya's test card 4123 4501 3100 1381, any name, 12/30, CVV 123, password mctest1.</>}
+          </p>
+        )}
 
         <p className="sub-legal-note">
           By subscribing you agree to our <a href="/library/legal/terms">Terms of Service</a> and{" "}
@@ -331,6 +414,13 @@ export default function Subscription() {
         </p>
       </div>
       {authMode && <AuthForm mode={authMode} onClose={() => setAuthMode(null)} />}
+      {qrPay && (
+        <QrPayDialog
+          plan={qrPay.plan} period={qrPay.period} amount={qrPay.amount} existing={qrPay.existing}
+          onClose={() => setQrPay(null)}
+          onDone={() => { refreshPlan(); loadQrPayment(); }}
+        />
+      )}
     </div>
   );
 }
@@ -425,6 +515,14 @@ const CSS = `
 .sub-tier.is-pro .sub-tier-cta { background: var(--coral); box-shadow: 0 10px 22px -10px rgba(255,107,74,0.75); }
 .sub-tier.is-pro .sub-tier-cta:hover:not(:disabled) { background: var(--coral-deep); }
 .sub-tier-cta:disabled { background: #F1F3F8; color: var(--muted); cursor: default; box-shadow: none; }
+
+.sub-qr { max-width: 780px; margin: -12px auto 22px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-radius: 18px; padding: 12px 14px 12px 16px; font-size: 13.5px; font-weight: 600; line-height: 1.5; }
+.sub-qr > div { flex: 1; min-width: 220px; }
+.sub-qr.is-wait { background: #EAF0FB; color: #2B3F6B; }
+.sub-qr.is-warn { background: #FFF1D6; color: #7A4B00; }
+.sub-qr.is-ok { background: #E3F5EA; color: #1F7A47; }
+.sub-qr-btn { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 13px; color: #fff; background: var(--navy); border: none; border-radius: 999px; padding: 9px 16px; cursor: pointer; white-space: nowrap; }
+.sub-qr-btn:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
 
 .sub-legal-note { text-align: center; font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 24px 0 0; }
 .sub-legal-note a { color: var(--ink); }
