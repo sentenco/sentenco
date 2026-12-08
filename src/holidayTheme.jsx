@@ -114,6 +114,13 @@ export const HOLIDAY_CSS = `
   clip-path: polygon(7px 0, 100% 0, 100% 100%, 7px 100%, 0 50%);
   background-image: radial-gradient(circle at 9px 50%, #fff 2px, transparent 2.6px); }
 
+/* Official Sentenco posts in the season: a peppermint ribbon on top, a warm tint, a red Official tag. */
+.cm-holiday .cm-post--brand { background: linear-gradient(180deg, #FFF6F3 0%, #fff 60%); box-shadow: 0 0 0 1.5px #F4C9D0, 0 12px 30px -18px rgba(200,48,75,0.45); }
+.cm-holiday .cm-post--brand::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: repeating-linear-gradient(-45deg, #C8304B 0 5px, #fff 5px 10px);
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% 5px no-repeat; mask: linear-gradient(#000 0 0) top / 100% 5px no-repeat; }
+.cm-holiday .cm-post--brand .cm-official-tag { background: #C8304B; }
+
 @media (max-width: 720px) {
   .hol-garland { left: 18px; right: 18px; }
   .hol-swag:nth-child(n+7) { display: none; }
