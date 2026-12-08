@@ -80,6 +80,8 @@ export default function HomeroomSearch({ query, navigate }) {
       }
       // Official posts show as Sentenco, not as the owner.
       postRows = postRows.map((r) => (r.as_brand ? { ...r, author_name: "Sentenco" } : r));
+      // Bold markers (**...**) are for the feed; search shows plain text.
+      postRows = postRows.map((r) => ({ ...r, content: String(r.content || "").replace(/\*\*([^*\n]+?)\*\*/g, "$1") }));
       setState({ loading: false, teachers: t.data || [], posts: postRows, error: !!(t.error && p.error) });
     }, 300);
     return () => { off = true; clearTimeout(id); };
