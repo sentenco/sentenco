@@ -14,6 +14,7 @@ function friendlyError(message) {
 }
 
 export default function AuthForm({ mode, onClose }) {
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -42,7 +43,7 @@ export default function AuthForm({ mode, onClose }) {
     setLoading(true);
 
     const authError = isSignUp
-      ? await signUp(email, password)
+      ? await signUp(email, password, undefined, name.trim())
       : await signIn(email, password);
 
     if (authError) {
@@ -100,6 +101,21 @@ export default function AuthForm({ mode, onClose }) {
               <p className="auth-sub">{isSignUp ? "It takes under a minute." : "Log in to open your library."}</p>
 
               <form onSubmit={handleSubmit} className="auth-form">
+                {isSignUp && (
+                  <label>
+                    Your name
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="How other teachers will see you"
+                      autoComplete="name"
+                      maxLength={60}
+                      required
+                      autoFocus
+                    />
+                  </label>
+                )}
                 <label>
                   Email
                   <input
@@ -109,7 +125,7 @@ export default function AuthForm({ mode, onClose }) {
                     placeholder="name@school.com"
                     autoComplete="email"
                     required
-                    autoFocus
+                    autoFocus={!isSignUp}
                   />
                 </label>
                 <label>

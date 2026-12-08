@@ -341,6 +341,7 @@ import ShiftGuide from './ShiftGuide.jsx'
 import LetterBoardHub from './LetterBoardHub.jsx'
 import LetterBoardPlay from './LetterBoardPlay.jsx'
 import { AuthProvider } from './AuthContext.jsx'
+import NameSync from './NameSync.jsx'
 import RouteAccessGate from './RouteAccessGate.jsx'
 
 createRoot(document.getElementById('root')).render(
@@ -697,6 +698,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="/teacher-guide/:level/:track" element={<TeacherGuide />} />
           </Routes>
           </RouteAccessGate>
+          <NameSync />
         </BrowserRouter>
         <Analytics />
       </>
