@@ -85,7 +85,7 @@ export const HOLIDAY_CSS = `
   filter: drop-shadow(0 -1px 1px rgba(27,42,74,0.10)); }
 .hol-capwrap { position: relative; }
 
-.hol-snow { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+.hol-snow { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
 .hol-snow i { position: absolute; top: -12px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(27,42,74,0.18); animation: hol-fall linear infinite; }
 
 
