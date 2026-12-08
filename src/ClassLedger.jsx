@@ -303,6 +303,16 @@ export default function ClassLedger() {
           <p className="cl-note">Saving on this device only right now; it will sync once Supabase answers.</p>
         )}
 
+        {!payslipFor && !store.meta?.importDone && (
+          <div className="cl-import-bar">
+            <span><b>Have shifts on classledger.netlify.app?</b> Bring your marked classes and payslips over here.</span>
+            <div className="cl-import-actions">
+              <button type="button" className="cl-btn cl-btn--primary cl-btn--sm" onClick={() => setOverlay("import")}>Import old data</button>
+              <button type="button" className="cl-link" onClick={() => setItem("meta", (prev) => ({ ...(prev || {}), importDone: true }))}>Hide</button>
+            </div>
+          </div>
+        )}
+
         {payslipFor ? (
           <PayslipView
             {...payslipFor} rates={rates} agg={periodClasses(payslipFor.y, payslipFor.m, payslipFor.cut)}
@@ -358,7 +368,7 @@ export default function ClassLedger() {
       {overlay === "import" && (
         <ImportOverlay
           onClose={() => setOverlay(null)}
-          onImport={(items) => { importMany(items); setOverlay(null); showToast(`Imported ${Object.keys(items).length} items`); }}
+          onImport={(items) => { importMany({ ...items, meta: { ...(store.meta || {}), importDone: true } }); setOverlay(null); showToast(`Imported ${Object.keys(items).length} items`); }}
         />
       )}
       {overlay === "endShift" && (
@@ -643,8 +653,8 @@ function ImportOverlay({ onClose, onImport }) {
     <Modal title="Bring over your old data" onClose={onClose}>
       <ol className="cl-steps">
         <li>Open <b>classledger.netlify.app</b> in the browser where you used it.</li>
-        <li>Open the console: <b>Cmd + Option + J</b> (Chrome on Mac).</li>
-        <li>Paste this line and press Enter. It copies your data.
+        <li>Open the console: <b>Cmd + Option + J</b> (Chrome or Comet on Mac).</li>
+        <li>Paste this line and press Enter. It copies your data. If pasting is blocked, type <b>allow pasting</b>, press Enter, and paste again.
           <div className="cl-code"><code>{EXPORT_SNIPPET}</code>
             <button type="button" className="cl-btn cl-btn--sm" onClick={() => { navigator.clipboard?.writeText(EXPORT_SNIPPET).then(() => setCopied(true), () => {}); }}>{copied ? "Copied" : "Copy"}</button>
           </div>
@@ -727,6 +737,10 @@ const CSS = `
 .cl-month-pill button:hover { background: #E7EAF2; }
 .cl-month-pill span { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 500; font-size: 16px; min-width: 132px; text-align: center; }
 .cl-clock { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 500; font-size: 16px; background: #fff; border-radius: 999px; padding: 11px 16px; box-shadow: var(--shadow); font-variant-numeric: tabular-nums; }
+.cl-import-bar { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; background: #fff; border-radius: 20px; padding: 12px 14px 12px 18px; box-shadow: 0 0 0 2px #FDECE5, var(--shadow); font-size: 14px; font-weight: 600; color: var(--muted); }
+.cl-import-bar b { color: var(--navy); }
+.cl-import-bar > span { flex: 1 1 260px; min-width: 0; }
+.cl-import-actions { display: flex; align-items: center; gap: 14px; }
 .cl-note { margin: 0; background: #FFF4D6; color: #7A5C0C; border-radius: 16px; padding: 10px 14px; font-size: 13px; font-weight: 600; }
 
 /* Buttons */
