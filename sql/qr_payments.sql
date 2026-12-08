@@ -8,7 +8,8 @@
 --   2. submit_qr_payment() saves it and turns the plan on right away for 3 days
 --      (an entitlement with source 'pending'). The owner gets a bell notice.
 --   3. The owner checks Maya and, on the Payments page, picks one of:
---        Confirm     -> the full 30-day / 1-year pass ('paid' entitlement), counted from when they paid.
+--        Confirm     -> the full 30-day / 1-year pass ('paid' entitlement), starting the day after the
+--                       confirmation (Manila midnight). Access stays on until then.
 --        Can't find  -> the teacher is told to check the details; access gets 2 more days.
 --        Revoke      -> access ends now.
 --      The teacher gets a bell notice for each.
@@ -225,7 +226,8 @@ declare
   me uuid := auth.uid();
   p payments%rowtype;
   pend_end timestamptz;
-  lapsed interval;
+  next_day timestamptz;
+  pend_id uuid;
   start_at timestamptz;
   end_at timestamptz;
   ent_id uuid;
@@ -249,13 +251,13 @@ begin
       update payments set reference_no = left(btrim(p_reference), 40), reference_key = ref where id = p.id;
     end if;
 
-    -- The pass counts from when they paid. If the 3-day access ran out before the check,
-    -- the days they went without are added back. Buying early stacks after the current pass.
-    select ends_at into pend_end from entitlements where id = p.pending_entitlement_id;
-    lapsed := greatest(interval '0', now() - coalesce(pend_end, now()));
-    select greatest(p.created_at + lapsed, coalesce(max(ends_at), p.created_at + lapsed)) into start_at
+    -- The pass starts the day after the confirmation (next midnight, Manila time).
+    -- Buying early stacks after the current pass. The pending access is kept on until
+    -- the next midnight so there is no gap before the pass starts.
+    next_day := ((now() at time zone 'Asia/Manila')::date + 1)::timestamp at time zone 'Asia/Manila';
+    select greatest(next_day, coalesce(max(ends_at), next_day)) into start_at
       from entitlements
-     where user_id = p.user_id and plan = p.plan and source in ('paid', 'grant') and ends_at > p.created_at;
+     where user_id = p.user_id and plan = p.plan and source in ('paid', 'grant') and ends_at > now();
     end_at := start_at + case when p.period = 'year' then interval '365 days' else interval '30 days' end;
 
     insert into entitlements (user_id, plan, source, starts_at, ends_at, note)
@@ -263,15 +265,24 @@ begin
             'Maya QR ' || case when p.period = 'year' then 'yearly' else 'monthly' end || ' pass, payment ' || p.id)
     returning id into ent_id;
 
-    delete from entitlements where id = p.pending_entitlement_id;
+    pend_id := p.pending_entitlement_id;
+    update entitlements set ends_at = next_day
+     where id = pend_id
+     returning ends_at into pend_end;
+    if pend_end is null then
+      insert into entitlements (user_id, plan, source, starts_at, ends_at, note)
+      values (p.user_id, p.plan, 'pending', now(), next_day, 'Maya QR payment confirmed, pass starts tomorrow')
+      returning id into pend_id;
+    end if;
 
     update payments
        set status = 'paid', paid_at = coalesce(claimed_paid_at, created_at), review_status = 'confirmed',
-           reviewed_at = now(), entitlement_id = ent_id, pending_entitlement_id = null
+           reviewed_at = now(), entitlement_id = ent_id, pending_entitlement_id = pend_id
      where id = p.id;
 
     perform _notify(p.user_id, me,
-      _plan_label(p.plan) || ' until ' || to_char(end_at at time zone 'Asia/Manila', 'Mon FMDD, YYYY'),
+      _plan_label(p.plan) || ', ' || to_char(start_at at time zone 'Asia/Manila', 'Mon FMDD') || ' to ' ||
+      to_char(end_at at time zone 'Asia/Manila', 'Mon FMDD, YYYY'),
       'payment_confirmed');
     return jsonb_build_object('status', 'confirmed', 'starts_at', start_at, 'ends_at', end_at);
 

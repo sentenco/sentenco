@@ -92,7 +92,7 @@ function niceDate(endsAt) {
   return new Date(endsAt).toLocaleDateString("en-PH", { month: "long", day: "numeric", timeZone: "Asia/Manila" });
 }
 
-function AccessPanel({ onNotice }) {
+function AccessPanel({ qrConfirmed }) {
   const { user, plan, planInfo, refreshPlan } = useAuth();
   const [authMode, setAuthMode] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -130,9 +130,12 @@ function AccessPanel({ onNotice }) {
   } else if (planInfo.notSetUp) {
     headline = "Free trials are opening soon";
     sub = "We're setting up beta access. Check back in a little while.";
+  } else if (planInfo.source === "pending" && planInfo.endsAt && qrConfirmed) {
+    headline = "Payment confirmed";
+    sub = `Your ${PLAN_NAMES[plan]} pass starts ${niceDate(planInfo.endsAt)}. Everything stays unlocked until then.`;
   } else if (planInfo.source === "pending" && planInfo.endsAt) {
     headline = `${PLAN_NAMES[plan]} is on while we check your payment`;
-    sub = `Everything in ${PLAN_NAMES[plan]} is unlocked until ${niceDate(planInfo.endsAt)}. When your payment is confirmed, your full pass starts from the day you paid.`;
+    sub = `Everything in ${PLAN_NAMES[plan]} is unlocked until ${niceDate(planInfo.endsAt)}. When your payment is confirmed, your full pass starts the next day.`;
   } else if (planInfo.source === "paid" && planInfo.endsAt) {
     headline = `${PLAN_NAMES[plan]} is active`;
     sub = `Paid until ${niceDate(planInfo.endsAt)} (${daysLeft(planInfo.endsAt)} day${daysLeft(planInfo.endsAt) === 1 ? "" : "s"} left). Buy another pass any time: it starts when this one ends.`;
@@ -236,7 +239,7 @@ function QrPaymentStatus({ payment, onEdit }) {
     );
   }
   if (payment.review_status === "confirmed" && recent) {
-    return <div className="sub-qr is-ok" role="status"><div><b>Payment confirmed.</b> {label}. Thank you!</div></div>;
+    return <div className="sub-qr is-ok" role="status"><div><b>Payment confirmed.</b> {label}. Your pass starts the day after we confirmed it. Thank you!</div></div>;
   }
   return null;
 }
@@ -338,7 +341,7 @@ export default function Subscription() {
           <p className="sub-lede">Start free. Upgrade when the lessons or the curriculum become part of your daily routine.</p>
         </div>
 
-        <AccessPanel />
+        <AccessPanel qrConfirmed={!!(user && qrPayment?.review_status === "confirmed" && qrPayment.recent)} />
 
         <QrPaymentStatus payment={user ? qrPayment : null} onEdit={() => setQrPay({ plan: qrPayment.plan, period: qrPayment.period, amount: qrPayment.amount, existing: qrPayment })} />
 

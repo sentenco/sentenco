@@ -176,7 +176,7 @@ export default function QrPayDialog({ plan, period, amount, existing, onClose, o
             <p className="qrp-sub">
               {editing
                 ? "We'll check your payment again and let you know in your notifications."
-                : `Order ${orderCode}. We'll check your payment within 3 days. When it's confirmed, your full pass starts from the day you paid, and you'll get a notification.`}
+                : `Order ${orderCode}. We'll check your payment within 3 days. When it's confirmed, your full pass starts the next day, and you'll get a notification.`}
             </p>
             <button type="button" className="qrp-primary" onClick={onClose}>Done</button>
           </>
