@@ -127,6 +127,7 @@ const CSS = `
   position: absolute; top: 48px; right: 0; z-index: 40; width: 380px; max-width: calc(100vw - 24px);
   background: #fff; border-radius: 24px; padding: 14px; font-family: 'Quicksand', sans-serif; color: #2B2A4A;
   box-shadow: 0 24px 60px -12px rgba(27,42,74,0.35), 0 0 0 1px rgba(43,42,74,0.09);
+  max-height: calc(100vh - 110px); max-height: calc(100dvh - 110px); overflow-y: auto; overscroll-behavior: contain;
 }
 .am-menu * { box-sizing: border-box; }
 .am-head { display: flex; align-items: center; gap: 12px; padding: 4px 4px 12px; }
@@ -152,9 +153,9 @@ const CSS = `
 .am-meter i { display: block; height: 100%; background: #FF6B4A; border-radius: 999px; }
 .am-banner p { margin: 8px 0 0; font-size: 12.5px; font-weight: 600; color: #55527a; line-height: 1.4; }
 .am-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.am-tile { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; text-align: left; text-decoration: none; border: none; background: #F1F3F8; border-radius: 16px; padding: 12px; font-family: 'Quicksand', sans-serif; font-size: 13.5px; font-weight: 700; color: #2B2A4A; cursor: pointer; }
+.am-tile { display: flex; flex-direction: row; gap: 10px; align-items: center; text-align: left; text-decoration: none; border: none; background: #F1F3F8; border-radius: 14px; padding: 8px 10px; font-family: 'Quicksand', sans-serif; font-size: 13.5px; font-weight: 700; color: #2B2A4A; cursor: pointer; }
 .am-tile:hover { background: #E7EAF2; }
-.am-ic { width: 34px; height: 34px; border-radius: 11px; background: #fff; color: #1B2A4A; display: flex; align-items: center; justify-content: center; }
+.am-ic { width: 30px; height: 30px; flex-shrink: 0; border-radius: 10px; background: #fff; color: #1B2A4A; display: flex; align-items: center; justify-content: center; }
 .am-ic svg { width: 18px; height: 18px; }
 .am-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding: 6px 4px 0; }
 .am-links { display: flex; gap: 4px; flex-wrap: wrap; }
