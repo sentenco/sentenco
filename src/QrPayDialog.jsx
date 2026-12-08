@@ -41,7 +41,7 @@ function newOrderCode() {
 
 export default function QrPayDialog({ plan, period, amount, existing, onClose, onDone }) {
   const editing = !!existing;
-  const [step, setStep] = useState(editing ? "details" : "preparing");
+  const [step, setStep] = useState(editing ? "details" : "start");
   const [orderCode] = useState(() => existing?.order_code || newOrderCode());
   const [orderDate] = useState(() => new Date());
   const [reference, setReference] = useState(existing?.reference_no || "");
@@ -53,7 +53,7 @@ export default function QrPayDialog({ plan, period, amount, existing, onClose, o
   const [qrMissing, setQrMissing] = useState(false);
   const closeRef = useRef(null);
 
-  // A short "preparing" moment while the order is set up, then the payment card.
+  // After "Generate QR", a short moment while the order is set up, then the payment card.
   useEffect(() => {
     if (step !== "preparing") return undefined;
     const t = setTimeout(() => setStep("pay"), 1100);
@@ -99,10 +99,29 @@ export default function QrPayDialog({ plan, period, amount, existing, onClose, o
       <div className="qrp-card" role="dialog" aria-modal="true" aria-labelledby="qrp-title">
         <button type="button" ref={closeRef} className="qrp-close" onClick={onClose} disabled={busy} aria-label="Close">&times;</button>
 
+        {step === "start" && (
+          <>
+            <p className="qrp-eyebrow">Step 1 of 2</p>
+            <h2 id="qrp-title" className="qrp-title">Pay for {what}</h2>
+            <div className="qrp-ticket">
+              <div className="qrp-ticket-head">
+                <span className="qrp-brand"><img src="/logo-sentenco.png" alt="" />entenco</span>
+                <span className="qrp-order">Order {orderCode}</span>
+              </div>
+              <div className="qrp-ticket-amt">
+                <strong>{peso(amount)}</strong>
+                <span>{what}</span>
+              </div>
+              <p className="qrp-start-note">Pay with GCash, Maya or your bank app.</p>
+            </div>
+            <button type="button" className="qrp-primary" onClick={() => setStep("preparing")}>Generate QR</button>
+          </>
+        )}
+
         {step === "preparing" && (
           <div className="qrp-preparing" role="status">
             <span className="qrp-spinner" aria-hidden="true" />
-            <h2 id="qrp-title" className="qrp-title is-center">Preparing your payment</h2>
+            <h2 id="qrp-title" className="qrp-title is-center">Generating your QR</h2>
             <p className="qrp-sub is-center">{what}, {peso(amount)}</p>
           </div>
         )}
@@ -124,7 +143,10 @@ export default function QrPayDialog({ plan, period, amount, existing, onClose, o
                 {qrMissing ? (
                   <div className="qrp-qr-missing">The QR code is being set up. Please check back soon.</div>
                 ) : (
-                  <img src={QR_IMAGE} alt={`QR code to pay ${peso(amount)} to Sentenco`} onError={() => setQrMissing(true)} />
+                  <figure className="qrp-qr-fig">
+                    <figcaption className="qrp-qr-name">SENTENCO</figcaption>
+                    <img src={QR_IMAGE} alt={`QR code to pay ${peso(amount)} to Sentenco`} onError={() => setQrMissing(true)} />
+                  </figure>
                 )}
               </div>
               <div className="qrp-ticket-foot">
@@ -138,12 +160,7 @@ export default function QrPayDialog({ plan, period, amount, existing, onClose, o
               <li>Pay, then keep your receipt open for the next step.</li>
             </ol>
             <p className="qrp-tip">Your app shows the receiver as the account holder, Sentenco's owner.</p>
-            {!qrMissing && (
-              <p className="qrp-tip">
-                On your phone? <a href={QR_IMAGE} download={`sentenco-${orderCode}.png`}>Save the QR</a>, then open your app's Scan QR and pick it from your photos.
-              </p>
-            )}
-            <button type="button" className="qrp-primary" disabled={qrMissing} onClick={() => setStep("details")}>I've paid</button>
+            <button type="button" className="qrp-primary" disabled={qrMissing} onClick={() => setStep("details")}>I have paid</button>
           </>
         )}
 
@@ -216,13 +233,15 @@ const CSS = `
 .qrp-ticket-amt strong { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 30px; color: #1B2A4A; }
 .qrp-ticket-amt span { font-size: 13px; font-weight: 700; color: #6E6886; }
 .qrp-qr { padding: 6px 16px 10px; display: flex; justify-content: center; }
+.qrp-qr-fig { margin: 0; width: 100%; max-width: 250px; display: flex; flex-direction: column; align-items: center; }
+.qrp-qr-name { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 17px; letter-spacing: 0.06em; color: #1B2A4A; margin: 6px 0 2px; }
 .qrp-qr img { display: block; width: 100%; max-width: 250px; height: auto; }
+.qrp-start-note { margin: 0; padding: 4px 16px 14px; font-size: 13px; font-weight: 600; color: #6E6886; }
 .qrp-ticket-foot { display: flex; justify-content: space-between; gap: 8px; border-top: 2px dashed #E7E9F0; padding: 9px 16px; font-size: 11.5px; font-weight: 700; color: #8B84A3; }
 .qrp-steps { margin: 14px 0 0; padding-left: 20px; font-size: 13.5px; font-weight: 600; line-height: 1.6; color: #2B2A4A; }
 .qrp-steps b { color: #E0502F; }
 .qrp-qr-missing { padding: 40px 16px; text-align: center; font-size: 14px; font-weight: 700; color: #6E6886; }
 .qrp-tip { margin: 8px 2px 0; font-size: 12.5px; font-weight: 600; line-height: 1.5; color: #6E6886; }
-.qrp-tip a { color: #E0502F; font-weight: 700; }
 .qrp-field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; font-size: 13px; font-weight: 700; }
 .qrp-field input { border: 1.5px solid #E3E6EE; border-radius: 12px; padding: 11px 13px; font: inherit; font-size: 15px; font-weight: 600; color: #2B2A4A; background: #fff; width: 100%; }
 .qrp-field input:focus { outline: none; border-color: #FF6B4A; box-shadow: 0 0 0 3px rgba(255,107,74,0.18); }
