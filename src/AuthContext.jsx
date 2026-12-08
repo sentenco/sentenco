@@ -155,11 +155,11 @@ export function AuthProvider({ children }) {
     };
   }, [user?.id, checkSession]);
 
-  async function signUp(email, password, companyId) {
+  async function signUp(email, password, companyId, displayName) {
     const { error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { company_id: companyId || "" } },
+      options: { data: { company_id: companyId || "", display_name: (displayName || "").trim() } },
     });
     return error;
   }
