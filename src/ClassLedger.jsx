@@ -144,11 +144,12 @@ function useLedgerStore(userId, enabled) {
 
   const setItem = useCallback((key, data) => {
     setStore((prev) => {
-      const next = { ...prev, [key]: data };
+      const value = typeof data === "function" ? data(prev[key]) : data;
+      const next = { ...prev, [key]: value };
       writeLocal(next);
+      pending.current[key] = value;
       return next;
     });
-    pending.current[key] = data;
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, 600);
   }, [flush]);
@@ -183,6 +184,8 @@ function convertOldExport(obj) {
 const EXPORT_SNIPPET = "copy(JSON.stringify(Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.startsWith('cl_')))))";
 
 // ── Page ────────────────────────────────────────────────────────────────
+// One screen: summary cards, then the month calendar beside the selected day's shift.
+// Built to work in a half-screen window: under ~1100px the two stack, with the shift first.
 export default function ClassLedger() {
   const { user, loading } = useAuth();
   const isOwner = user?.email?.toLowerCase() === OWNER_EMAIL;
@@ -191,16 +194,17 @@ export default function ClassLedger() {
 
   const now0 = new Date();
   const [cal, setCal] = useState({ y: now0.getFullYear(), m: now0.getMonth() });
-  const [view, setView] = useState({ name: "calendar" }); // calendar | shift {date} | payslip {y,m,cut}
+  const [selected, setSelected] = useState(() => todayStr());
+  const [payslipFor, setPayslipFor] = useState(null); // {y,m,cut}
   const [overlay, setOverlay] = useState(null); // settings | endShift | download | import
   const [toast, setToast] = useState("");
   const [alert, setAlert] = useState(false);
   const [clock, setClock] = useState(() => new Date());
   const [alertsOn, setAlertsOn] = useState(() => { try { return localStorage.getItem("sentenco_cl_alerts") !== "off"; } catch { return true; } });
   const lastAlert = useRef("");
+  const panelRef = useRef(null);
 
   const rates = useMemo(() => ({ ...DEFAULT_RATES, ...(store.rates || {}) }), [store.rates]);
-
   const showToast = useCallback((msg) => { setToast(msg); setTimeout(() => setToast(""), 2800); }, []);
 
   // Clock + class-ending alert at :25 and :55.
@@ -246,54 +250,95 @@ export default function ClassLedger() {
   const extrasOf = (ps) => num(ps.sessionReport) + num(ps.trialClasses) + num(ps.holiday) + num(ps.others) - num(ps.penalty);
   const periodTotal = (y, m, cut) => earnedFrom(periodClasses(y, m, cut), rates) + extrasOf(getPayslip(y, m, cut));
 
-  const header = (
-    <div className="cl-top">
-      <div className="cl-brand">
-        <button type="button" className="cl-back-home" onClick={() => navigate("/library")} aria-label="Back to Homeroom">‹</button>
-        <h1>Class Ledger</h1>
-        <span className="cl-private">Only you</span>
-      </div>
-      <div className="cl-top-right">
-        <span className="cl-clock">{fmtTime(clock.getHours(), clock.getMinutes())}<small>:{pad(clock.getSeconds())}</small></span>
-        <button type="button" className="cl-icon-btn" onClick={() => setOverlay("settings")} aria-label="Settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
-        </button>
-      </div>
-    </div>
-  );
+  const { y, m } = cal;
+  const isThisMonth = y === now0.getFullYear() && m === now0.getMonth();
+  const firstActive = isThisMonth && now0.getDate() <= 15;
+  const short = new Date(y, m, 1).toLocaleDateString("en-PH", { month: "short" });
+  const p1 = periodTotal(y, m, "first");
+  const p2 = periodTotal(y, m, "second");
+  let classCount = 0, shiftCount = 0;
+  for (let d = 1; d <= daysIn(y, m); d++) {
+    const s = getShift(toDateStr(y, m, d));
+    if (!hasClasses(s)) continue;
+    shiftCount++;
+    const bd = breakdown(s);
+    classCount += RATE_TYPES.reduce((n, t) => n + bd[t].completed + bd[t].missed, 0);
+  }
+  const moveMonth = (dir) => {
+    let nm = m + dir, ny = y;
+    if (nm < 0) { nm = 11; ny--; }
+    if (nm > 11) { nm = 0; ny++; }
+    setCal({ y: ny, m: nm });
+  };
+  const pickDay = (ds) => {
+    setSelected(ds);
+    // Stacked (half-screen) layout: the shift panel sits above the calendar.
+    if (window.matchMedia("(max-width: 1099px)").matches) panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div className="cl-page">
       <style>{CSS}</style>
       <div className="cl-wrap">
-        {header}
+        <header className="cl-top">
+          <button type="button" className="cl-round" onClick={() => (payslipFor ? setPayslipFor(null) : navigate("/library"))} aria-label={payslipFor ? "Back to the ledger" : "Back to Homeroom"}>‹</button>
+          <h1>{payslipFor ? "Payslip" : "Class Ledger"}</h1>
+          <span className="cl-chip">Only you</span>
+          <div className="cl-top-right">
+            {!payslipFor && (
+              <div className="cl-month-pill">
+                <button type="button" onClick={() => moveMonth(-1)} aria-label="Previous month">‹</button>
+                <span>{monthLabel(y, m)}</span>
+                <button type="button" onClick={() => moveMonth(1)} aria-label="Next month">›</button>
+              </div>
+            )}
+            <span className="cl-clock">{fmtTime(clock.getHours(), clock.getMinutes())}</span>
+            <button type="button" className="cl-round" onClick={() => setOverlay("settings")} aria-label="Settings">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="17" x2="20" y2="17" /><circle cx="9" cy="7" r="2.2" fill="#fff" /><circle cx="15" cy="17" r="2.2" fill="#fff" /></svg>
+            </button>
+          </div>
+        </header>
+
         {mode === "local" && (
-          <p className="cl-note">Saving on this device only. Run <code>sql/create_class_ledger.sql</code> in Supabase to keep it in sync across your devices; what you save now gets uploaded then.</p>
+          <p className="cl-note">Saving on this device only right now; it will sync once Supabase answers.</p>
         )}
 
-        {view.name === "calendar" && (
-          <CalendarView
-            cal={cal} setCal={setCal} getShift={getShift} rates={rates} periodTotal={periodTotal}
-            openShift={(date) => setView({ name: "shift", date })}
-            openPayslip={(cut) => setView({ name: "payslip", y: cal.y, m: cal.m, cut })}
-          />
-        )}
-        {view.name === "shift" && (
-          <ShiftView
-            key={view.date} date={view.date} shift={getShift(view.date) || {}} rates={rates} clock={clock}
-            onChange={(data) => setItem(shiftKey(view.date), data)}
-            onBack={() => setView({ name: "calendar" })}
-            onEnd={() => setOverlay("endShift")}
-            onDownload={() => setOverlay("download")}
-          />
-        )}
-        {view.name === "payslip" && (
+        {payslipFor ? (
           <PayslipView
-            {...view} rates={rates} agg={periodClasses(view.y, view.m, view.cut)}
-            payslip={getPayslip(view.y, view.m, view.cut)}
-            onChange={(data) => setItem(payslipKey(view.y, view.m, view.cut), data)}
-            onBack={() => setView({ name: "calendar" })}
+            {...payslipFor} rates={rates} agg={periodClasses(payslipFor.y, payslipFor.m, payslipFor.cut)}
+            payslip={getPayslip(payslipFor.y, payslipFor.m, payslipFor.cut)}
+            onChange={(data) => setItem(payslipKey(payslipFor.y, payslipFor.m, payslipFor.cut), data)}
+            onBack={() => setPayslipFor(null)}
           />
+        ) : (
+          <>
+            <section className="cl-summary">
+              <div className="cl-total">
+                <span>{monthLabel(y, m, "long").split(" ")[0]} {isThisMonth ? "so far" : ""}</span>
+                <b>{peso(p1 + p2)}</b>
+                <small>{classCount} classes across {shiftCount} shift{shiftCount === 1 ? "" : "s"}</small>
+              </div>
+              {[["first", "1st cut-off", `${short} 1 to 15`, p1, firstActive], ["second", "2nd cut-off", `${short} 16 to ${daysIn(y, m)}`, p2, isThisMonth && !firstActive]].map(([cut, label, range, amt, active]) => (
+                <button type="button" key={cut} className={`cl-period${active ? " is-active" : ""}`} onClick={() => setPayslipFor({ y, m, cut })}>
+                  <span className="cl-period-label">{label} · {range}</span>
+                  <b className={amt ? "" : "is-zero"}>{peso(amt)}</b>
+                  <span className="cl-period-link">Open payslip ›</span>
+                </button>
+              ))}
+            </section>
+
+            <div className="cl-main">
+              <CalendarCard y={y} m={m} selected={selected} getShift={getShift} rates={rates} onPick={pickDay} onToday={() => { setCal({ y: now0.getFullYear(), m: now0.getMonth() }); pickDay(todayStr()); }} isThisMonth={isThisMonth} />
+              <div ref={panelRef} className="cl-panel-wrap">
+                <ShiftPanel
+                  key={selected} date={selected} shift={getShift(selected) || {}} rates={rates} clock={clock}
+                  onChange={(data) => setItem(shiftKey(selected), data)}
+                  onEnd={() => setOverlay("endShift")}
+                  onDownload={() => setOverlay("download")}
+                />
+              </div>
+            </div>
+          </>
         )}
       </div>
 
@@ -317,16 +362,16 @@ export default function ClassLedger() {
         />
       )}
       {overlay === "endShift" && (
-        <Modal title="End this shift?" onClose={() => setOverlay(null)}>
-          <p className="cl-modal-p">Your classes are already saved. This takes you back to the calendar.</p>
+        <Modal title="End tonight's shift?" onClose={() => setOverlay(null)}>
+          <p className="cl-modal-p">Your classes are already saved as you go. Ending just wraps up the night.</p>
           <div className="cl-modal-actions">
             <button type="button" className="cl-btn" onClick={() => setOverlay(null)}>Keep going</button>
-            <button type="button" className="cl-btn cl-btn--primary" onClick={() => { setOverlay(null); setView({ name: "calendar" }); showToast("Shift saved"); }}>End shift</button>
+            <button type="button" className="cl-btn cl-btn--primary" onClick={() => { setOverlay(null); showToast("Shift saved"); }}>End shift</button>
           </div>
         </Modal>
       )}
-      {overlay === "download" && view.name === "shift" && (
-        <DownloadOverlay date={view.date} shift={getShift(view.date) || {}} rates={rates} onClose={() => setOverlay(null)} />
+      {overlay === "download" && (
+        <DownloadOverlay date={selected} shift={getShift(selected) || {}} rates={rates} onClose={() => setOverlay(null)} />
       )}
 
       {alert && <div className="cl-alert" role="status">Class ending, wrap up!</div>}
@@ -336,46 +381,13 @@ export default function ClassLedger() {
 }
 
 // ── Calendar ────────────────────────────────────────────────────────────
-function CalendarView({ cal, setCal, getShift, rates, periodTotal, openShift, openPayslip }) {
-  const { y, m } = cal;
+function CalendarCard({ y, m, selected, getShift, rates, onPick, onToday, isThisMonth }) {
   const td = todayStr();
-  const now = new Date();
-  const isThisMonth = y === now.getFullYear() && m === now.getMonth();
-  const firstActive = isThisMonth && now.getDate() <= 15;
   const dim = daysIn(y, m);
   const lead = new Date(y, m, 1).getDay();
-  const short = new Date(y, m, 1).toLocaleDateString("en-PH", { month: "short" });
-  const move = (dir) => {
-    let nm = m + dir, ny = y;
-    if (nm < 0) { nm = 11; ny--; }
-    if (nm > 11) { nm = 0; ny++; }
-    setCal({ y: ny, m: nm });
-  };
-  const monthTotal = periodTotal(y, m, "first") + periodTotal(y, m, "second");
-
   return (
-    <>
-      <div className="cl-month-row">
-        <h2>{monthLabel(y, m)}</h2>
-        <span className="cl-month-total">{peso(monthTotal)} this month</span>
-        <div className="cl-month-nav">
-          <button type="button" className="cl-icon-btn" onClick={() => move(-1)} aria-label="Previous month">‹</button>
-          {!isThisMonth && <button type="button" className="cl-btn cl-btn--sm" onClick={() => setCal({ y: now.getFullYear(), m: now.getMonth() })}>Today</button>}
-          <button type="button" className="cl-icon-btn" onClick={() => move(1)} aria-label="Next month">›</button>
-        </div>
-      </div>
-
-      <div className="cl-periods">
-        {[["first", "1st cut-off", `${short} 1 to 15`, firstActive], ["second", "2nd cut-off", `${short} 16 to ${dim}`, isThisMonth && !firstActive]].map(([cut, label, range, active]) => (
-          <button type="button" key={cut} className={`cl-period${active ? " is-active" : ""}`} onClick={() => openPayslip(cut)}>
-            <span className="cl-eyebrow">{label}</span>
-            <b>{peso(periodTotal(y, m, cut))}</b>
-            <span className="cl-period-range">{range}<em>Payslip ›</em></span>
-          </button>
-        ))}
-      </div>
-
-      <div className="cl-card cl-cal">
+    <section className="cl-card cl-cal-card">
+      <div className="cl-cal">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <span key={d} className="cl-dow">{d}</span>)}
         {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} className="cl-day is-empty" />)}
         {Array.from({ length: dim }, (_, i) => {
@@ -383,66 +395,60 @@ function CalendarView({ cal, setCal, getShift, rates, periodTotal, openShift, op
           const ds = toDateStr(y, m, d);
           const shift = getShift(ds);
           const rec = hasClasses(shift);
-          const earned = rec ? earnedFrom(breakdown(shift), rates) : 0;
-          const isToday = ds === td;
           const future = ds > td;
-          const cls = ["cl-day", rec && "has-record", isToday && "is-today", future && "is-future", d === 15 && "cut", d === dim && "cut", (d === 5 || d === 20) && "pay"].filter(Boolean).join(" ");
+          const dot = d === 5 || d === 20 ? "pay" : d === 15 || d === dim ? "cut" : "";
+          const cls = ["cl-day", rec && "has-record", ds === td && "is-today", ds === selected && "is-selected", future && "is-future"].filter(Boolean).join(" ");
           return (
-            <button type="button" key={d} className={cls} disabled={future} onClick={() => openShift(ds)}>
+            <button type="button" key={d} className={cls} disabled={future} onClick={() => onPick(ds)} aria-pressed={ds === selected}>
               <span className="cl-day-num">{d}</span>
-              {rec && <span className="cl-day-amt">{peso(earned)}</span>}
-              {(d === 5 || d === 20) && <span className="cl-day-tag cl-day-tag--pay">Payday</span>}
-              {(d === 15 || d === dim) && <span className="cl-day-tag">Cut-off</span>}
+              {rec && <span className="cl-day-amt">{peso(earnedFrom(breakdown(shift), rates))}</span>}
+              {dot && <i className={`cl-day-dot cl-day-dot--${dot}`} title={dot === "pay" ? "Payday" : "Cut-off"} />}
             </button>
           );
         })}
       </div>
-
       <div className="cl-legend">
-        <span><i className="lg-rec" />Shift recorded</span>
+        <span><i className="cl-day-dot cl-day-dot--pay" />Payday (5th, 20th)</span>
+        <span><i className="cl-day-dot cl-day-dot--cut" />Cut-off (15th, month end)</span>
         <span><i className="lg-today" />Today</span>
-        <span><i className="lg-pay" />Salary day (5th and 20th)</span>
-        <span><i className="lg-cut" />Cut-off (15th and month end)</span>
+        {!isThisMonth && <button type="button" className="cl-link" onClick={onToday}>Back to today</button>}
       </div>
-    </>
+    </section>
   );
 }
 
-// ── Shift ───────────────────────────────────────────────────────────────
-function ShiftView({ date, shift, rates, clock, onChange, onBack, onEnd, onDownload }) {
+// ── Shift panel ─────────────────────────────────────────────────────────
+function ShiftPanel({ date, shift, rates, clock, onChange, onEnd, onDownload }) {
   const [showAfternoon, setShowAfternoon] = useState(() => AFTERNOON_SLOTS.some((s) => shift[slotKey(s)]));
   const td = todayStr();
   const isToday = date === td;
-  const isPast = date < td;
-  const dateLabel = new Date(`${date}T00:00:00`).toLocaleDateString("en-PH", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  const d = new Date(`${date}T00:00:00`);
+  const dateLabel = d.toLocaleDateString("en-PH", { weekday: "short", month: "short", day: "numeric" });
 
-  const update = (k, patch) => {
-    const cur = shift[k] || { status: "unbooked", classId: "" };
-    const nextSlot = { ...cur, ...patch };
-    const next = { ...shift };
+  // Updates work from the latest saved shift, so quick taps never undo each other.
+  const update = (k, patchFn) => onChange((prevShift) => {
+    const base = prevShift || {};
+    const cur = base[k] || { status: "unbooked", classId: "" };
+    const nextSlot = { ...cur, ...patchFn(cur) };
+    const next = { ...base };
     if (nextSlot.status === "unbooked" && !nextSlot.classId) delete next[k];
     else next[k] = nextSlot;
-    onChange(next);
-  };
-  const cycle = (k) => {
-    const cur = shift[k]?.status || "unbooked";
-    update(k, { status: STATUSES[(STATUSES.indexOf(cur) + 1) % STATUSES.length] });
-  };
+    return next;
+  });
+  const cycle = (k) => update(k, (cur) => ({ status: STATUSES[(STATUSES.indexOf(cur.status || "unbooked") + 1) % STATUSES.length] }));
 
   const visible = showAfternoon ? ALL_SLOTS : [...EVENING_SLOTS, ...LATE_SLOTS];
   const bd = breakdown(Object.fromEntries(Object.entries(shift).filter(([k]) => visible.some((s) => slotKey(s) === k))));
   const earned = earnedFrom(bd, rates);
   const booked = visible.filter((s) => { const st = shift[slotKey(s)]?.status; return st && st !== "unbooked"; }).length;
-  const completed = RATE_TYPES.reduce((n, t) => n + bd[t].completed, 0);
+  const done = RATE_TYPES.reduce((n, t) => n + bd[t].completed, 0);
 
-  let timeTitle = "Shift", timeValue = "19:00 to 05:00", timeSub = isPast ? "completed" : "upcoming";
+  let left = "";
   if (isToday) {
     const end = new Date(clock); end.setHours(5, 0, 0, 0);
     if (clock.getHours() >= 5) end.setDate(end.getDate() + 1);
     const diff = end - clock;
-    timeTitle = "Shift ends";
-    timeValue = diff > 0 ? `${Math.floor(diff / 3600000)}h ${Math.floor((diff % 3600000) / 60000)}m` : "Done";
-    timeSub = "at 05:00";
+    left = diff > 0 ? `${Math.floor(diff / 3600000)}h ${Math.floor((diff % 3600000) / 60000)}m left` : "Done";
   }
 
   const renderSlots = (slots) => slots.map((s) => {
@@ -452,65 +458,52 @@ function ShiftView({ date, shift, rates, clock, onChange, onBack, onEnd, onDownl
     const active = isToday && clock.getHours() === s.h && clock.getMinutes() >= s.m && clock.getMinutes() < s.m + 30;
     return (
       <div key={k} className={`cl-slot${active ? " is-now" : ""}`}>
-        <span className="cl-slot-time"><i className={`dot dot--${status}`} />{slotLabel(s)}</span>
-        <input className="cl-input" placeholder="Class ID" value={sl.classId || ""} onChange={(e) => update(k, { classId: e.target.value })} aria-label={`Class ID for ${slotLabel(s)}`} />
-        <button type="button" className={`cl-status cl-status--${status}`} onClick={() => cycle(k)}>{STATUS_LABELS[status]}</button>
+        <i className={`dot dot--${status}`} />
+        <span className="cl-slot-time">{fmtTime(s.h, s.m)}</span>
+        <input className="cl-slot-id" placeholder="Add class ID" value={sl.classId || ""} onChange={(e) => { const v = e.target.value; update(k, () => ({ classId: v })); }} aria-label={`Class ID for ${slotLabel(s)}`} />
+        <button type="button" className={`cl-status cl-status--${status}`} onClick={() => cycle(k)} aria-label={`${slotLabel(s)}: ${STATUS_LABELS[status]}. Tap to change.`}>{status === "unbooked" ? "Open" : STATUS_LABELS[status]}</button>
       </div>
     );
   });
 
   return (
-    <>
-      <div className="cl-sub-head">
-        <button type="button" className="cl-btn cl-btn--sm" onClick={onBack}>‹ Calendar</button>
-        <h2>{dateLabel}</h2>
-        {isPast && <span className="cl-badge">Past shift</span>}
-        <div className="cl-sub-actions">
-          <button type="button" className="cl-btn cl-btn--sm" onClick={onDownload}>Download</button>
-          <button type="button" className="cl-btn cl-btn--sm cl-btn--primary" onClick={onEnd}>End shift</button>
-        </div>
+    <aside className="cl-card cl-panel">
+      <div className="cl-panel-head">
+        <h2>{isToday ? `Tonight · ${dateLabel}` : dateLabel}</h2>
+        {left && <span className="cl-left">{left}</span>}
       </div>
+      <div className="cl-mini">
+        <div className="cl-mini-tile is-green"><b>{peso(earned)}</b><span>earned</span></div>
+        <div className="cl-mini-tile"><b>{booked}</b><span>booked</span></div>
+        <div className="cl-mini-tile"><b>{done}</b><span>done</span></div>
+      </div>
+      <p className="cl-rate-line">
+        {RATE_TYPES.map((t) => <span key={t}><i className={`cl-rate-dot cl-rate-dot--${t}`} />{RATE_LABELS[t]} {peso((bd[t].completed + bd[t].missed) * num(rates[t]))}</span>)}
+      </p>
 
-      <div className="cl-stats">
-        <div className="cl-card cl-stat"><span className="cl-eyebrow">Earned</span><b className="cl-green">{peso(earned)}</b><small>this shift</small></div>
-        <div className="cl-card cl-stat"><span className="cl-eyebrow">Classes</span><b>{booked}</b><small>booked</small></div>
-        <div className="cl-card cl-stat"><span className="cl-eyebrow">Completed</span><b>{completed}</b><small>of booked</small></div>
-        <div className="cl-card cl-stat"><span className="cl-eyebrow">{timeTitle}</span><b>{timeValue}</b><small>{timeSub}</small></div>
-      </div>
-
-      <div className="cl-rates">
-        {RATE_TYPES.map((t) => (
-          <div key={t} className={`cl-card cl-rate cl-rate--${t}`}>
-            <span className="cl-eyebrow">{RATE_LABELS[t]} rate <em>{RATE_HOURS[t]}</em></span>
-            <div className="cl-rate-row"><span>Completed</span><b>{bd[t].completed}</b></div>
-            <div className="cl-rate-row"><span>Missed</span><b>{bd[t].missed}</b></div>
-            <div className="cl-rate-row"><span>Rate</span><b>{peso(rates[t])}</b></div>
-            <div className="cl-rate-row cl-rate-total"><span>Total</span><b>{peso((bd[t].completed + bd[t].missed) * num(rates[t]))}</b></div>
-          </div>
-        ))}
-      </div>
-
-      <div className="cl-table-head">
-        <span className="cl-eyebrow">Tonight's shift</span>
-        <button type="button" className="cl-link" onClick={() => setShowAfternoon((v) => !v)}>{showAfternoon ? "Hide afternoon" : "+ Afternoon slots"}</button>
-      </div>
       {showAfternoon && (
-        <div className="cl-card cl-table">
-          <div className="cl-table-title">12:00 to 19:00 <span className="cl-rate-chip cl-rate-chip--day">Day rate</span></div>
-          <div className="cl-slots-grid">{renderSlots(AFTERNOON_SLOTS)}</div>
+        <div className="cl-group">
+          <span className="cl-group-title">Afternoon · 12:00 to 19:00</span>
+          <div className="cl-slot-list">{renderSlots(AFTERNOON_SLOTS)}</div>
         </div>
       )}
-      <div className="cl-two">
-        <div className="cl-card cl-table">
-          <div className="cl-table-title">19:00 to 00:00 <span className="cl-rate-chip cl-rate-chip--evening">Evening rate</span></div>
-          {renderSlots(EVENING_SLOTS)}
+      <div className="cl-groups">
+        <div className="cl-group">
+          <span className="cl-group-title">Evening · 19:00 to 00:00</span>
+          <div className="cl-slot-list">{renderSlots(EVENING_SLOTS)}</div>
         </div>
-        <div className="cl-card cl-table">
-          <div className="cl-table-title">00:00 to 05:00 <span className="cl-rate-chip cl-rate-chip--evening">Evening to 02:00</span><span className="cl-rate-chip cl-rate-chip--night">Night from 02:00</span></div>
-          {renderSlots(LATE_SLOTS)}
+        <div className="cl-group">
+          <span className="cl-group-title">Late · 00:00 to 05:00 <small>night rate from 02:00</small></span>
+          <div className="cl-slot-list">{renderSlots(LATE_SLOTS)}</div>
         </div>
       </div>
-    </>
+      <button type="button" className="cl-link cl-afternoon" onClick={() => setShowAfternoon((v) => !v)}>{showAfternoon ? "Hide afternoon slots" : "+ Afternoon slots"}</button>
+
+      <div className="cl-panel-foot">
+        <button type="button" className="cl-btn cl-btn--soft" onClick={onDownload}>Download</button>
+        {isToday && <button type="button" className="cl-btn cl-btn--primary" onClick={onEnd}>End shift</button>}
+      </div>
+    </aside>
   );
 }
 
@@ -521,7 +514,7 @@ function PayslipView({ y, m, cut, rates, agg, payslip, onChange, onBack }) {
   const classesTotal = earnedFrom(agg, rates);
   const extras = num(payslip.sessionReport) + num(payslip.trialClasses) + num(payslip.holiday) + num(payslip.others);
   const grand = Math.max(0, classesTotal + extras - num(payslip.penalty));
-  const set = (field, value) => onChange({ ...payslip, [field]: value });
+  const set = (field, value) => onChange((prev) => ({ ...(prev || {}), [field]: value }));
   const totC = RATE_TYPES.reduce((n, t) => n + agg[t].completed, 0);
   const totM = RATE_TYPES.reduce((n, t) => n + agg[t].missed, 0);
 
@@ -709,174 +702,201 @@ function DownloadOverlay({ date, shift, rates, onClose }) {
 }
 
 const CSS = `
-.cl-page { --ink: #2B2A4A; --navy: #1B2A4A; --muted: #8B84A3; --line: rgba(43,42,74,0.09); --coral: #E5502F;
-  --green: #3F9E6B; --amber: #C98A1A; --red: #D04A4A; --grey: #A3A7BD;
-  --shadow: 0 1px 2px rgba(27,42,74,0.04), 0 10px 28px -18px rgba(27,42,74,0.22);
+.cl-page { --ink: #2B2A4A; --navy: #1B2A4A; --muted: #62668C; --soft: #8B84A3; --line: rgba(43,42,74,0.08); --coral: #F2583A; --coral-ink: #E5502F;
+  --green: #2C7A50; --green-bg: #E9F5EE; --tile: #F6F7FB;
+  --shadow: 0 10px 28px -18px rgba(27,42,74,0.3);
   background: #F1F3F8; min-height: 100vh; color: var(--ink); font-family: 'Quicksand', system-ui, sans-serif; }
 .cl-page * { box-sizing: border-box; }
-.cl-wrap { max-width: 1040px; margin: 0 auto; padding: 18px 20px 60px; display: flex; flex-direction: column; gap: 14px; }
-.cl-card { background: #fff; border-radius: 22px; box-shadow: var(--shadow); }
-.cl-empty { padding: 40px; text-align: center; color: var(--muted); font-weight: 600; }
-.cl-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.cl-eyebrow em { font-style: normal; letter-spacing: 0; text-transform: none; font-weight: 600; margin-left: 6px; }
+.cl-wrap { max-width: 1160px; margin: 0 auto; padding: 22px 20px 56px; display: flex; flex-direction: column; gap: 16px; }
+.cl-card { background: #fff; border-radius: 26px; box-shadow: var(--shadow); }
+.cl-empty { padding: 40px; text-align: center; color: var(--soft); font-weight: 600; }
+.cl-eyebrow { font-size: 13px; font-weight: 700; color: var(--muted); }
+.cl-eyebrow em { font-style: normal; font-weight: 600; margin-left: 6px; color: var(--soft); }
 .cl-eyebrow--gap { margin-top: 10px; }
 
-.cl-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.cl-brand { display: flex; align-items: center; gap: 10px; }
-.cl-brand h1 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 26px; color: var(--navy); }
-.cl-private { font-size: 11.5px; font-weight: 700; background: #E7EAF2; color: #62668C; border-radius: 999px; padding: 3px 10px; }
-.cl-back-home { border: 0; background: #fff; width: 36px; height: 36px; border-radius: 50%; font-size: 22px; line-height: 1; color: var(--navy); cursor: pointer; box-shadow: var(--shadow); }
-.cl-top-right { display: flex; align-items: center; gap: 8px; }
-.cl-clock { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 18px; color: var(--navy); background: #fff; border-radius: 999px; padding: 6px 14px; box-shadow: var(--shadow); font-variant-numeric: tabular-nums; }
-.cl-clock small { font-size: 13px; color: var(--muted); }
-.cl-icon-btn { border: 0; background: #fff; width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--navy); cursor: pointer; font-size: 22px; line-height: 1; box-shadow: var(--shadow); }
-.cl-icon-btn svg { width: 19px; height: 19px; }
-.cl-icon-btn:hover, .cl-back-home:hover { color: var(--coral); }
-.cl-note { margin: 0; background: #FFF4D6; color: #7A5C0C; border-radius: 14px; padding: 10px 14px; font-size: 13px; font-weight: 600; }
-.cl-note code { background: rgba(122,92,12,0.1); border-radius: 6px; padding: 1px 5px; }
+/* Header */
+.cl-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cl-top h1 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 28px; color: var(--navy); }
+.cl-chip { font-size: 12px; font-weight: 700; background: #fff; color: var(--muted); border-radius: 999px; padding: 5px 12px; }
+.cl-top-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cl-round { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; border: 0; background: #fff; color: var(--navy); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; line-height: 1; box-shadow: var(--shadow); }
+.cl-round svg { width: 19px; height: 19px; }
+.cl-round:hover { color: var(--coral-ink); }
+.cl-month-pill { display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 999px; padding: 4px; box-shadow: var(--shadow); }
+.cl-month-pill button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: #F1F3F8; color: var(--navy); font-size: 18px; cursor: pointer; }
+.cl-month-pill button:hover { background: #E7EAF2; }
+.cl-month-pill span { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 500; font-size: 16px; min-width: 132px; text-align: center; }
+.cl-clock { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 500; font-size: 16px; background: #fff; border-radius: 999px; padding: 11px 16px; box-shadow: var(--shadow); font-variant-numeric: tabular-nums; }
+.cl-note { margin: 0; background: #FFF4D6; color: #7A5C0C; border-radius: 16px; padding: 10px 14px; font-size: 13px; font-weight: 600; }
 
-.cl-btn { border: 0; background: #fff; color: var(--ink); border-radius: 999px; padding: 10px 18px; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 0 0 1px var(--line); }
-.cl-btn:hover { box-shadow: 0 0 0 1px rgba(43,42,74,0.25); }
-.cl-btn--sm { padding: 7px 14px; font-size: 13px; }
-.cl-btn--primary { background: #F2583A; color: #fff; box-shadow: none; }
-.cl-btn--primary:hover { background: var(--coral); box-shadow: none; }
+/* Buttons */
+.cl-btn { border: 0; background: #fff; color: var(--ink); border-radius: 999px; padding: 12px 20px; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 0 0 1px var(--line); }
+.cl-btn:hover { box-shadow: 0 0 0 1px rgba(43,42,74,0.22); }
+.cl-btn--sm { padding: 9px 16px; font-size: 13px; }
+.cl-btn--soft { background: #F1F3F8; box-shadow: none; color: var(--navy); }
+.cl-btn--soft:hover { background: #E7EAF2; box-shadow: none; }
+.cl-btn--primary { background: var(--coral); color: #fff; box-shadow: none; }
+.cl-btn--primary:hover { background: var(--coral-ink); box-shadow: none; }
 .cl-btn:disabled { opacity: 0.5; cursor: default; }
-.cl-link { border: 0; background: none; padding: 4px 0; font: inherit; font-weight: 700; font-size: 13.5px; color: var(--coral); cursor: pointer; text-align: left; }
+.cl-link { border: 0; background: none; padding: 4px 0; font: inherit; font-weight: 700; font-size: 13px; color: var(--coral-ink); cursor: pointer; text-align: left; }
+.cl-icon-btn { border: 0; background: #F1F3F8; width: 34px; height: 34px; border-radius: 50%; color: var(--navy); cursor: pointer; font-size: 20px; line-height: 1; }
 
-.cl-month-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
-.cl-month-row h2, .cl-sub-head h2 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 22px; color: var(--ink); }
-.cl-month-total { font-size: 13px; font-weight: 700; color: var(--green); background: #E6F4EC; border-radius: 999px; padding: 4px 11px; }
-.cl-month-nav { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+/* Summary */
+.cl-summary { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 14px; }
+.cl-total { background: var(--navy); color: #fff; border-radius: 26px; padding: 20px 22px; display: flex; flex-direction: column; gap: 4px; }
+.cl-total span { font-size: 13px; font-weight: 700; color: #C9CEE0; }
+.cl-total b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 40px; line-height: 1.05; }
+.cl-total small { font-size: 13px; font-weight: 600; color: #C9CEE0; }
+.cl-period { text-align: left; border: 0; background: #fff; border-radius: 26px; padding: 20px 22px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font: inherit; color: inherit; box-shadow: var(--shadow); }
+.cl-period-label { font-size: 13px; font-weight: 700; color: var(--muted); }
+.cl-period b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 30px; line-height: 1.1; color: var(--navy); }
+.cl-period b.is-zero { color: #A3A7BD; }
+.cl-period-link { font-size: 13px; font-weight: 700; color: var(--coral-ink); }
+.cl-period.is-active { box-shadow: 0 0 0 2px var(--coral), var(--shadow); }
+.cl-period.is-active .cl-period-label { color: var(--coral-ink); }
 
-.cl-periods { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.cl-period { text-align: left; border: 0; background: #fff; border-radius: 22px; padding: 16px 18px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font: inherit; color: inherit; box-shadow: var(--shadow); }
-.cl-period b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 28px; color: var(--navy); }
-.cl-period-range { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--muted); }
-.cl-period-range em { font-style: normal; color: var(--coral); font-weight: 700; }
-.cl-period.is-active { box-shadow: 0 0 0 2px #F2583A, var(--shadow); }
-.cl-period.is-active b { color: var(--coral); }
-.cl-period:hover { transform: translateY(-1px); }
-
-.cl-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 14px; }
-.cl-dow { text-align: center; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 4px 0 6px; }
-.cl-day { position: relative; min-height: 86px; border: 0; border-radius: 14px; background: #F7F8FB; font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 8px 9px; gap: 4px; text-align: left; transition: background .15s, box-shadow .15s; }
-.cl-day:hover:not(:disabled) { background: #EEF0F6; }
+/* Calendar + panel */
+.cl-main { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.cl-cal-card { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.cl-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; }
+.cl-dow { text-align: center; font-size: 12px; font-weight: 700; color: var(--soft); padding: 2px 0 4px; }
+.cl-day { position: relative; min-height: 76px; border: 0; border-radius: 16px; background: var(--tile); font: inherit; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 8px 9px; text-align: left; transition: background .15s, box-shadow .15s; }
+.cl-day:hover:not(:disabled) { background: #EDEFF6; }
 .cl-day.is-empty { background: transparent; cursor: default; }
 .cl-day.is-future { opacity: 0.45; cursor: default; }
-.cl-day-num { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 16px; }
-.cl-day-amt { font-size: 12.5px; font-weight: 700; color: var(--green); background: #E6F4EC; border-radius: 999px; padding: 2px 8px; }
-.cl-day.has-record { background: #F2FAF5; }
-.cl-day.is-today { box-shadow: inset 0 0 0 2px #F2583A; }
-.cl-day.is-today .cl-day-num { color: var(--coral); }
-.cl-day-tag { margin-top: auto; font-size: 10.5px; font-weight: 700; color: #62668C; background: #E7EAF2; border-radius: 999px; padding: 1px 7px; }
-.cl-day-tag--pay { color: #7A5C0C; background: #FFF4D6; }
-.cl-day.pay.cut .cl-day-tag + .cl-day-tag { margin-top: 2px; }
-
-.cl-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 0 4px; }
+.cl-day.has-record { background: #EEF7F1; }
+.cl-day.has-record:hover { background: #E3F2E9; }
+.cl-day-num { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 500; font-size: 16px; }
+.cl-day-amt { font-size: 12px; font-weight: 700; color: var(--green); }
+.cl-day.is-today { box-shadow: inset 0 0 0 2px var(--coral); }
+.cl-day.is-today .cl-day-num { color: var(--coral-ink); }
+.cl-day.is-selected { background: var(--navy); }
+.cl-day.is-selected .cl-day-num { color: #fff; }
+.cl-day.is-selected .cl-day-amt { color: #A9E0C0; }
+.cl-day.is-selected.is-today { box-shadow: inset 0 0 0 2px var(--coral), inset 0 0 0 4px var(--navy); }
+.cl-day-dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.cl-day-dot--pay { background: #F2C14E; }
+.cl-day-dot--cut { background: #8FA0D8; }
+.cl-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 0 4px; }
 .cl-legend span { display: inline-flex; align-items: center; gap: 7px; }
-.cl-legend i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
-.lg-rec { background: #E6F4EC; box-shadow: inset 0 0 0 1px var(--green); }
-.lg-today { box-shadow: inset 0 0 0 2px #F2583A; }
-.lg-pay { background: #FFF4D6; box-shadow: inset 0 0 0 1px #C99A1A; }
-.lg-cut { background: #E7EAF2; box-shadow: inset 0 0 0 1px #62668C; }
+.cl-legend .cl-day-dot { position: static; }
+.lg-today { width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--coral); display: inline-block; }
+.cl-legend .cl-link { margin-left: auto; }
 
-.cl-sub-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
-.cl-sub-actions { margin-left: auto; display: flex; gap: 8px; }
-.cl-badge { font-size: 12px; font-weight: 700; background: #FFF4D6; color: #7A5C0C; border-radius: 999px; padding: 3px 10px; }
-.cl-badge--soft { background: #E7EAF2; color: #62668C; }
+.cl-panel-wrap { scroll-margin-top: 12px; container-type: inline-size; min-width: 0; }
+.cl-panel { padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.cl-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 4px; }
+.cl-panel-head h2 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 20px; color: var(--navy); }
+.cl-left { font-size: 12px; font-weight: 700; color: var(--coral-ink); background: #FDECE5; border-radius: 999px; padding: 5px 11px; white-space: nowrap; }
+.cl-mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cl-mini-tile { background: #F1F3F8; border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; }
+.cl-mini-tile b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 22px; color: var(--navy); }
+.cl-mini-tile span { font-size: 12px; font-weight: 700; color: var(--muted); }
+.cl-mini-tile.is-green { background: var(--green-bg); }
+.cl-mini-tile.is-green b { color: var(--green); }
+.cl-mini-tile.is-green span { color: #3F7A5A; }
+.cl-rate-line { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 4px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.cl-rate-line span { display: inline-flex; align-items: center; gap: 6px; }
+.cl-rate-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.cl-rate-dot--day { background: #F0B43C; } .cl-rate-dot--evening { background: #5B8FE0; } .cl-rate-dot--night { background: #7A5AF8; }
 
-.cl-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.cl-stat { padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
-.cl-stat b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 26px; color: var(--navy); }
-.cl-stat small { font-size: 12.5px; font-weight: 600; color: var(--muted); }
-.cl-green { color: var(--green) !important; }
-
-.cl-rates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.cl-rate { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; border-top: 4px solid transparent; }
-.cl-rate--day { border-top-color: #F0B43C; }
-.cl-rate--evening { border-top-color: #5B8FE0; }
-.cl-rate--night { border-top-color: #7A5AF8; }
-.cl-rate-row { display: flex; justify-content: space-between; font-size: 13.5px; font-weight: 600; }
-.cl-rate-total { border-top: 1px solid var(--line); padding-top: 6px; }
-.cl-rate-total b { color: var(--green); }
-.cl-rate-chip { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 9px; margin-left: 6px; }
-.cl-rate-chip--day { background: #FFF4D6; color: #7A5C0C; }
-.cl-rate-chip--evening { background: #E3F0FB; color: #1B4F7A; }
-.cl-rate-chip--night { background: #EEE9FF; color: #4B32B8; }
-
-.cl-table-head { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
-.cl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.cl-table { padding: 8px 12px 10px; }
-.cl-table-title { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 15px; padding: 8px 4px 10px; border-bottom: 1px solid var(--line); display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
-.cl-slots-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
-.cl-slot { display: grid; grid-template-columns: 128px minmax(0, 1fr) 104px; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--line); border-radius: 10px; }
-.cl-slot:last-child { border-bottom: 0; }
-.cl-slot.is-now { background: #FFF1EC; box-shadow: inset 3px 0 0 #F2583A; }
-.cl-slot-time { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: var(--grey); }
-.dot--completed { background: var(--green); } .dot--missed { background: var(--amber); } .dot--cancelled { background: var(--red); }
-.cl-input { width: 100%; min-width: 0; border: 0; background: #F4F6FB; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink); }
-.cl-input:focus { outline: 2px solid rgba(242,88,58,0.35); background: #fff; }
-.cl-status { border: 0; border-radius: 999px; padding: 7px 0; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; background: #EEF0F5; color: #62668C; }
-.cl-status--completed { background: #E6F4EC; color: #2C7A50; }
+.cl-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@container (min-width: 600px) { .cl-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cl-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cl-group-title { font-size: 12.5px; font-weight: 700; color: var(--muted); padding: 4px 8px; }
+.cl-group-title small { font-weight: 600; color: var(--soft); margin-left: 4px; }
+.cl-slot-list { display: flex; flex-direction: column; gap: 2px; }
+.cl-slot { display: flex; align-items: center; gap: 9px; padding: 5px 6px 5px 10px; border-radius: 14px; }
+.cl-slot:hover { background: #F8F9FC; }
+.cl-slot.is-now { background: #FFF1EC; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #C9CCDA; }
+.dot--completed { background: #3F9E6B; } .dot--missed { background: #D99A2B; } .dot--cancelled { background: #D04A4A; }
+.cl-slot-time { font-size: 13px; font-weight: 700; width: 44px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.cl-slot-id { flex: 1; min-width: 0; border: 0; background: transparent; border-radius: 10px; padding: 8px 8px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); }
+.cl-slot-id::placeholder { color: #B4B7C8; }
+.cl-slot-id:hover { background: #F1F3F8; }
+.cl-slot-id:focus { outline: 2px solid rgba(242,88,58,0.35); background: #fff; }
+.cl-status { flex-shrink: 0; border: 0; border-radius: 999px; min-width: 94px; padding: 7px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; background: var(--tile); color: var(--soft); }
+.cl-status--completed { background: var(--green-bg); color: var(--green); }
 .cl-status--missed { background: #FDF1DC; color: #8A5B0C; }
 .cl-status--cancelled { background: #FBE6E6; color: #A83232; }
+.cl-afternoon { align-self: flex-start; padding-left: 8px; }
+.cl-panel-foot { display: flex; gap: 10px; padding-top: 4px; }
+.cl-panel-foot .cl-btn { flex: 1; height: 46px; }
 
-.cl-pay-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; align-items: start; }
-.cl-pay { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+/* Payslip */
+.cl-sub-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cl-sub-head h2 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 22px; color: var(--navy); }
+.cl-sub-actions { margin-left: auto; display: flex; gap: 8px; }
+.cl-badge { font-size: 12px; font-weight: 700; background: #FFF4D6; color: #7A5C0C; border-radius: 999px; padding: 4px 11px; }
+.cl-badge--soft { background: #fff; color: var(--muted); }
+.cl-pay-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; align-items: start; }
+.cl-pay { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
 .cl-pay-table { width: 100%; border-collapse: collapse; font-size: 14px; font-weight: 600; }
-.cl-pay-table th { text-align: left; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 6px 4px; border-bottom: 1px solid var(--line); }
-.cl-pay-table td { padding: 10px 4px; border-bottom: 1px solid var(--line); }
+.cl-pay-table th { text-align: left; font-size: 12px; color: var(--soft); font-weight: 700; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.cl-pay-table td { padding: 11px 4px; border-bottom: 1px solid var(--line); }
 .cl-pay-table th:last-child, .cl-pay-table td:last-child { text-align: right; }
 .cl-pay-table tfoot td { border-bottom: 0; font-weight: 700; }
 .cl-pay-table tfoot td:last-child { color: var(--green); }
+.cl-rate-chip { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 3px 10px; }
+.cl-rate-chip--day { background: #FFF4D6; color: #7A5C0C; }
+.cl-rate-chip--evening { background: #E3F0FB; color: #1B4F7A; }
+.cl-rate-chip--night { background: #EEE9FF; color: #4B32B8; }
 .cl-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 600; }
-.cl-field small { color: var(--muted); font-weight: 600; margin-left: 4px; }
+.cl-field small { color: var(--soft); font-weight: 600; margin-left: 4px; }
 .cl-field--full { flex-direction: column; align-items: stretch; gap: 6px; }
-.cl-money { display: inline-flex; align-items: center; background: #F4F6FB; border-radius: 10px; padding: 0 10px; width: 140px; }
-.cl-money i { white-space: nowrap; font-style: normal; font-weight: 700; color: var(--muted); }
-.cl-money input { width: 100%; border: 0; background: transparent; padding: 8px 4px; font: inherit; font-weight: 700; color: var(--ink); text-align: right; }
+.cl-input { width: 100%; min-width: 0; border: 0; background: #F1F3F8; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.cl-input:focus { outline: 2px solid rgba(242,88,58,0.35); background: #fff; }
+.cl-money { display: inline-flex; align-items: center; background: #F1F3F8; border-radius: 12px; padding: 0 10px; width: 140px; }
+.cl-money i { white-space: nowrap; font-style: normal; font-weight: 700; color: var(--soft); }
+.cl-money input { width: 100%; border: 0; background: transparent; padding: 9px 4px; font: inherit; font-weight: 700; color: var(--ink); text-align: right; }
 .cl-money:focus-within { outline: 2px solid rgba(242,88,58,0.35); background: #fff; }
 .cl-money input:focus { outline: none; }
-.cl-money--minus i, .cl-money--minus input { color: var(--red); }
-.cl-grand { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; background: #1B2A4A; color: #fff; }
-.cl-grand span { font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; color: #C9CEE0; }
-.cl-grand b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 32px; }
+.cl-money--minus i, .cl-money--minus input { color: #C23B3B; }
+.cl-grand { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; background: var(--navy); color: #fff; }
+.cl-grand span { font-weight: 700; font-size: 14px; color: #C9CEE0; }
+.cl-grand b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 34px; }
 
+/* Overlays */
 .cl-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(27,42,74,0.35); display: flex; align-items: center; justify-content: center; padding: 16px; }
-.cl-modal { width: 440px; max-width: 100%; max-height: calc(100vh - 32px); overflow-y: auto; background: #fff; border-radius: 24px; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 24px 60px -12px rgba(27,42,74,0.35); }
+.cl-modal { width: 440px; max-width: 100%; max-height: calc(100vh - 32px); overflow-y: auto; background: #fff; border-radius: 26px; padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 24px 60px -12px rgba(27,42,74,0.35); }
 .cl-modal-head { display: flex; align-items: center; justify-content: space-between; }
-.cl-modal-head h3 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 19px; }
-.cl-modal-head .cl-icon-btn { box-shadow: none; background: #F4F6FB; width: 32px; height: 32px; }
-.cl-modal-p { margin: 0; font-size: 14px; font-weight: 600; color: #62668C; line-height: 1.5; }
+.cl-modal-head h3 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 19px; color: var(--navy); }
+.cl-modal-p { margin: 0; font-size: 14px; font-weight: 600; color: var(--muted); line-height: 1.5; }
 .cl-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .cl-check { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; font-weight: 600; line-height: 1.4; cursor: pointer; }
-.cl-check input { margin-top: 3px; accent-color: #F2583A; }
+.cl-check input { margin-top: 3px; accent-color: var(--coral); }
 .cl-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 600; line-height: 1.45; }
-.cl-code { display: flex; align-items: center; gap: 8px; margin-top: 6px; background: #F4F6FB; border-radius: 10px; padding: 8px 8px 8px 10px; }
+.cl-code { display: flex; align-items: center; gap: 8px; margin-top: 6px; background: #F1F3F8; border-radius: 12px; padding: 8px 8px 8px 10px; }
 .cl-code code { flex: 1; min-width: 0; font-size: 11.5px; word-break: break-all; color: var(--navy); }
-.cl-textarea { width: 100%; border: 0; background: #F4F6FB; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 13px; resize: vertical; }
-.cl-err { margin: 0; color: var(--red); font-size: 13px; font-weight: 700; }
+.cl-textarea { width: 100%; border: 0; background: #F1F3F8; border-radius: 14px; padding: 10px 12px; font: inherit; font-size: 13px; resize: vertical; }
+.cl-err { margin: 0; color: #C23B3B; font-size: 13px; font-weight: 700; }
+.cl-alert { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 210; background: var(--coral); color: #fff; font-weight: 700; padding: 12px 22px; border-radius: 999px; box-shadow: 0 14px 30px -10px rgba(229,80,47,0.6); }
+.cl-toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 210; background: var(--navy); color: #fff; font-weight: 700; font-size: 14px; padding: 11px 20px; border-radius: 999px; }
 
-.cl-alert { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 210; background: #F2583A; color: #fff; font-weight: 700; padding: 12px 22px; border-radius: 999px; box-shadow: 0 14px 30px -10px rgba(229,80,47,0.6); }
-.cl-toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 210; background: #1B2A4A; color: #fff; font-weight: 700; font-size: 14px; padding: 11px 20px; border-radius: 999px; }
-
-@media (max-width: 900px) {
-  .cl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cl-rates, .cl-two, .cl-pay-grid { grid-template-columns: 1fr; }
-  .cl-slots-grid { grid-template-columns: 1fr; }
+/* Half-screen and narrower: stack, tonight's shift first */
+@media (max-width: 1099px) {
+  .cl-main { grid-template-columns: minmax(0, 1fr); }
+  .cl-panel-wrap { order: -1; }
+  .cl-day { min-height: 64px; }
+  .cl-pay-grid { grid-template-columns: 1fr; }
 }
-@media (max-width: 560px) {
-  .cl-wrap { padding: 12px 12px 40px; }
-  .cl-periods { grid-template-columns: 1fr; }
-  .cl-cal { gap: 4px; padding: 8px; }
-  .cl-day { min-height: 58px; padding: 6px; border-radius: 10px; }
+@media (max-width: 720px) {
+  .cl-wrap { padding: 14px 12px 40px; gap: 12px; }
+  .cl-summary { grid-template-columns: 1fr 1fr; }
+  .cl-total { grid-column: 1 / -1; flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 16px 18px; }
+  .cl-total b { font-size: 32px; }
+  .cl-period { padding: 14px 16px; border-radius: 20px; }
+  .cl-period b { font-size: 24px; }
+  .cl-top h1 { font-size: 22px; }
+  .cl-chip { display: none; }
+  .cl-month-pill span { min-width: 112px; font-size: 14px; }
+  .cl-cal { gap: 4px; }
+  .cl-cal-card { padding: 10px; }
+  .cl-day { min-height: 54px; padding: 6px; border-radius: 12px; }
   .cl-day-num { font-size: 14px; }
-  .cl-day-amt { font-size: 10px; padding: 1px 5px; }
-  .cl-day-tag { display: none; }
-  .cl-slot { grid-template-columns: 1fr 96px; }
-  .cl-slot .cl-input { grid-column: 1 / -1; grid-row: 2; }
-  .cl-brand h1 { font-size: 21px; }
-  .cl-sub-actions { margin-left: 0; width: 100%; }
+  .cl-day-amt { font-size: 10px; }
+  .cl-day-dot { top: 7px; right: 7px; width: 6px; height: 6px; }
+  .cl-sub-actions { margin-left: 0; }
 }
 `;
