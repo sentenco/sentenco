@@ -23,7 +23,7 @@ import AdminTeachers from './AdminTeachers.jsx'
 import AdminReports from './AdminReports.jsx'
 import AdminAccess from './AdminAccess.jsx'
 import AdminPayments from './AdminPayments.jsx'
-import { JustTalkHub, JustTalkClass, JustTalkCard, JustTalkBoard, JustTalkB1Hub, JustTalkB1Board } from './justTalkLazy.js'
+import { JustTalkHub, JustTalkClass, JustTalkCard, JustTalkBoard, JustTalkB1Hub, JustTalkB1Board, ClassLedger } from './justTalkLazy.js'
 import CustomLessonGate from './CustomLessonGate.jsx'
 import UnseenAccessGate from './UnseenAccessGate.jsx'
 import { UNSEEN_HUB_SLUGS } from './unseenHubSlugs.js'
@@ -581,6 +581,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="/library/admin/reports" element={<LibraryPageShell><AdminReports /></LibraryPageShell>} />
             <Route path="/library/admin/access" element={<AdminAccess />} />
             <Route path="/library/admin/payments" element={<AdminPayments />} />
+            <Route path="/library/class-ledger" element={<LibraryPageShell><Suspense fallback={null}><ClassLedger /></Suspense></LibraryPageShell>} />
             <Route path="/library/just-talk" element={<LibraryPageShell><Suspense fallback={null}><JustTalkHub /></Suspense></LibraryPageShell>} />
             <Route path="/library/just-talk/:stage/check-in" element={<Suspense fallback={null}><JustTalkClass check /></Suspense>} />
             <Route path="/library/just-talk/:stage/check-in/card" element={<Suspense fallback={null}><JustTalkCard check /></Suspense>} />
