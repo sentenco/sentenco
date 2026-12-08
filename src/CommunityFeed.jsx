@@ -297,6 +297,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
   const [posting, setPosting] = useState(false);
   // Owner only: post as Sentenco (an official post). It stays under the owner's account, so notifications still go to them.
   const [asBrand, setAsBrand] = useState(false);
+  const [pinNote, setPinNote] = useState(null);
   const [uploadedImage, setUploadedImage] = useState(null);
   const [uploadedFile, setUploadedFile] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -467,7 +468,8 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
       return q;
     };
     // lesson_slug and edited_at exist once their SQL has been run; fall back step by step until then.
-    let { data, error } = await runQuery(`${baseCols}, lesson_slug, edited_at, as_brand`);
+    let { data, error } = await runQuery(`${baseCols}, lesson_slug, edited_at, as_brand, feed_pinned`);
+    if (error) ({ data, error } = await runQuery(`${baseCols}, lesson_slug, edited_at, as_brand`));
     if (error) ({ data, error } = await runQuery(`${baseCols}, lesson_slug, edited_at`));
     if (error) ({ data, error } = await runQuery(`${baseCols}, lesson_slug`));
     if (error) ({ data, error } = await runQuery(baseCols));
@@ -823,9 +825,21 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
   const brandSorted = authorId ? typedPosts.filter((p) => !p.as_brand) : typedPosts;
   const unhiddenPosts = hiddenIds.length ? brandSorted.filter((p) => !hiddenIds.includes(p.author_id)) : brandSorted;
   // On a profile, the pinned post goes first.
+  const feedPinned = !authorId && !savedOnly;
   const shownPosts = authorId && pinnedPostId && unhiddenPosts.some((p) => p.id === pinnedPostId)
     ? [unhiddenPosts.find((p) => p.id === pinnedPostId), ...unhiddenPosts.filter((p) => p.id !== pinnedPostId)]
-    : unhiddenPosts;
+    : feedPinned
+      ? [...unhiddenPosts.filter((p) => p.feed_pinned), ...unhiddenPosts.filter((p) => !p.feed_pinned)]
+      : unhiddenPosts;
+
+  // Owner only: keep one of their posts at the top of Homeroom for everyone.
+  async function toggleFeedPin(post) {
+    const next = !post.feed_pinned;
+    const { error: pinError } = await supabase.from("community_posts").update({ feed_pinned: next }).eq("id", post.id);
+    if (pinError) { setPinNote("Pinning needs sql/brand_posts.sql run in Supabase first."); return; }
+    setPinNote(null);
+    setPosts((prev) => prev.map((x) => (x.id === post.id ? { ...x, feed_pinned: next } : x)));
+  }
 
   return (
     <div className={`cmf-shell${holiday ? " cm-holiday" : ""}`}>
@@ -984,6 +998,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
         </>
       )}
 
+      {pinNote && <p className="cm-upload-error" role="alert">{pinNote}</p>}
       {shareNote && <p className="cm-upload-error" style={{ color: "#1F7A47", background: "#E3F5EA", borderRadius: 10, padding: "10px 14px" }} role="status">{shareNote}</p>}
 
       <div className="cm-feed">
@@ -1004,6 +1019,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
               ? [
                   { label: "Edit post", onClick: () => { setEditError(""); setEditing({ id: p.id, text: p.content }); } },
                   ...(onPin ? [{ label: pinnedPostId === p.id ? "Unpin from profile" : "Pin to profile", onClick: () => onPin(pinnedPostId === p.id ? null : p.id) }] : []),
+                  ...(isAdmin && feedPinned ? [{ label: p.feed_pinned ? "Unpin from Homeroom" : "Pin to top of Homeroom", onClick: () => toggleFeedPin(p) }] : []),
                   { label: "Delete post", danger: true, onClick: () => setDeleteTarget({ type: "post", id: p.id }) },
                 ]
               : brand ? [
@@ -1044,7 +1060,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
                     <span className="cm-post-dot">·</span>
                     <span className="cm-post-time">{timeAgo(p.created_at)}</span>
                     {p.edited_at && <span className="cm-edited" title="This post was edited">edited</span>}
-                    {authorId && pinnedPostId === p.id && <span className="cm-pinned-tag">Pinned</span>}
+                    {((authorId && pinnedPostId === p.id) || (feedPinned && p.feed_pinned)) && <span className="cm-pinned-tag">Pinned</span>}
                     {type && holiday && <span className="hol-twine" aria-hidden="true" />}
                     {type && (
                       <span className={`cm-post-tag cm-post-tag--${type.key}`}>
