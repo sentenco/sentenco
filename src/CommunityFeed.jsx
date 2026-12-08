@@ -330,6 +330,12 @@ export default function CommunityFeed({ afterStats, focusPostId, onActivity, onS
   const [commentCounts, setCommentCounts] = useState({});
   const [commentDrafts, setCommentDrafts] = useState({});
   const [commentErrors, setCommentErrors] = useState({});
+  // Replies to comments: { postId, parentId, toId, toName } while the reply box is open.
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [replyDraft, setReplyDraft] = useState("");
+  const [replySending, setReplySending] = useState(false);
+  // Turns false if the reply columns are missing (sql/add_comment_replies.sql not run yet).
+  const [repliesSupported, setRepliesSupported] = useState(true);
 
   const [likeCounts, setLikeCounts] = useState({});
   const [likedByMe, setLikedByMe] = useState(new Set());
@@ -617,11 +623,17 @@ export default function CommunityFeed({ afterStats, focusPostId, onActivity, onS
   }
 
   async function loadComments(postId) {
-    const { data, error } = await supabase
+    const baseCols = "id, post_id, author_id, author_email, author_name, author_years_teaching, author_is_mentor, content, created_at";
+    const query = (cols) => supabase
       .from("community_comments")
-      .select("id, post_id, author_id, author_email, author_name, author_years_teaching, author_is_mentor, content, created_at")
+      .select(cols)
       .eq("post_id", postId)
       .order("created_at", { ascending: true });
+    let { data, error } = await query(repliesSupported ? `${baseCols}, parent_id, reply_to_author_id, reply_to_name` : baseCols);
+    if (error && repliesSupported && /parent_id|reply_to/.test(error.message || "")) {
+      setRepliesSupported(false);
+      ({ data, error } = await query(baseCols));
+    }
     if (error) console.error("loadComments failed:", error);
     setCommentsByPost((prev) => ({ ...prev, [postId]: error ? [] : data || [] }));
     setCommentErrors((prev) => ({ ...prev, [postId]: error ? error.message : null }));
@@ -645,10 +657,19 @@ export default function CommunityFeed({ afterStats, focusPostId, onActivity, onS
     if (!post) return;
     const actorName = displayName(newComment.author_name, newComment.author_email);
     const recipients = new Map();
-    if (post.author_id && post.author_id !== user.id) {
+    // The person being replied to hears first, as "replied to your comment".
+    if (newComment.reply_to_author_id && newComment.reply_to_author_id !== user.id) {
+      recipients.set(newComment.reply_to_author_id, "comment_reply");
+    }
+    if (post.author_id && post.author_id !== user.id && !recipients.has(post.author_id)) {
       recipients.set(post.author_id, "post_reply");
     }
-    (commentsByPost[postId] || []).forEach((c) => {
+    // A reply only pings the people in that thread; a new comment pings everyone who commented.
+    const all = commentsByPost[postId] || [];
+    const pool = newComment.parent_id
+      ? all.filter((c) => c.id === newComment.parent_id || c.parent_id === newComment.parent_id)
+      : all;
+    pool.forEach((c) => {
       if (c.author_id && c.author_id !== user.id && !recipients.has(c.author_id)) {
         recipients.set(c.author_id, "comment_reply");
       }
@@ -696,11 +717,62 @@ export default function CommunityFeed({ afterStats, focusPostId, onActivity, onS
     }
   }
 
+  function startReply(postId, comment) {
+    if (!user) { setAuthMode("login"); return; }
+    setReplyingTo({
+      postId,
+      parentId: comment.parent_id || comment.id,
+      toId: comment.author_id || null,
+      toName: displayName(nameFor(comment.author_id, comment.author_name), comment.author_email),
+    });
+    setReplyDraft("");
+  }
+
+  async function submitReply() {
+    const target = replyingTo;
+    const content = replyDraft.trim();
+    if (!target || !content || !user || replySending) return;
+    setReplySending(true);
+    setCommentErrors((prev) => ({ ...prev, [target.postId]: null }));
+    const { data, error } = await supabase
+      .from("community_comments")
+      .insert({
+        post_id: target.postId,
+        parent_id: target.parentId,
+        reply_to_author_id: target.toId,
+        reply_to_name: target.toName,
+        author_id: user.id,
+        author_email: user.email,
+        author_name: myName.trim() || null,
+        author_years_teaching: profile?.years_teaching ?? null,
+        author_is_mentor: !!profile?.is_mentor,
+        content,
+        status: "approved",
+      })
+      .select()
+      .single();
+    setReplySending(false);
+    if (!error && data) {
+      setCommentsByPost((prev) => ({ ...prev, [target.postId]: [...(prev[target.postId] || []), data] }));
+      setCommentCounts((prev) => ({ ...prev, [target.postId]: (prev[target.postId] || 0) + 1 }));
+      setReplyingTo(null);
+      setReplyDraft("");
+      notifyOnComment(target.postId, data);
+      onActivity?.("comment");
+    } else if (error) {
+      console.error("submitReply failed:", error);
+      setCommentErrors((prev) => ({ ...prev, [target.postId]: "That reply did not send. Please try again." }));
+    }
+  }
+
   async function deleteComment(id, postId) {
     const { error } = await supabase.from("community_comments").delete().eq("id", id);
     if (!error) {
-      setCommentsByPost((prev) => ({ ...prev, [postId]: (prev[postId] || []).filter((c) => c.id !== id) }));
-      setCommentCounts((prev) => ({ ...prev, [postId]: Math.max(0, (prev[postId] || 1) - 1) }));
+      // Deleting a comment also deletes its replies (on delete cascade).
+      const gone = (commentsByPost[postId] || []).filter((c) => c.id === id || c.parent_id === id).length || 1;
+      setCommentsByPost((prev) => ({ ...prev, [postId]: (prev[postId] || []).filter((c) => c.id !== id && c.parent_id !== id) }));
+      setCommentCounts((prev) => ({ ...prev, [postId]: Math.max(0, (prev[postId] || gone) - gone) }));
+      if (replyingTo?.parentId === id) setReplyingTo(null);
     }
   }
 
@@ -983,10 +1055,16 @@ export default function CommunityFeed({ afterStats, focusPostId, onActivity, onS
 
                 {isOpen && (
                   <div className="cm-comments">
-                    {comments.map((c) => {
+                    {(() => {
+                    const renderComment = (c, parent) => {
                       const commentBadge = teachingBadge(c.author_years_teaching);
+                      // "@Name" only when answering someone other than the thread's top comment author.
+                      const mention = parent && c.reply_to_author_id !== undefined && (c.reply_to_author_id || c.reply_to_name)
+                        && c.reply_to_author_id !== parent.author_id
+                        ? displayName(nameFor(c.reply_to_author_id, c.reply_to_name), null)
+                        : null;
                       return (
-                      <div className="cm-comment" key={c.id}>
+                      <div className={`cm-comment ${parent ? "cm-comment--reply" : ""}`} key={c.id}>
                         <Avatar name={nameFor(c.author_id, c.author_name)} email={c.author_email} size="xs" src={photoFor(c.author_id)} />
                         <div className="cm-comment-body">
                           <div className="cm-comment-meta">
@@ -1003,7 +1081,15 @@ export default function CommunityFeed({ afterStats, focusPostId, onActivity, onS
                             {c.author_is_mentor && <span className="cm-mentor-tag cm-mentor-tag--xs">Mentor</span>}
                             <span className="cm-comment-time">{timeAgo(c.created_at)}</span>
                           </div>
-                          <p className="cm-comment-text">{c.content}</p>
+                          <p className="cm-comment-text">
+                            {mention && <span className="cm-mention">@{mention}</span>}
+                            {c.content}
+                          </p>
+                          {repliesSupported && (
+                            <button type="button" className="cm-reply-link" onClick={() => startReply(p.id, c)}>
+                              Reply
+                            </button>
+                          )}
                         </div>
                         <MoreMenu
                           small
@@ -1017,7 +1103,54 @@ export default function CommunityFeed({ afterStats, focusPostId, onActivity, onS
                         />
                       </div>
                       );
-                    })}
+                    };
+                    const topLevel = comments.filter((c) => !c.parent_id);
+                    return topLevel.map((c) => {
+                      const replies = comments.filter((r) => r.parent_id === c.id);
+                      const boxOpen = user && replyingTo?.postId === p.id && replyingTo?.parentId === c.id;
+                      return (
+                        <div className="cm-thread" key={c.id}>
+                          {renderComment(c, null)}
+                          {(replies.length > 0 || boxOpen) && (
+                            <div className="cm-replies">
+                              {replies.map((r) => renderComment(r, c))}
+                              {boxOpen && (
+                                <div className="cm-reply-box">
+                                  <span className="cm-reply-to">
+                                    Replying to <strong>{replyingTo.toName}</strong>
+                                    <button type="button" onClick={() => setReplyingTo(null)} aria-label="Cancel reply">&times;</button>
+                                  </span>
+                                  <div className="cm-comment-composer">
+                                    <input
+                                      type="text"
+                                      className="cm-comment-input"
+                                      placeholder={`Reply to ${replyingTo.toName}`}
+                                      value={replyDraft}
+                                      onChange={(e) => setReplyDraft(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") submitReply();
+                                        if (e.key === "Escape") setReplyingTo(null);
+                                      }}
+                                      maxLength={600}
+                                      autoFocus
+                                    />
+                                    <button
+                                      type="button"
+                                      className="cm-btn cm-btn--sm"
+                                      disabled={!replyDraft.trim() || replySending}
+                                      onClick={submitReply}
+                                    >
+                                      Reply
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    });
+                    })()}
                     {commentErrors[p.id] && <p className="cm-upload-error">{commentErrors[p.id]}</p>}
                     {user && (
                       <div className="cm-comment-composer">
@@ -1036,7 +1169,7 @@ export default function CommunityFeed({ afterStats, focusPostId, onActivity, onS
                           disabled={!(commentDrafts[p.id] || "").trim()}
                           onClick={() => submitComment(p.id)}
                         >
-                          Reply
+                          Comment
                         </button>
                       </div>
                     )}
@@ -1298,6 +1431,20 @@ const CSS = `
 .cm-comment-time { font-size: 12px; color: var(--muted); }
 .cm-comment-text { font-size: 13px; line-height: 1.45; color: var(--ink); margin: 0; }
 .cm-comment-composer { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+.cm-thread { display: flex; flex-direction: column; gap: 8px; }
+.cm-replies { margin-left: 15px; padding-left: 21px; border-left: 2px solid var(--hair); display: flex; flex-direction: column; gap: 8px; }
+.cm-comment--reply .cm-comment-author { font-size: 13.5px; }
+.cm-mention { color: var(--coral); font-weight: 700; margin-right: 4px; }
+.cm-reply-link {
+  background: none; border: none; padding: 2px 0 0; margin: 0; cursor: pointer;
+  font: inherit; font-size: 12px; font-weight: 700; color: var(--muted);
+}
+.cm-reply-link:hover { color: var(--coral); text-decoration: underline; }
+.cm-reply-box { display: flex; flex-direction: column; gap: 4px; }
+.cm-reply-to { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.cm-reply-to strong { color: var(--ink); font-weight: 700; }
+.cm-reply-to button { background: none; border: none; padding: 0 2px; cursor: pointer; font-size: 15px; line-height: 1; color: var(--muted); }
+.cm-reply-to button:hover { color: var(--coral); }
 .cm-comment-input {
   flex: 1; border: 1px solid var(--hair); border-radius: 999px; padding: 8px 14px;
   font: inherit; font-size: 12.5px; color: var(--ink); background: #FDFCFA;
