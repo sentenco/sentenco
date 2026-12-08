@@ -232,6 +232,16 @@ function Avatar({ name, email, size, src, ring }) {
   return ring ? <span className="hol-pep">{circle}</span> : circle;
 }
 
+// Sentenco's own avatar, for official posts.
+function BrandAvatar({ size, ring }) {
+  const circle = (
+    <div className={`cm-avatar cm-avatar--brand${size ? ` cm-avatar--${size}` : ""}`}>
+      <img src="/logo-sentenco.png" alt="" />
+    </div>
+  );
+  return ring ? <span className="hol-pep">{circle}</span> : circle;
+}
+
 // Self-contained Community feed (banner, stats, composer, posts) -- shared by
 // the dedicated /library/community page and the Today page, which now
 // embeds this directly in place of the old greeting hero.
@@ -263,6 +273,8 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
   const [draft, setDraft] = useState("");
   const [postType, setPostType] = useState(null);
   const [posting, setPosting] = useState(false);
+  // Owner only: post as Sentenco (an official post). It stays under the owner's account, so notifications still go to them.
+  const [asBrand, setAsBrand] = useState(false);
   const [uploadedImage, setUploadedImage] = useState(null);
   const [uploadedFile, setUploadedFile] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -315,6 +327,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
     setUploadedImage(null);
     setUploadedFile(null);
     setUploadError(null);
+    setAsBrand(false);
   }
 
   useEffect(() => {
@@ -432,7 +445,8 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
       return q;
     };
     // lesson_slug and edited_at exist once their SQL has been run; fall back step by step until then.
-    let { data, error } = await runQuery(`${baseCols}, lesson_slug, edited_at`);
+    let { data, error } = await runQuery(`${baseCols}, lesson_slug, edited_at, as_brand`);
+    if (error) ({ data, error } = await runQuery(`${baseCols}, lesson_slug, edited_at`));
     if (error) ({ data, error } = await runQuery(`${baseCols}, lesson_slug`));
     if (error) ({ data, error } = await runQuery(baseCols));
     const rows = error ? [] : data || [];
@@ -584,11 +598,13 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
         file_url: uploadedFile?.url || null,
         file_name: uploadedFile?.name || null,
         ...(attachedLesson ? { lesson_slug: attachedLesson } : {}),
+        ...(isAdmin && asBrand ? { as_brand: true } : {}),
         status: "approved",
       })
       .select()
       .single();
     setPosting(false);
+    if (error && isAdmin && asBrand) setUploadError("Sentenco posts need sql/brand_posts.sql run in Supabase first.");
     if (!error && data) {
       if (attachedLesson) {
         const { error: shareError } = await supabase.rpc("share_custom_lesson", { p_slug: attachedLesson, p_post: data.id });
@@ -781,7 +797,9 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
   const typedPosts = !typeFilter || typeFilter === "all"
     ? posts
     : posts.filter((p) => (typeFilter === "lesson" ? !!p.lesson_slug : p.post_type === typeFilter));
-  const unhiddenPosts = hiddenIds.length ? typedPosts.filter((p) => !hiddenIds.includes(p.author_id)) : typedPosts;
+  // Sentenco posts belong to Sentenco, not to the owner's own profile page.
+  const brandSorted = authorId ? typedPosts.filter((p) => !p.as_brand) : typedPosts;
+  const unhiddenPosts = hiddenIds.length ? brandSorted.filter((p) => !hiddenIds.includes(p.author_id)) : brandSorted;
   // On a profile, the pinned post goes first.
   const shownPosts = authorId && pinnedPostId && unhiddenPosts.some((p) => p.id === pinnedPostId)
     ? [unhiddenPosts.find((p) => p.id === pinnedPostId), ...unhiddenPosts.filter((p) => p.id !== pinnedPostId)]
@@ -841,8 +859,14 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
           ) : (
             <div className="cm-composer cm-composer--open" ref={composerRef}>
               <div className="cm-co-head">
-                <Avatar name={myName} email={user.email} src={profile?.avatar_url || null} ring={holiday} />
+                {asBrand ? <BrandAvatar ring={holiday} /> : <Avatar name={myName} email={user.email} src={profile?.avatar_url || null} ring={holiday} />}
                 <h3 className="cm-co-title">Create a post</h3>
+                {isAdmin && (
+                  <div className="cm-as" role="group" aria-label="Post as">
+                    <button type="button" className={`cm-as-pill${!asBrand ? " is-active" : ""}`} aria-pressed={!asBrand} onClick={() => setAsBrand(false)}>Me</button>
+                    <button type="button" className={`cm-as-pill${asBrand ? " is-active" : ""}`} aria-pressed={asBrand} onClick={() => setAsBrand(true)}><img src="/logo-sentenco.png" alt="" />Sentenco</button>
+                  </div>
+                )}
                 <button type="button" className="cm-co-close" onClick={closeComposer} aria-label="Close"><CloseIcon /></button>
               </div>
               <div className="cm-type-picker">
@@ -948,12 +972,16 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
             const isOpen = expanded.has(p.id);
             const comments = (commentsByPost[p.id] || []).filter((c) => !hiddenIds.includes(c.author_id));
             const isMine = !!user && p.author_id === user.id;
-            const postName = displayName(nameFor(p.author_id, p.author_name), p.author_email);
+            const brand = !!p.as_brand;
+            const postName = brand ? "Sentenco" : displayName(nameFor(p.author_id, p.author_name), p.author_email);
             const postItems = !user ? [] : isMine
               ? [
                   { label: "Edit post", onClick: () => { setEditError(""); setEditing({ id: p.id, text: p.content }); } },
                   ...(onPin ? [{ label: pinnedPostId === p.id ? "Unpin from profile" : "Pin to profile", onClick: () => onPin(pinnedPostId === p.id ? null : p.id) }] : []),
                   { label: "Delete post", danger: true, onClick: () => setDeleteTarget({ type: "post", id: p.id }) },
+                ]
+              : brand ? [
+                  { label: "Report", onClick: () => setReportTarget({ type: "post", id: p.id, userId: p.author_id, name: postName }) },
                 ]
               : p.author_id ? [
                   { label: "Message", onClick: () => navigate(`/library/messages?to=${p.author_id}`) },
@@ -964,13 +992,18 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
             const likeCount = likeCounts[p.id] || 0;
             const commentCount = commentCounts[p.id] || 0;
             const type = postTypeMeta(p.post_type);
-            const badge = teachingBadge(p.author_years_teaching);
+            const badge = brand ? null : teachingBadge(p.author_years_teaching);
             return (
               <div className={`cm-post${p.id === focusPostId ? " is-focused" : ""}`} id={`cm-post-${p.id}`} key={p.id}>
                 <div className="cm-post-head">
-                  <Avatar name={nameFor(p.author_id, p.author_name)} email={p.author_email} size="sm" src={photoFor(p.author_id)} ring={holiday} />
+                  {brand ? <BrandAvatar size="sm" ring={holiday} /> : <Avatar name={nameFor(p.author_id, p.author_name)} email={p.author_email} size="sm" src={photoFor(p.author_id)} ring={holiday} />}
                   <div className="cm-post-headline">
-                    {p.author_id ? (
+                    {brand ? (
+                      <>
+                        <span className="cm-post-author">Sentenco</span>
+                        <span className="cm-official-tag">Official</span>
+                      </>
+                    ) : p.author_id ? (
                       <button type="button" className="cm-post-author cm-post-author--link" onClick={() => navigate(`/library/teacher/${p.author_id}`)}>
                         {displayName(nameFor(p.author_id, p.author_name), p.author_email)}
                       </button>
@@ -980,8 +1013,8 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
                     {badge && (
                       <img className="cm-badge-icon" src={badge.img} alt={badge.label} title={badge.label} />
                     )}
-                    {p.author_is_mentor && <span className="cm-mentor-tag">Mentor</span>}
-                    {!authorId && followingIds && p.author_id !== user?.id && followingIds.includes(p.author_id) && <span className="cm-following-tag">Following</span>}
+                    {!brand && p.author_is_mentor && <span className="cm-mentor-tag">Mentor</span>}
+                    {!brand && !authorId && followingIds && p.author_id !== user?.id && followingIds.includes(p.author_id) && <span className="cm-following-tag">Following</span>}
                     <span className="cm-post-dot">·</span>
                     <span className="cm-post-time">{timeAgo(p.created_at)}</span>
                     {p.edited_at && <span className="cm-edited" title="This post was edited">edited</span>}
@@ -1401,6 +1434,17 @@ const CSS = `
   text-transform: uppercase; color: var(--navy); background: var(--navy-pale);
   padding: 2px 7px; border-radius: 999px;
 }
+.cm-official-tag {
+  font-family: 'Quicksand', sans-serif; font-weight: 800; font-size: 9.5px; letter-spacing: 0.04em;
+  text-transform: uppercase; color: #fff; background: var(--coral);
+  padding: 2px 7px; border-radius: 999px;
+}
+.cm-avatar--brand { background: #fff !important; box-shadow: inset 0 0 0 1.5px var(--coral-pale); }
+.cm-avatar--brand img { width: 62%; height: 62%; object-fit: contain; }
+.cm-as { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: #F1F3F8; }
+.cm-as-pill { display: inline-flex; align-items: center; gap: 5px; border: none; background: none; border-radius: 999px; padding: 5px 11px; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+.cm-as-pill img { width: 14px; height: 14px; object-fit: contain; }
+.cm-as-pill.is-active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(27,42,74,0.15); }
 .cm-mentor-tag--xs { font-size: 8.5px; padding: 1px 6px; }
 
 .cm-post-actions { display: flex; align-items: center; gap: 4px; }

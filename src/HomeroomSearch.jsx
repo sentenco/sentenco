@@ -8,6 +8,14 @@ import { timeAgo } from "./slideDeckTypes";
 // Homeroom search: finds teachers (by name or country) and Community posts
 // (by text or author). Opens a teacher's profile or the post in the feed.
 
+// Posts matching the search (in the teacher's visible scope), newest first.
+const searchPosts = (cols, pat, scope) => supabase.from("community_posts")
+  .select(cols)
+  .or(`content.ilike.${pat},author_name.ilike.${pat}`)
+  .or(scope)
+  .order("created_at", { ascending: false })
+  .limit(20);
+
 function initials(name) {
   const parts = (name || "Teacher").split(" ").filter(Boolean);
   return ((parts[0]?.[0] || "T") + (parts[1]?.[0] || "")).toUpperCase();
@@ -56,12 +64,8 @@ export default function HomeroomSearch({ query, navigate }) {
           .or(`display_name.ilike.${pat},country.ilike.${pat}`)
           .not("display_name", "is", null)
           .limit(12),
-        supabase.from("community_posts")
-          .select("id, author_id, author_name, content, created_at, image_url, company_id")
-          .or(`content.ilike.${pat},author_name.ilike.${pat}`)
-          .or(scope)
-          .order("created_at", { ascending: false })
-          .limit(20),
+        searchPosts(`id, author_id, author_name, content, created_at, image_url, company_id, as_brand`, pat, scope)
+          .then((r) => (r.error ? searchPosts("id, author_id, author_name, content, created_at, image_url, company_id", pat, scope) : r)),
       ]);
       if (off) return;
       // Show each author's current profile name, not the name saved when they posted.
@@ -74,6 +78,8 @@ export default function HomeroomSearch({ query, navigate }) {
         postRows = postRows.map((r) => (byId[r.author_id] ? { ...r, author_name: byId[r.author_id] } : r));
         if (off) return;
       }
+      // Official posts show as Sentenco, not as the owner.
+      postRows = postRows.map((r) => (r.as_brand ? { ...r, author_name: "Sentenco" } : r));
       setState({ loading: false, teachers: t.data || [], posts: postRows, error: !!(t.error && p.error) });
     }, 300);
     return () => { off = true; clearTimeout(id); };
