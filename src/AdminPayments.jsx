@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "./supabaseClient";
 import { useAuth } from "./AuthContext";
 import { ADMIN_CSS } from "./adminStyles";
+import { lengthLabel } from "./passLengths";
 
 // Owner-only list of Maya payments: who paid, for which plan, how much, and when their pass ends.
 // The rows come from admin_list_payments(), which returns nothing unless the caller is the owner,
@@ -10,7 +11,6 @@ import { ADMIN_CSS } from "./adminStyles";
 
 const ADMIN_EMAIL = "caldrin1999@gmail.com";
 const PLAN_LABEL = { pro: "Pro", pro_plus: "Pro+" };
-const PERIOD_LABEL = { month: "Monthly", year: "Yearly" };
 const STATUS_LABEL = { paid: "Paid", pending: "Not finished", failed: "Failed", cancelled: "Cancelled", expired: "Expired" };
 const REVIEW_LABEL = { to_check: "To check", cant_find: "Can't find", confirmed: "Paid", revoked: "Revoked" };
 const REVIEW_ERRORS = {
@@ -44,7 +44,7 @@ function ReviewCard({ r, onDone }) {
     <div className={`apy-card${r.review_status === "cant_find" ? " is-warn" : ""}`}>
       <div className="apy-card-top">
         <span className="apy-card-amt">{peso(r.amount)}</span>
-        <span>{PLAN_LABEL[r.plan]} {PERIOD_LABEL[r.period]}</span>
+        <span>{PLAN_LABEL[r.plan]}, {lengthLabel(r.period)}</span>
         <span className={`apy-chip is-${r.review_status}`}>{REVIEW_LABEL[r.review_status]}</span>
         {r.test_mode && <em className="apy-test">Test</em>}
       </div>
@@ -130,12 +130,12 @@ export default function AdminPayments() {
     const allIncome = real.reduce((s, r) => s + Number(r.amount), 0);
     const payingNow = new Set(real.filter((r) => r.ends_at && new Date(r.ends_at).getTime() > now && new Date(r.starts_at).getTime() <= now).map((r) => r.email)).size;
     const monthly = real.filter((r) => r.period === "month").length;
-    const yearly = real.filter((r) => r.period === "year").length;
+    const longer = real.filter((r) => r.period !== "month").length;
     const endingSoon = real.filter((r) => {
       const end = r.ends_at ? new Date(r.ends_at).getTime() : 0;
       return end > now && end <= now + 7 * 86400000;
     }).length;
-    return { monthIncome, allIncome, payingNow, monthly, yearly, endingSoon };
+    return { monthIncome, allIncome, payingNow, monthly, longer, endingSoon };
   }, [rows, now]);
 
   const toCheck = useMemo(() => (rows || []).filter((r) => r.review_status === "to_check" || r.review_status === "cant_find")
@@ -179,7 +179,7 @@ export default function AdminPayments() {
               <div className="apy-stat"><span className="apy-k">This month</span><span className="apy-v">{peso(stats.monthIncome)}</span></div>
               <div className="apy-stat"><span className="apy-k">All time</span><span className="apy-v">{peso(stats.allIncome)}</span></div>
               <div className="apy-stat"><span className="apy-k">Paying teachers now</span><span className="apy-v">{stats.payingNow}</span></div>
-              <div className="apy-stat"><span className="apy-k">Monthly / yearly</span><span className="apy-v">{stats.monthly} / {stats.yearly}</span></div>
+              <div className="apy-stat"><span className="apy-k">1 month / longer</span><span className="apy-v">{stats.monthly} / {stats.longer}</span></div>
               <div className="apy-stat"><span className="apy-k">Ending in 7 days</span><span className="apy-v">{stats.endingSoon}</span></div>
             </div>
             <p className="aac-sub apy-note">Totals count confirmed, real payments only. Rows tagged Test were made on staging or localhost. Money arrives in Maya Business; refunds are done there too, then end the pass under Access codes.</p>
@@ -207,7 +207,7 @@ export default function AdminPayments() {
                       <div className={`aac-row apy-row${r.status === "paid" ? "" : " is-off"}`} key={r.id}>
                         <span>{fmt(r.paid_at || r.created_at, true)}</span>
                         <span className="aac-wrap">{r.email || "(deleted account)"}</span>
-                        <span>{PLAN_LABEL[r.plan]} {PERIOD_LABEL[r.period]}</span>
+                        <span>{PLAN_LABEL[r.plan]}, {lengthLabel(r.period)}</span>
                         <span>{peso(r.amount)}{r.test_mode && <em className="apy-test">Test</em>}{r.provider === "maya_qr" && <em className="apy-qrtag">QR</em>}</span>
                         <span className={`apy-status is-${r.review_status || r.status}`}>{r.review_status ? REVIEW_LABEL[r.review_status] : STATUS_LABEL[r.status] || r.status}</span>
                         <span className={active ? "aac-on" : "aac-offtxt"}>{r.status === "paid" ? fmt(r.ends_at) : "-"}</span>

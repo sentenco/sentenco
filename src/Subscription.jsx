@@ -3,6 +3,7 @@ import { useAuth } from "./AuthContext";
 import { supabase } from "./supabaseClient";
 import AuthForm from "./AuthForm";
 import QrPayDialog from "./QrPayDialog";
+import { PASS_LENGTHS, PASS_PRICES, lengthOf, lengthLabel, savePercent } from "./passLengths";
 
 // How teachers pay: "qr" = scan the Sentenco Maya QR, then the owner checks (sql/qr_payments.sql).
 // "checkout" = Maya Checkout (api/maya-checkout.js), once Maya gives live API keys.
@@ -17,7 +18,8 @@ function CheckIcon() {
 }
 
 // What each plan unlocks (kept in line with the real gates: RouteAccessGate, audienceAccess, unseenAccess, Library).
-// Prices are in pesos; the server keeps its own copy in api/_maya.js and never trusts the browser's amount.
+// Prices are in pesos (src/passLengths.js); the database keeps its own copy in sql/qr_payments.sql
+// and never trusts the browser's amount. Maya Checkout (api/_maya.js) only knows 1 month and 1 year.
 const TIERS = [
   {
     key: "free",
@@ -38,8 +40,8 @@ const TIERS = [
     key: "pro",
     name: "Pro",
     tagline: "Every category, unlocked.",
-    price: { month: 299, year: 2990 },
-    was: { month: 499, year: 5988 },
+    price: PASS_PRICES.pro,
+    wasMonthly: 499,
     highlighted: true,
     features: [
       "Everything in Free",
@@ -54,8 +56,8 @@ const TIERS = [
     key: "pro_plus",
     name: "Pro+",
     tagline: "The full curriculum, Kids to Adults.",
-    price: { month: 350, year: 3500 },
-    was: { month: 599, year: 7188 },
+    price: PASS_PRICES.pro_plus,
+    wasMonthly: 599,
     navy: true,
     features: [
       "Everything in Pro",
@@ -214,7 +216,7 @@ async function callApi(path, body) {
 function QrPaymentStatus({ payment, onEdit }) {
   if (!payment) return null;
   const recent = payment.recent;
-  const label = `${PLAN_NAMES[payment.plan]}, ${payment.period === "year" ? "1 year" : "1 month"} (${peso(payment.amount)})`;
+  const label = `${PLAN_NAMES[payment.plan]}, ${lengthLabel(payment.period)} (${peso(payment.amount)})`;
   if (payment.review_status === "to_check") {
     return (
       <div className="sub-qr is-wait" role="status">
@@ -352,9 +354,15 @@ export default function Subscription() {
           </div>
         )}
 
-        <div className="sub-period" role="group" aria-label="Billing period">
-          <button type="button" aria-pressed={period === "month"} onClick={() => setPeriod("month")}>Monthly</button>
-          <button type="button" aria-pressed={period === "year"} onClick={() => setPeriod("year")}>Yearly <span className="sub-save">2 months free</span></button>
+        <div className="sub-period" role="group" aria-label="How long">
+          {PASS_LENGTHS.map((l) => {
+            const save = Math.min(savePercent("pro", l.key), savePercent("pro_plus", l.key)); // true for both plans
+            return (
+              <button key={l.key} type="button" aria-pressed={period === l.key} onClick={() => setPeriod(l.key)}>
+                {l.label}{save > 0 && <span className="sub-save">Save {save}%</span>}
+              </button>
+            );
+          })}
         </div>
 
         <div className="sub-tiers">
@@ -364,8 +372,8 @@ export default function Subscription() {
             let cta = t.cta;
             if (t.key !== "free") {
               cta = busyTier === t.key ? "Opening Maya..." : isCurrent && planInfo.source === "paid"
-                ? `Add ${period === "year" ? "1 year" : "1 month"}`
-                : `Get ${t.name}, ${period === "year" ? "1 year" : "1 month"}`;
+                ? `Add ${lengthLabel(period)}`
+                : `Get ${t.name}, ${lengthLabel(period)}`;
             }
             return (
               <div className={`sub-tier${t.highlighted ? " is-pro" : ""}${t.navy ? " is-navy" : ""}`} key={t.key}>
@@ -375,16 +383,16 @@ export default function Subscription() {
                 <div className="sub-tier-price-row">
                   {price ? (
                     <>
-                      <span className="sub-tier-price-was">{peso(t.was[period])}</span>
+                      <span className="sub-tier-price-was">{peso(t.wasMonthly * lengthOf(period).months)}</span>
                       <span className="sub-tier-price">{peso(price)}</span>
-                      <span className="sub-tier-per">{period === "year" ? "/yr" : "/mo"}</span>
+                      <span className="sub-tier-per">{period === "month" ? "/mo" : `for ${lengthLabel(period)}`}</span>
                     </>
                   ) : (
                     <span className="sub-tier-price is-small">Free forever</span>
                   )}
                 </div>
                 <p className="sub-tier-price-note">
-                  {price ? (period === "year" ? `About ${peso(Math.round(price / 12))} a month. Pay once for 12 months.` : "Early adopter price. Pay once for 30 days, no auto-charge.") : "\u00A0"}
+                  {price ? (period === "month" ? "Early adopter price. Pay once for 30 days, no auto-charge." : `About ${peso(Math.round(price / lengthOf(period).months))} a month. Pay once for ${lengthLabel(period)}, no auto-charge.`) : "\u00A0"}
                 </p>
                 <ul className="sub-tier-features">
                   {t.features.map((f, i) => (
@@ -486,7 +494,7 @@ const CSS = `
 .sub-notice.is-ok { background: #E3F5EA; color: #1F7A47; }
 .sub-notice.is-error { background: #FBE3E0; color: #B3261E; }
 .sub-notice.is-info { background: #EAF0FB; color: #2B3F6B; }
-.sub-period { display: flex; justify-content: center; gap: 4px; width: max-content; margin: 0 auto 22px; padding: 4px; background: #fff; border-radius: 999px; box-shadow: 0 1px 2px rgba(27,42,74,0.06), 0 10px 22px -18px rgba(27,42,74,0.4); }
+.sub-period { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: max-content; max-width: 100%; margin: 0 auto 22px; padding: 4px; background: #fff; border-radius: 999px; box-shadow: 0 1px 2px rgba(27,42,74,0.06), 0 10px 22px -18px rgba(27,42,74,0.4); }
 .sub-period button { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 14px; color: var(--ink); background: none; border: none; border-radius: 999px; padding: 9px 18px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
 .sub-period button[aria-pressed="true"] { background: var(--navy); color: #fff; }
 .sub-period button:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }

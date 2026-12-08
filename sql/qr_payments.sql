@@ -14,7 +14,8 @@
 --        Revoke      -> access ends now.
 --      The teacher gets a bell notice for each.
 --   4. A teacher can correct the details while the payment is waiting (update_qr_payment()).
--- Prices live in _pass_price() below and must match api/_maya.js and src/Subscription.jsx.
+-- Prices and lengths live in _pass_price() / _pass_length() below and must match src/passLengths.js.
+-- Lengths: month (30 days), m3 (90), m6 (180), m9 (270), year (365).
 
 -- 1. A 'pending' kind of access, for payments waiting for the check -----------------------
 alter table public.entitlements drop constraint if exists entitlements_source_check;
@@ -22,6 +23,10 @@ alter table public.entitlements add constraint entitlements_source_check
   check (source in ('trial', 'grant', 'paid', 'pending'));
 
 -- 2. QR details on the payments table --------------------------------------------------------
+alter table public.payments drop constraint if exists payments_period_check;
+alter table public.payments add constraint payments_period_check
+  check (period in ('month', 'm3', 'm6', 'm9', 'year'));
+
 alter table public.payments add column if not exists reference_no text;
 alter table public.payments add column if not exists reference_key text;      -- reference without spaces/dashes, upper case
 alter table public.payments add column if not exists claimed_paid_at timestamptz;
@@ -55,10 +60,41 @@ immutable
 as $$
   select (case p_plan || ':' || p_period
     when 'pro:month' then 299
+    when 'pro:m3' then 849
+    when 'pro:m6' then 1599
+    when 'pro:m9' then 2299
     when 'pro:year' then 2990
     when 'pro_plus:month' then 350
+    when 'pro_plus:m3' then 999
+    when 'pro_plus:m6' then 1899
+    when 'pro_plus:m9' then 2699
     when 'pro_plus:year' then 3500
   end)::numeric;
+$$;
+
+create or replace function public._pass_length(p_period text)
+returns interval
+language sql
+immutable
+as $$
+  select case p_period
+    when 'm3' then interval '90 days'
+    when 'm6' then interval '180 days'
+    when 'm9' then interval '270 days'
+    when 'year' then interval '365 days'
+    else interval '30 days'
+  end;
+$$;
+
+create or replace function public._pass_label(p_period text)
+returns text
+language sql
+immutable
+as $$
+  select case p_period
+    when 'm3' then '3 months' when 'm6' then '6 months' when 'm9' then '9 months'
+    when 'year' then '1 year' else '1 month'
+  end;
 $$;
 
 create or replace function public._plan_label(p_plan text)
@@ -158,7 +194,7 @@ begin
     select email into who from auth.users where id = uid;
     perform _notify(owner_uid, uid,
       coalesce(who, 'Someone') || ' · ' || _plan_label(p_plan) || ' ' ||
-      case p_period when 'year' then 'yearly' else 'monthly' end || ' · ₱' || to_char(amt, 'FM999,990'),
+      _pass_label(p_period) || ' · ₱' || to_char(amt, 'FM999,990'),
       'qr_payment');
   end if;
 
@@ -258,11 +294,11 @@ begin
     select greatest(next_day, coalesce(max(ends_at), next_day)) into start_at
       from entitlements
      where user_id = p.user_id and plan = p.plan and source in ('paid', 'grant') and ends_at > now();
-    end_at := start_at + case when p.period = 'year' then interval '365 days' else interval '30 days' end;
+    end_at := start_at + _pass_length(p.period);
 
     insert into entitlements (user_id, plan, source, starts_at, ends_at, note)
     values (p.user_id, p.plan, 'paid', start_at, end_at,
-            'Maya QR ' || case when p.period = 'year' then 'yearly' else 'monthly' end || ' pass, payment ' || p.id)
+            'Maya QR ' || _pass_label(p.period) || ' pass, payment ' || p.id)
     returning id into ent_id;
 
     pend_id := p.pending_entitlement_id;

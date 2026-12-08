@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabaseClient";
+import { lengthLabel, qrImageFor } from "./passLengths";
 
 // Pay with the Sentenco Maya QR, then tell us the payment details.
 // The plan turns on right away for 3 days while the owner checks the payment in Maya
 // (sql/qr_payments.sql). Also used to correct the details of a payment that is waiting.
 
-export const QR_IMAGE = "/pay/maya-qr.png";
 const PLAN_NAMES = { pro: "Pro", pro_plus: "Pro+" };
 const peso = (n) => "₱" + Number(n).toLocaleString("en-PH", { maximumFractionDigits: 0 });
 
@@ -55,7 +55,8 @@ export default function QrPayDialog({ plan, period, amount, existing, onClose, o
   }, [busy, onClose]);
 
   const planName = PLAN_NAMES[plan] || "Pro";
-  const what = `${planName}, ${period === "year" ? "1 year" : "1 month"}`;
+  const what = `${planName}, ${lengthLabel(period)}`;
+  const qrImage = qrImageFor(plan, period); // this plan + length's own QR, with the amount built in
   const ready = reference.replace(/[^A-Za-z0-9]/g, "").length >= 6;
 
   async function submit(e) {
@@ -133,7 +134,7 @@ export default function QrPayDialog({ plan, period, amount, existing, onClose, o
                 ) : (
                   <figure className="qrp-qr-fig">
                     <figcaption className="qrp-qr-name">SENTENCO</figcaption>
-                    <img src={QR_IMAGE} alt={`QR code to pay ${peso(amount)} to Sentenco`} onError={() => setQrMissing(true)} />
+                    <img src={qrImage} alt={`QR code to pay ${peso(amount)} to Sentenco`} onError={() => setQrMissing(true)} />
                   </figure>
                 )}
               </div>
@@ -144,7 +145,7 @@ export default function QrPayDialog({ plan, period, amount, existing, onClose, o
             </div>
             <ol className="qrp-steps">
               <li>Scan the QR with GCash, Maya or your bank app.</li>
-              <li>Type the amount: <b>{peso(amount)}</b>.</li>
+              <li>Check that the amount is <b>{peso(amount)}</b>.</li>
               <li>Pay, then keep your receipt open for the next step.</li>
             </ol>
             <p className="qrp-tip">Your app shows the receiver as the account holder, Sentenco's owner.</p>
