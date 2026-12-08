@@ -429,7 +429,6 @@ function CalendarCard({ y, m, selected, getShift, rates, onPick, onToday, isThis
 
 // ── Shift panel ─────────────────────────────────────────────────────────
 function ShiftPanel({ date, shift, rates, clock, onChange, onEnd, onDownload }) {
-  const [showAfternoon, setShowAfternoon] = useState(() => AFTERNOON_SLOTS.some((s) => shift[slotKey(s)]));
   const td = todayStr();
   const isToday = date === td;
   const d = new Date(`${date}T00:00:00`);
@@ -447,7 +446,7 @@ function ShiftPanel({ date, shift, rates, clock, onChange, onEnd, onDownload }) 
   });
   const cycle = (k) => update(k, (cur) => ({ status: STATUSES[(STATUSES.indexOf(cur.status || "unbooked") + 1) % STATUSES.length] }));
 
-  const visible = showAfternoon ? ALL_SLOTS : [...EVENING_SLOTS, ...LATE_SLOTS];
+  const visible = ALL_SLOTS;
   const bd = breakdown(Object.fromEntries(Object.entries(shift).filter(([k]) => visible.some((s) => slotKey(s) === k))));
   const earned = earnedFrom(bd, rates);
   const booked = visible.filter((s) => { const st = shift[slotKey(s)]?.status; return st && st !== "unbooked"; }).length;
@@ -467,12 +466,11 @@ function ShiftPanel({ date, shift, rates, clock, onChange, onEnd, onDownload }) 
     const status = sl.status || "unbooked";
     const active = isToday && clock.getHours() === s.h && clock.getMinutes() >= s.m && clock.getMinutes() < s.m + 30;
     return (
-      <div key={k} className={`cl-slot${active ? " is-now" : ""}`}>
+      <button type="button" key={k} className={`cl-slot cl-slot--${status}${active ? " is-now" : ""}`} onClick={() => cycle(k)} aria-label={`${slotLabel(s)}: ${STATUS_LABELS[status]}. Tap to change.`}>
         <i className={`dot dot--${status}`} />
         <span className="cl-slot-time">{fmtTime(s.h, s.m)}</span>
-        <input className="cl-slot-id" placeholder="Add class ID" value={sl.classId || ""} onChange={(e) => { const v = e.target.value; update(k, () => ({ classId: v })); }} aria-label={`Class ID for ${slotLabel(s)}`} />
-        <button type="button" className={`cl-status cl-status--${status}`} onClick={() => cycle(k)} aria-label={`${slotLabel(s)}: ${STATUS_LABELS[status]}. Tap to change.`}>{status === "unbooked" ? "Open" : STATUS_LABELS[status]}</button>
-      </div>
+        <span className="cl-slot-status">{status === "unbooked" ? "Open" : STATUS_LABELS[status]}</span>
+      </button>
     );
   });
 
@@ -491,23 +489,20 @@ function ShiftPanel({ date, shift, rates, clock, onChange, onEnd, onDownload }) 
         {RATE_TYPES.map((t) => <span key={t}><i className={`cl-rate-dot cl-rate-dot--${t}`} />{RATE_LABELS[t]} {peso((bd[t].completed + bd[t].missed) * num(rates[t]))}</span>)}
       </p>
 
-      {showAfternoon && (
-        <div className="cl-group">
-          <span className="cl-group-title">Afternoon · 12:00 to 19:00</span>
-          <div className="cl-slot-list">{renderSlots(AFTERNOON_SLOTS)}</div>
-        </div>
-      )}
       <div className="cl-groups">
         <div className="cl-group">
-          <span className="cl-group-title">Evening · 19:00 to 00:00</span>
+          <span className="cl-group-title">Afternoon <small>12:00 to 19:00</small></span>
+          <div className="cl-slot-list">{renderSlots(AFTERNOON_SLOTS)}</div>
+        </div>
+        <div className="cl-group">
+          <span className="cl-group-title">Evening <small>19:00 to 00:00</small></span>
           <div className="cl-slot-list">{renderSlots(EVENING_SLOTS)}</div>
         </div>
         <div className="cl-group">
-          <span className="cl-group-title">Late · 00:00 to 05:00 <small>night rate from 02:00</small></span>
+          <span className="cl-group-title">Late <small>night rate from 02:00</small></span>
           <div className="cl-slot-list">{renderSlots(LATE_SLOTS)}</div>
         </div>
       </div>
-      <button type="button" className="cl-link cl-afternoon" onClick={() => setShowAfternoon((v) => !v)}>{showAfternoon ? "Hide afternoon slots" : "+ Afternoon slots"}</button>
 
       <div className="cl-panel-foot">
         <button type="button" className="cl-btn cl-btn--soft" onClick={onDownload}>Download</button>
@@ -798,13 +793,13 @@ const CSS = `
 .cl-legend .cl-link { margin-left: auto; }
 
 .cl-panel-wrap { scroll-margin-top: 12px; container-type: inline-size; min-width: 0; }
-.cl-panel { padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.cl-panel { padding: 14px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
 .cl-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 4px; }
 .cl-panel-head h2 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 20px; color: var(--navy); }
 .cl-left { font-size: 12px; font-weight: 700; color: var(--coral-ink); background: #FDECE5; border-radius: 999px; padding: 5px 11px; white-space: nowrap; }
 .cl-mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.cl-mini-tile { background: #F1F3F8; border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; }
-.cl-mini-tile b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 22px; color: var(--navy); }
+.cl-mini-tile { background: #F1F3F8; border-radius: 14px; padding: 6px 12px; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.cl-mini-tile b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 19px; color: var(--navy); }
 .cl-mini-tile span { font-size: 12px; font-weight: 700; color: var(--muted); }
 .cl-mini-tile.is-green { background: var(--green-bg); }
 .cl-mini-tile.is-green b { color: var(--green); }
@@ -814,29 +809,24 @@ const CSS = `
 .cl-rate-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .cl-rate-dot--day { background: #F0B43C; } .cl-rate-dot--evening { background: #5B8FE0; } .cl-rate-dot--night { background: #7A5AF8; }
 
-.cl-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-@container (min-width: 600px) { .cl-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.cl-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.cl-group-title { font-size: 12.5px; font-weight: 700; color: var(--muted); padding: 4px 8px; }
-.cl-group-title small { font-weight: 600; color: var(--soft); margin-left: 4px; }
-.cl-slot-list { display: flex; flex-direction: column; gap: 2px; }
-.cl-slot { display: flex; align-items: center; gap: 9px; padding: 5px 6px 5px 10px; border-radius: 14px; }
-.cl-slot:hover { background: #F8F9FC; }
-.cl-slot.is-now { background: #FFF1EC; }
-.dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #C9CCDA; }
+.cl-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+@container (min-width: 420px) { .cl-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } }
+.cl-group { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cl-group-title { font-size: 12.5px; font-weight: 700; color: var(--navy); padding: 0 4px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-group-title small { display: block; font-size: 11px; font-weight: 600; color: var(--soft); }
+.cl-slot-list { display: flex; flex-direction: column; gap: 3px; }
+.cl-slot { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 9px; border: 0; border-radius: 10px; background: var(--tile); font: inherit; color: var(--soft); cursor: pointer; text-align: left; width: 100%; }
+.cl-slot:hover { filter: brightness(0.97); }
+.cl-slot.is-now { box-shadow: inset 0 0 0 2px var(--coral); }
+.cl-slot--completed { background: var(--green-bg); color: var(--green); }
+.cl-slot--missed { background: #FDF1DC; color: #8A5B0C; }
+.cl-slot--cancelled { background: #FBE6E6; color: #A83232; }
+.dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: #C9CCDA; }
 .dot--completed { background: #3F9E6B; } .dot--missed { background: #D99A2B; } .dot--cancelled { background: #D04A4A; }
-.cl-slot-time { font-size: 13px; font-weight: 700; width: 44px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
-.cl-slot-id { flex: 1; min-width: 0; border: 0; background: transparent; border-radius: 10px; padding: 8px 8px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); }
-.cl-slot-id::placeholder { color: #B4B7C8; }
-.cl-slot-id:hover { background: #F1F3F8; }
-.cl-slot-id:focus { outline: 2px solid rgba(242,88,58,0.35); background: #fff; }
-.cl-status { flex-shrink: 0; border: 0; border-radius: 999px; min-width: 94px; padding: 7px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; background: var(--tile); color: var(--soft); }
-.cl-status--completed { background: var(--green-bg); color: var(--green); }
-.cl-status--missed { background: #FDF1DC; color: #8A5B0C; }
-.cl-status--cancelled { background: #FBE6E6; color: #A83232; }
-.cl-afternoon { align-self: flex-start; padding-left: 8px; }
+.cl-slot-time { font-size: 12.5px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cl-slot-status { margin-left: auto; font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .cl-panel-foot { display: flex; gap: 10px; padding-top: 4px; }
-.cl-panel-foot .cl-btn { flex: 1; height: 46px; }
+.cl-panel-foot .cl-btn { flex: 1; height: 42px; padding: 0 16px; }
 
 /* Payslip */
 .cl-sub-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
