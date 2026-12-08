@@ -860,7 +860,10 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
             <div className="cm-composer cm-composer--open" ref={composerRef}>
               <div className="cm-co-head">
                 {asBrand ? <BrandAvatar ring={holiday} /> : <Avatar name={myName} email={user.email} src={profile?.avatar_url || null} ring={holiday} />}
-                <h3 className="cm-co-title">Create a post</h3>
+                <h3 className="cm-co-title">
+                  {(asBrand || myName) && <span className="cm-co-as">Posting as</span>}
+                  {asBrand ? "Sentenco" : (myName || "Create a post")}
+                </h3>
                 {isAdmin && (
                   <div className="cm-as" role="group" aria-label="Post as">
                     <button type="button" className={`cm-as-pill${!asBrand ? " is-active" : ""}`} aria-pressed={!asBrand} onClick={() => setAsBrand(false)}>Me</button>
@@ -1525,6 +1528,7 @@ const CSS = `
 .cm-composer--open { padding: 18px 20px 4px; }
 .cm-co-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .cm-co-title { flex: 1; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 18px; margin: 0; color: var(--ink); }
+.cm-co-as { display: block; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 11.5px; color: var(--muted); line-height: 1.2; }
 .cm-co-close { width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--sand); color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .cm-co-close:hover { color: var(--ink); }
 .cm-co-close svg { width: 14px; height: 14px; }
