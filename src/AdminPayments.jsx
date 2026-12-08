@@ -51,9 +51,8 @@ function ReviewCard({ r, onDone }) {
       <p className="apy-card-who aac-wrap">{r.email || "(deleted account)"}</p>
       <dl className="apy-dl">
         {r.order_code && <><dt>Order</dt><dd>{r.order_code}</dd></>}
-        <dt>Paid at</dt><dd>{fmt(r.claimed_paid_at, true)}</dd>
-        <dt>Paid by</dt><dd>{r.payer_name} · mobile ending {r.payer_last4}</dd>
         <dt>Sent</dt><dd>{fmt(r.created_at, true)}</dd>
+        {r.payer_name && <><dt>Paid by</dt><dd>{r.payer_name}{r.payer_last4 ? ` · mobile ending ${r.payer_last4}` : ""}</dd></>}
         <dt>Access on until</dt><dd>{r.pending_ends_at ? fmt(r.pending_ends_at, true) : "-"}</dd>
       </dl>
       <label className="apy-ref">
@@ -169,7 +168,7 @@ export default function AdminPayments() {
             {toCheck.length > 0 && (
               <section className="apy-check">
                 <h2 className="aac-h">To check <span className="apy-count">{toCheck.length}</span></h2>
-                <p className="aac-sub apy-check-note">Find each payment in your Maya Business app by amount, time and name. The reference the teacher typed may differ from the one Maya shows, so match on the other details too.</p>
+                <p className="aac-sub apy-check-note">Find each payment in your Maya Business app by its reference number. If it doesn't match, look for the same amount around the time it was sent.</p>
                 <div className="apy-cards">
                   {toCheck.map((r) => <ReviewCard key={r.id} r={r} onDone={load} />)}
                 </div>

@@ -11,9 +11,6 @@ const peso = (n) => "₱" + Number(n).toLocaleString("en-PH", { maximumFractionD
 
 const ERRORS = {
   bad_reference: "Check the reference number. It should be 6 to 30 letters or numbers.",
-  bad_name: "Type the name on the account you paid from.",
-  bad_last4: "Type the last 4 digits of that account's mobile number.",
-  bad_time: "Check the date and time you paid. It should be within the last 7 days.",
   reference_used: "That reference number was already sent. Check it against your receipt.",
   payment_waiting: "You already have a payment waiting to be checked. You can edit it on the Plans page.",
   not_waiting: "This payment has already been checked.",
@@ -22,13 +19,6 @@ const ERRORS = {
 function friendly(error) {
   const key = Object.keys(ERRORS).find((k) => (error?.message || "").includes(k));
   return key ? ERRORS[key] : "Something went wrong. Please try again in a moment.";
-}
-
-// "2026-12-09T14:05" in the browser's own time, for <input type="datetime-local">.
-function localInputValue(date) {
-  const d = new Date(date);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 // A fresh order number for every checkout, e.g. SN-7K3Q9P (no 0/O, 1/I look-alikes).
@@ -45,9 +35,6 @@ export default function QrPayDialog({ plan, period, amount, existing, onClose, o
   const [orderCode] = useState(() => existing?.order_code || newOrderCode());
   const [orderDate] = useState(() => new Date());
   const [reference, setReference] = useState(existing?.reference_no || "");
-  const [paidAt, setPaidAt] = useState(() => localInputValue(existing?.claimed_paid_at || Date.now()));
-  const [payerName, setPayerName] = useState(existing?.payer_name || "");
-  const [last4, setLast4] = useState(existing?.payer_last4 || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [qrMissing, setQrMissing] = useState(false);
@@ -69,17 +56,18 @@ export default function QrPayDialog({ plan, period, amount, existing, onClose, o
 
   const planName = PLAN_NAMES[plan] || "Pro";
   const what = `${planName}, ${period === "year" ? "1 year" : "1 month"}`;
-  const ready = reference.replace(/[^A-Za-z0-9]/g, "").length >= 6 && payerName.trim().length >= 2 && /^\d{4}$/.test(last4) && paidAt;
+  const ready = reference.replace(/[^A-Za-z0-9]/g, "").length >= 6;
 
   async function submit(e) {
     e.preventDefault();
     if (!ready || busy) return;
     setBusy(true); setError("");
+    // Only the reference is asked; the time sent is when they press the button.
     const fields = {
       p_reference: reference.trim(),
-      p_paid_at: new Date(paidAt).toISOString(),
-      p_payer_name: payerName.trim(),
-      p_payer_last4: last4,
+      p_paid_at: editing ? null : new Date().toISOString(),
+      p_payer_name: null,
+      p_payer_last4: null,
     };
     const { data, error: err } = editing
       ? await supabase.rpc("update_qr_payment", { p_payment_id: existing.id, ...fields })
@@ -166,24 +154,12 @@ export default function QrPayDialog({ plan, period, amount, existing, onClose, o
 
         {step === "details" && (
           <form onSubmit={submit} noValidate>
-            <p className="qrp-eyebrow">{editing ? "Fix your payment details" : "Step 2 of 2"}</p>
-            <h2 id="qrp-title" className="qrp-title">{editing ? "Check your receipt" : "Your payment details"}</h2>
-            <p className="qrp-sub">{editing ? "Copy the details again from the receipt in the app you paid with." : `We use these to find your ${peso(amount)} payment. ${planName} turns on as soon as you send them.`}</p>
+            <p className="qrp-eyebrow">{editing ? "Fix your reference number" : "Step 2 of 2"}</p>
+            <h2 id="qrp-title" className="qrp-title">{editing ? "Check your receipt" : "Your reference number"}</h2>
+            <p className="qrp-sub">{editing ? "Copy the reference number again from the receipt in the app you paid with." : `Type the reference number from your receipt. ${planName} turns on as soon as you send it.`}</p>
             <label className="qrp-field">
               <span>Reference number</span>
               <input value={reference} onChange={(e) => { setReference(e.target.value); setError(""); }} placeholder="From your receipt" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40} required autoFocus />
-            </label>
-            <label className="qrp-field">
-              <span>When did you pay?</span>
-              <input type="datetime-local" value={paidAt} onChange={(e) => { setPaidAt(e.target.value); setError(""); }} required />
-            </label>
-            <label className="qrp-field">
-              <span>Name on the account you paid from</span>
-              <input value={payerName} onChange={(e) => { setPayerName(e.target.value); setError(""); }} placeholder="As shown in GCash, Maya or your bank" autoComplete="name" maxLength={80} required />
-            </label>
-            <label className="qrp-field">
-              <span>Last 4 digits of that account's mobile number</span>
-              <input value={last4} onChange={(e) => { setLast4(e.target.value.replace(/\D/g, "").slice(0, 4)); setError(""); }} placeholder="1234" inputMode="numeric" autoComplete="off" maxLength={4} required />
             </label>
             {error && <p className="qrp-error" role="alert">{error}</p>}
             <div className="qrp-actions">

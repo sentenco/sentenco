@@ -216,15 +216,15 @@ function QrPaymentStatus({ payment, onEdit }) {
     return (
       <div className="sub-qr is-wait" role="status">
         <div><b>Payment sent, we're checking it.</b> {label}.{payment.order_code ? ` Order ${payment.order_code}.` : ""} Reference {payment.reference_no}. We'll confirm it within 3 days.</div>
-        <button type="button" className="sub-qr-btn" onClick={onEdit}>Edit details</button>
+        <button type="button" className="sub-qr-btn" onClick={onEdit}>Edit reference</button>
       </div>
     );
   }
   if (payment.review_status === "cant_find") {
     return (
       <div className="sub-qr is-warn" role="alert">
-        <div><b>We couldn't find your payment.</b> Please check the reference number and the other details against your receipt. Your access stays on while you fix them.</div>
-        <button type="button" className="sub-qr-btn" onClick={onEdit}>Fix details</button>
+        <div><b>We couldn't find your payment.</b> Please check the reference number against your receipt. Your access stays on while you fix it.</div>
+        <button type="button" className="sub-qr-btn" onClick={onEdit}>Fix reference</button>
       </div>
     );
   }

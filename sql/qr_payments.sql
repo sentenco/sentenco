@@ -3,8 +3,8 @@
 -- sql/payments_admin_and_reminders.sql first.
 --
 -- Flow
---   1. A teacher scans the Sentenco Maya QR, pays, and fills in the "I've paid" form
---      (reference number, when they paid, name on the paying account, last 4 digits of its mobile).
+--   1. A teacher scans the Sentenco Maya QR, pays, and types the reference number from their receipt
+--      ("I have paid"). Name and last 4 digits are optional extras the form no longer asks for.
 --   2. submit_qr_payment() saves it and turns the plan on right away for 3 days
 --      (an entitlement with source 'pending'). The owner gets a bell notice.
 --   3. The owner checks Maya and, on the Payments page, picks one of:
@@ -69,6 +69,7 @@ as $$
 $$;
 
 -- Checks the form fields; raises a short error code the app turns into a friendly message.
+-- Only the reference is required; time, name and last 4 digits are checked only when given.
 create or replace function public._check_qr_fields(p_reference text, p_paid_at timestamptz, p_payer_name text, p_payer_last4 text)
 returns void
 language plpgsql
@@ -77,9 +78,8 @@ declare
   ref text := upper(regexp_replace(coalesce(p_reference, ''), '[^A-Za-z0-9]', '', 'g'));
 begin
   if length(ref) < 6 or length(ref) > 30 then raise exception 'bad_reference'; end if;
-  if length(btrim(coalesce(p_payer_name, ''))) < 2 then raise exception 'bad_name'; end if;
-  if coalesce(p_payer_last4, '') !~ '^[0-9]{4}$' then raise exception 'bad_last4'; end if;
-  if p_paid_at is null or p_paid_at > now() + interval '15 minutes' or p_paid_at < now() - interval '7 days' then
+  if coalesce(p_payer_last4, '') <> '' and p_payer_last4 !~ '^[0-9]{4}$' then raise exception 'bad_last4'; end if;
+  if p_paid_at is not null and (p_paid_at > now() + interval '15 minutes' or p_paid_at < now() - interval '7 days') then
     raise exception 'bad_time';
   end if;
 end;
@@ -195,8 +195,10 @@ begin
   end if;
 
   update payments
-     set reference_no = left(btrim(p_reference), 40), reference_key = ref, claimed_paid_at = p_paid_at,
-         payer_name = left(btrim(p_payer_name), 80), payer_last4 = p_payer_last4, review_status = 'to_check'
+     set reference_no = left(btrim(p_reference), 40), reference_key = ref,
+         claimed_paid_at = coalesce(p_paid_at, claimed_paid_at),
+         payer_name = coalesce(nullif(left(btrim(p_payer_name), 80), ''), payer_name),
+         payer_last4 = coalesce(nullif(p_payer_last4, ''), payer_last4), review_status = 'to_check'
    where id = p.id;
 
   if owner_uid is not null and owner_uid <> uid then

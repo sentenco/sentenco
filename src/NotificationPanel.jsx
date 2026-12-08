@@ -62,7 +62,7 @@ function lineFor(n) {
   if (n.type === "code_redeemed") return <>{who} redeemed an access code</>;
   if (n.type === "qr_payment") return <>New QR payment to check: {who}</>;
   if (n.type === "payment_confirmed") return <>Your payment is confirmed: <strong>{n.actor_name}</strong></>;
-  if (n.type === "payment_cant_find") return <>We couldn't find your payment for <strong>{n.actor_name}</strong>. Please check your details.</>;
+  if (n.type === "payment_cant_find") return <>We couldn't find your payment for <strong>{n.actor_name}</strong>. Please check your reference number.</>;
   if (n.type === "payment_revoked") return <>We couldn't confirm your payment, so <strong>{n.actor_name}</strong> was turned off.</>;
   return <>{who} {n.type === "post_reply" ? "replied to your post" : "replied to your comment"}</>;
 }
