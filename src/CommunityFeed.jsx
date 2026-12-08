@@ -232,6 +232,28 @@ function Avatar({ name, email, size, src, ring }) {
   return ring ? <span className="hol-pep">{circle}</span> : circle;
 }
 
+// Bold: Cmd/Ctrl+B wraps the selection in **...** (or unwraps it); posts and comments show it in bold.
+function boldShortcut(e, setValue) {
+  if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "b") return false;
+  e.preventDefault();
+  const el = e.currentTarget;
+  const v = el.value;
+  const a = el.selectionStart ?? v.length;
+  const b = el.selectionEnd ?? v.length;
+  const wrapped = v.slice(a - 2, a) === "**" && v.slice(b, b + 2) === "**";
+  const next = wrapped ? v.slice(0, a - 2) + v.slice(a, b) + v.slice(b + 2) : v.slice(0, a) + "**" + v.slice(a, b) + "**" + v.slice(b);
+  if (el.maxLength > 0 && next.length > el.maxLength) return true;
+  setValue(next);
+  const shift = wrapped ? -2 : 2;
+  requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a + shift, b + shift); });
+  return true;
+}
+
+function RichText({ text }) {
+  const parts = String(text || "").split(/(\*\*[^*\n]+?\*\*)/g);
+  return parts.map((part, i) => (/^\*\*[^*\n]+?\*\*$/.test(part) ? <strong key={i}>{part.slice(2, -2)}</strong> : part));
+}
+
 // Sentenco's own avatar, for official posts.
 function BrandAvatar({ size, ring }) {
   const circle = (
@@ -891,6 +913,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
                 placeholder={POST_PLACEHOLDERS[postType || "none"]}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => boldShortcut(e, setDraft)}
                 rows={4}
                 maxLength={2000}
               />
@@ -1042,7 +1065,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
                       autoFocus
                       aria-label="Edit your post"
                       onChange={(e) => setEditing({ id: p.id, text: e.target.value })}
-                      onKeyDown={(e) => { if (e.key === "Escape") setEditing(null); }}
+                      onKeyDown={(e) => { if (boldShortcut(e, (t) => setEditing({ id: p.id, text: t }))) return; if (e.key === "Escape") setEditing(null); }}
                     />
                     {editError && <p className="cm-upload-error" role="alert">{editError}</p>}
                     <div className="cm-edit-actions">
@@ -1051,7 +1074,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
                     </div>
                   </div>
                 ) : (
-                  <p className="cm-post-text">{p.content}</p>
+                  <p className="cm-post-text"><RichText text={p.content} /></p>
                 )}
                 {p.image_url && (
                   <a href={p.image_url} target="_blank" rel="noreferrer" className="cm-post-image-link">
@@ -1122,7 +1145,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
                           </div>
                           <p className="cm-comment-text">
                             {mention && <span className="cm-mention">@{mention}</span>}
-                            {c.content}
+                            <RichText text={c.content} />
                           </p>
                           {repliesSupported && (
                             <button type="button" className="cm-reply-link" onClick={() => startReply(p.id, c)}>
@@ -1167,6 +1190,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
                                       value={replyDraft}
                                       onChange={(e) => setReplyDraft(e.target.value)}
                                       onKeyDown={(e) => {
+                                        if (boldShortcut(e, setReplyDraft)) return;
                                         if (e.key === "Enter") submitReply();
                                         if (e.key === "Escape") setReplyingTo(null);
                                       }}
@@ -1199,7 +1223,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
                           placeholder="Write a comment…"
                           value={commentDrafts[p.id] || ""}
                           onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                          onKeyDown={(e) => { if (e.key === "Enter") submitComment(p.id); }}
+                          onKeyDown={(e) => { if (boldShortcut(e, (t) => setCommentDrafts((prev) => ({ ...prev, [p.id]: t })))) return; if (e.key === "Enter") submitComment(p.id); }}
                           maxLength={600}
                         />
                         <button
@@ -1559,6 +1583,7 @@ const CSS = `
 .cm-post--brand { position: relative; box-shadow: 0 0 0 1.5px #FBD5CB, 0 10px 28px -18px rgba(255,107,74,0.45); }
 .cm-post-head { align-items: center; }
 .cm-post-text { font-size: 14.5px; font-weight: 600; margin: 12px 0; }
+.cm-post-text strong, .cm-comment-text strong { font-weight: 800; }
 .cm-post-tag { margin-left: auto; font-size: 11.5px; padding: 2px 10px; }
 .cm-post-headline { flex: 1; }
 .cm-post-tag--tip { background: #FFF4D6; color: #7A5C0C; }
