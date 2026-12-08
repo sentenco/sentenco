@@ -156,7 +156,7 @@ export default function QrPayDialog({ plan, period, amount, existing, onClose, o
           <form onSubmit={submit} noValidate>
             <p className="qrp-eyebrow">{editing ? "Fix your reference number" : "Step 2 of 2"}</p>
             <h2 id="qrp-title" className="qrp-title">{editing ? "Check your receipt" : "Your reference number"}</h2>
-            <p className="qrp-sub">{editing ? "Copy the reference number again from the receipt in the app you paid with." : `Type the reference number from your receipt. ${planName} turns on as soon as you send it.`}</p>
+            <p className="qrp-sub">{editing ? "Copy the reference number again from the receipt in the app you paid with." : `Type the reference number from your receipt, then press Send. ${planName} turns on right away.`}</p>
             <label className="qrp-field">
               <span>Reference number</span>
               <input value={reference} onChange={(e) => { setReference(e.target.value); setError(""); }} placeholder="From your receipt" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40} required autoFocus />
@@ -164,7 +164,7 @@ export default function QrPayDialog({ plan, period, amount, existing, onClose, o
             {error && <p className="qrp-error" role="alert">{error}</p>}
             <div className="qrp-actions">
               {!editing && <button type="button" className="qrp-ghost" onClick={() => setStep("pay")} disabled={busy}>Back</button>}
-              <button type="submit" className="qrp-primary" disabled={!ready || busy}>{busy ? "Sending..." : editing ? "Save details" : `Turn on ${planName}`}</button>
+              <button type="submit" className="qrp-primary" disabled={!ready || busy}>{busy ? "Sending..." : "Send"}</button>
             </div>
           </form>
         )}
