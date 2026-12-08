@@ -4630,6 +4630,9 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
   .gc-band .gc-header-brand { font-size: 21px; }
   .gc-band .gc-header-logo { height: 28px; }
   .gc-band .gc-sections { order: 3; flex-basis: 100%; margin: 0; overflow-x: auto; padding: 3px; }
+  /* Wrapped onto its own row: keep the tabs centered (auto margins still let it scroll when it is too narrow) */
+  .gc-band .gc-sections > :first-child { margin-left: auto; }
+  .gc-band .gc-sections > :last-child { margin-right: auto; }
   .gc-band .gc-sec-tab { font-size: 13px; padding: 6px 12px; }
   .gc-band .gc-navbar { max-width: 100%; padding: 4px; }
   .gc-band .gc-editions { padding: 3px; }
