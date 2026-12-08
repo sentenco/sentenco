@@ -10,7 +10,7 @@ export function isHolidaySeason(d = new Date()) {
   return m === 11 || (m === 0 && d.getDate() <= 6);
 }
 
-const LIGHT_COLORS = ["#E5502F", "#F2C75C", "#3F9E6B", "#5B8FE0"];
+const LIGHT_COLORS = ["#FF2E2E", "#FFC21A", "#16C45A", "#2E9BFF"];
 const SWAGS = Array.from({ length: 10 }, (_, i) => [
   { c: LIGHT_COLORS[i % 4], d: ((i * 0.7) % 3).toFixed(1) },
   { c: LIGHT_COLORS[(i + 1) % 4], d: ((i * 1.1) % 3).toFixed(1) },
@@ -34,7 +34,7 @@ export function HolidayGarland() {
             <i
               key={j}
               className={`hol-bulb hol-bulb--${j}`}
-              style={{ background: b.c, boxShadow: `0 0 9px 2px ${b.c}8C`, animationDelay: `${b.d}s` }}
+              style={{ background: `radial-gradient(circle at 35% 30%, #fff 0 14%, ${b.c} 42%)`, boxShadow: `0 0 8px 3px ${b.c}, 0 0 22px 8px ${b.c}77`, animationDelay: `${b.d}s` }}
             />
           ))}
         </span>
@@ -71,13 +71,13 @@ export function HolidaySnow() {
 
 
 export const HOLIDAY_CSS = `
-@keyframes hol-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes hol-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
 @keyframes hol-fall { 0% { transform: translate(0, -12px); } 50% { transform: translate(10px, 50vh); } 100% { transform: translate(-4px, 102vh); } }
 
 .hol-garland { position: absolute; left: 34px; right: 34px; top: 100%; height: 26px; display: flex; pointer-events: none; z-index: 2; }
-.hol-swag { flex: 1; position: relative; height: 14px; border-bottom: 1.5px solid #3C5A4E; border-radius: 0 0 50% 50% / 0 0 14px 14px; }
-.hol-bulb { position: absolute; width: 7px; height: 10px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; animation: hol-twinkle 3s ease-in-out infinite; }
-.hol-bulb--0 { left: 50%; top: 13px; margin-left: -4px; width: 8px; height: 11px; }
+.hol-swag { flex: 1; position: relative; height: 14px; border-bottom: 2px solid #24483A; border-radius: 0 0 50% 50% / 0 0 14px 14px; }
+.hol-bulb { position: absolute; width: 10px; height: 14px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; animation: hol-twinkle 3s ease-in-out infinite; }
+.hol-bulb--0 { left: 50%; top: 13px; margin-left: -5px; width: 11px; height: 15px; }
 .hol-bulb--1 { left: 22%; top: 8px; }
 .hol-bulb--2 { right: 22%; top: 8px; }
 
