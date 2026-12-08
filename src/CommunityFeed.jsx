@@ -994,7 +994,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
             const type = postTypeMeta(p.post_type);
             const badge = brand ? null : teachingBadge(p.author_years_teaching);
             return (
-              <div className={`cm-post${p.id === focusPostId ? " is-focused" : ""}`} id={`cm-post-${p.id}`} key={p.id}>
+              <div className={`cm-post${brand ? " cm-post--brand" : ""}${p.id === focusPostId ? " is-focused" : ""}`} id={`cm-post-${p.id}`} key={p.id}>
                 <div className="cm-post-head">
                   {brand ? <BrandAvatar size="sm" ring={holiday} /> : <Avatar name={nameFor(p.author_id, p.author_name)} email={p.author_email} size="sm" src={photoFor(p.author_id)} ring={holiday} />}
                   <div className="cm-post-headline">
@@ -1551,6 +1551,8 @@ const CSS = `
 .cm-feed { gap: 14px; }
 .cm-post { border: none; border-radius: 22px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(27,42,74,0.04), 0 10px 28px -18px rgba(27,42,74,0.22); }
 .cm-post.is-focused { box-shadow: 0 0 0 3px rgba(255,107,74,0.35); }
+/* Official Sentenco posts: a soft coral ring so they stand out a little. */
+.cm-post--brand { position: relative; box-shadow: 0 0 0 1.5px #FBD5CB, 0 10px 28px -18px rgba(255,107,74,0.45); }
 .cm-post-head { align-items: center; }
 .cm-post-text { font-size: 14.5px; font-weight: 600; margin: 12px 0; }
 .cm-post-tag { margin-left: auto; font-size: 11.5px; padding: 2px 10px; }
