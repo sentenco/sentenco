@@ -81,11 +81,13 @@ export const HOLIDAY_CSS = `
 .hol-bulb--1 { left: 22%; top: 8px; }
 .hol-bulb--2 { right: 22%; top: 8px; }
 
-.hol-cap { position: absolute; top: -9px; left: 26px; right: 26px; height: 16px; pointer-events: none; z-index: 2;
+.hol-cap { position: absolute; top: -11px; left: 26px; right: 26px; height: 16px; pointer-events: none; z-index: 2;
   background: radial-gradient(circle at 50% 100%, #fff 62%, transparent 64%) 0 0 / 34px 16px repeat-x,
               radial-gradient(circle at 50% 100%, #fff 62%, transparent 64%) 17px 5px / 52px 16px repeat-x;
-  filter: drop-shadow(0 -1px 1px rgba(27,42,74,0.10)); }
+  filter: drop-shadow(0 2px 0 rgba(150,178,210,0.75)) drop-shadow(0 3px 4px rgba(27,42,74,0.16)); }
 .hol-capwrap { position: relative; }
+/* The desk gets a candy-red top edge so the snow reads as sitting on it, not as part of the card. */
+.hol-capwrap > .tsq-card { box-shadow: inset 0 3px 0 #C8304B, 0 1px 2px rgba(27,42,74,0.04), 0 10px 28px -18px rgba(27,42,74,0.22); }
 
 .hol-snow { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; }
 .hol-snow i { position: absolute; top: -12px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(27,42,74,0.18); animation: hol-fall linear infinite; }
