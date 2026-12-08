@@ -1438,6 +1438,7 @@ export default function Library() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const notifWrapRef = useRef(null);
+  const accountWrapRef = useRef(null);
   const unreadNotifCount = notifications.filter((n) => !n.read_at).length;
   const [unreadMessageCount, setUnreadMessageCount] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -1485,6 +1486,10 @@ export default function Library() {
       }
       if (notifWrapRef.current && !notifWrapRef.current.contains(e.target)) {
         setNotifOpen(false);
+      }
+      // Profile menu closes on any click outside it (bell, Convo, search, page), so only one menu is open at a time.
+      if (accountWrapRef.current && !accountWrapRef.current.contains(e.target)) {
+        setMenuOpen(false);
       }
     }
     document.addEventListener("mousedown", handleOutsideClick);
@@ -2043,7 +2048,7 @@ export default function Library() {
                     {notifOpen && <NotificationPanel notifications={notifications} onGo={goToNotification} onRead={markNotificationRead} onMarkAll={markAllNotificationsRead} />}
                   </div>
                 </nav>
-                <div className="account-wrap">
+                <div className="account-wrap" ref={accountWrapRef}>
                   <button className="avatar-btn" onClick={() => setMenuOpen((m) => !m)} aria-label="Account menu">
                     {avatarUrl ? <img src={avatarUrl} alt="" className="avatar-btn-img" /> : <UserIcon />}
                   </button>
