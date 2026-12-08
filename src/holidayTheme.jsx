@@ -1,5 +1,5 @@
-// Homeroom holiday touches: string lights under the top bar, falling snow,
-// snow caps on a few cards and a snowdrift at the bottom of the feed.
+// Homeroom holiday touches: string lights under the top bar, falling snow
+// and a snow cap on the Teacher's Desk.
 // Only shows in the holiday season (Dec 1 to Jan 6), so it switches itself
 // off in January with no code change.
 
@@ -67,9 +67,6 @@ export function HolidaySnow() {
   );
 }
 
-export function SnowDrift() {
-  return <div className="hol-drift" aria-hidden="true" />;
-}
 
 export const HOLIDAY_CSS = `
 @keyframes hol-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
@@ -86,16 +83,11 @@ export const HOLIDAY_CSS = `
   background: radial-gradient(circle at 50% 100%, #fff 62%, transparent 64%) 0 0 / 34px 16px repeat-x,
               radial-gradient(circle at 50% 100%, #fff 62%, transparent 64%) 17px 5px / 52px 16px repeat-x;
   filter: drop-shadow(0 -1px 1px rgba(27,42,74,0.10)); }
-.hol-cap--left { left: 30px; right: 55%; }
-.hol-cap--right { left: 52%; right: 26px; }
 .hol-capwrap { position: relative; }
 
 .hol-snow { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
 .hol-snow i { position: absolute; top: -12px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(27,42,74,0.18); animation: hol-fall linear infinite; }
 
-.hol-drift { height: 70px; margin-top: 10px; pointer-events: none;
-  background: radial-gradient(circle at 50% 100%, #fff 58%, transparent 60%) 0 0 / 140px 70px repeat-x,
-              radial-gradient(circle at 50% 100%, #F8FAFD 58%, transparent 60%) 70px 22px / 180px 70px repeat-x; }
 
 /* Room for the lights to hang between the top bar and the second bar */
 .gc-band.has-garland .gc-navbar { margin-top: 22px; }

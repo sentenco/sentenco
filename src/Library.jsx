@@ -1,6 +1,6 @@
 import { CUSTOM_LESSONS_NEWEST_FIRST, openCustomLessonPopup } from "./customLessonsRegistry";
 import { SHOW_LETTER_BOARD } from "./featureFlags.js";
-import { isHolidaySeason, HolidayGarland, HolidaySnow, SnowCap, SnowDrift, HOLIDAY_CSS } from "./holidayTheme.jsx";
+import { isHolidaySeason, HolidayGarland, HolidaySnow, SnowCap, HOLIDAY_CSS } from "./holidayTheme.jsx";
 import useCustomLessonAccess from "./useCustomLessonAccess";
 import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { SUPPORT_EMAIL } from "./siteConfig.js";
@@ -1096,7 +1096,7 @@ function TodayFeature({ navigate }) {
             <img src={communityBannerImg} alt="Holiday illustration of teachers in festive sweaters with a globe, a laptop and a phone" />
           </div>
           <div className={holiday ? "hol-capwrap" : undefined}>
-            {holiday && <SnowCap className="hol-cap--left" />}
+            {holiday && <SnowCap />}
             <div className="tsq-card tsq-strip">
               <span className="tsq-strip-title" title={deskStatus || undefined}>Teacher's Desk{needsUnlock && <em>{Math.min(deskProgress, 3)}/3</em>}</span>
               {DESK_TOOLS.map(deskPill)}
@@ -1104,7 +1104,6 @@ function TodayFeature({ navigate }) {
           </div>
           {!deskUnlocked && <p className="tsq-strip-note">Post, comment, or like 3 times in Homeroom today to unlock the Desk.</p>}
           <CommunityFeed onActivity={handleCommunityActivity} onStats={setStats} holiday={holiday} />
-          {holiday && <SnowDrift />}
         </div>
       </div>
 
@@ -2055,7 +2054,7 @@ export default function Library() {
               </>
             )}
           </div>
-          {holidayHome && <><SnowCap /><HolidayGarland /></>}
+          {holidayHome && <HolidayGarland />}
         </div>
 
         <div className="gc-navbar">

@@ -11,7 +11,6 @@ import useCustomLessonAccess from "./useCustomLessonAccess";
 import { getFollowingIds } from "./networkApi.js";
 import { useBlocked, blockUser } from "./safetyApi.js";
 import ReportDialog from "./ReportDialog.jsx";
-import { SnowCap } from "./holidayTheme.jsx";
 
 const ADMIN_EMAIL = "caldrin1999@gmail.com";
 const AVATAR_HUES = ["#FF6B4A", "#7C5CFC", "#16BFAE", "#E0A72E", "#FF8A4C"];
@@ -748,8 +747,6 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
           <input ref={imageInputRef} type="file" accept="image/*" hidden onChange={handleImageUpload} disabled={uploadingImage} />
           <input ref={fileInputRef} type="file" hidden onChange={handleFileUpload} disabled={uploadingFile} />
           {!(composerOpen || draft || attachedLesson || uploadedImage || uploadedFile) ? (
-            <div className={holiday ? "hol-capwrap" : undefined}>
-            {holiday && <SnowCap className="hol-cap--right" />}
             <div className="cm-composer cm-composer--closed" ref={composerRef}>
               <div className="cm-cl-top">
                 <Avatar name={myName} email={user.email} src={profile?.avatar_url || null} />
@@ -766,7 +763,6 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
                   <button type="button" className="cm-cl-act cm-cl-act--lesson" onClick={() => { openComposer("resource"); setLessonMenuOpen(true); }}><FileIcon /><span>Lesson</span></button>
                 )}
               </div>
-            </div>
             </div>
           ) : (
             <div className="cm-composer cm-composer--open" ref={composerRef}>
