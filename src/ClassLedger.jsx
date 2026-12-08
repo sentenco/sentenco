@@ -447,6 +447,10 @@ function ShiftPanel({ date, shift, rates, clock, onChange, onEnd, onDownload }) 
   const cycle = (k) => update(k, (cur) => ({ status: STATUSES[(STATUSES.indexOf(cur.status || "unbooked") + 1) % STATUSES.length] }));
 
   const visible = ALL_SLOTS;
+  // 12:00 to 04:30 in time order, split into three equal columns (12, 11, 11).
+  const per = Math.ceil(ALL_SLOTS.length / 3);
+  const rest = ALL_SLOTS.length - per;
+  const slotColumns = [ALL_SLOTS.slice(0, per), ALL_SLOTS.slice(per, per + Math.ceil(rest / 2)), ALL_SLOTS.slice(per + Math.ceil(rest / 2))];
   const bd = breakdown(Object.fromEntries(Object.entries(shift).filter(([k]) => visible.some((s) => slotKey(s) === k))));
   const earned = earnedFrom(bd, rates);
   const booked = visible.filter((s) => { const st = shift[slotKey(s)]?.status; return st && st !== "unbooked"; }).length;
@@ -490,18 +494,7 @@ function ShiftPanel({ date, shift, rates, clock, onChange, onEnd, onDownload }) 
       </p>
 
       <div className="cl-groups">
-        <div className="cl-group">
-          <span className="cl-group-title">Afternoon <small>12:00 to 19:00</small></span>
-          <div className="cl-slot-list">{renderSlots(AFTERNOON_SLOTS)}</div>
-        </div>
-        <div className="cl-group">
-          <span className="cl-group-title">Evening <small>19:00 to 00:00</small></span>
-          <div className="cl-slot-list">{renderSlots(EVENING_SLOTS)}</div>
-        </div>
-        <div className="cl-group">
-          <span className="cl-group-title">Late <small>night rate from 02:00</small></span>
-          <div className="cl-slot-list">{renderSlots(LATE_SLOTS)}</div>
-        </div>
+        {slotColumns.map((col, i) => <div key={i} className="cl-slot-list">{renderSlots(col)}</div>)}
       </div>
 
       <div className="cl-panel-foot">
@@ -810,11 +803,9 @@ const CSS = `
 .cl-rate-dot--day { background: #F0B43C; } .cl-rate-dot--evening { background: #5B8FE0; } .cl-rate-dot--night { background: #7A5AF8; }
 
 .cl-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-@container (min-width: 420px) { .cl-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } }
-.cl-group { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.cl-group-title { font-size: 12.5px; font-weight: 700; color: var(--navy); padding: 0 4px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cl-group-title small { display: block; font-size: 11px; font-weight: 600; color: var(--soft); }
-.cl-slot-list { display: flex; flex-direction: column; gap: 3px; }
+@container (min-width: 420px) { .cl-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px 8px; } }
+.cl-groups { align-items: start; }
+.cl-slot-list { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .cl-slot { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 9px; border: 0; border-radius: 10px; background: var(--tile); font: inherit; color: var(--soft); cursor: pointer; text-align: left; width: 100%; }
 .cl-slot:hover { filter: brightness(0.97); }
 .cl-slot.is-now { box-shadow: inset 0 0 0 2px var(--coral); }
