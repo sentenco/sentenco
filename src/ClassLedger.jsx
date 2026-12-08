@@ -1,7 +1,7 @@
 // Class Ledger: the owner's private salary tracker (owner-only page).
 // Ported from the standalone classledger.netlify.app. Same rules:
-// - a shift runs 19:00 to 05:00 (optional afternoon 12:00 to 19:00), 30-minute slots, 25-minute classes
-// - day rate 12:00-19:00, evening 19:00-02:00, night 02:00-05:00
+// - a shift runs 19:00 to 06:00 (optional afternoon 12:00 to 19:00), 30-minute slots, 25-minute classes
+// - day rate 12:00-19:00, evening 19:00-02:00, night 02:00-06:00
 // - completed AND missed classes are paid; unbooked and cancelled are not
 // - cut-offs: 1st to 15th, 16th to month end; salary days the 5th and 20th
 // Data lives in Supabase (sql/create_class_ledger.sql) so it follows the owner across devices,
@@ -18,7 +18,7 @@ const STATUSES = ["unbooked", "completed", "missed", "cancelled"];
 const STATUS_LABELS = { unbooked: "Unbooked", completed: "Completed", missed: "Missed", cancelled: "Cancelled" };
 const RATE_TYPES = ["day", "evening", "night"];
 const RATE_LABELS = { day: "Day", evening: "Evening", night: "Night" };
-const RATE_HOURS = { day: "12:00 to 19:00", evening: "19:00 to 02:00", night: "02:00 to 05:00" };
+const RATE_HOURS = { day: "12:00 to 19:00", evening: "19:00 to 02:00", night: "02:00 to 06:00" };
 const DEFAULT_RATES = { day: 90, evening: 100, night: 115 };
 const INCENTIVES = [
   ["sessionReport", "Session report incentives"],
@@ -34,7 +34,7 @@ function slotsFrom(start, end) {
   return out;
 }
 const EVENING_SLOTS = slotsFrom(19, 24);
-const LATE_SLOTS = slotsFrom(0, 5);
+const LATE_SLOTS = slotsFrom(0, 6);
 const AFTERNOON_SLOTS = slotsFrom(12, 19);
 const ALL_SLOTS = [...AFTERNOON_SLOTS, ...EVENING_SLOTS, ...LATE_SLOTS];
 
@@ -447,7 +447,7 @@ function ShiftPanel({ date, shift, rates, clock, onChange, onEnd, onDownload }) 
   const cycle = (k) => update(k, (cur) => ({ status: STATUSES[(STATUSES.indexOf(cur.status || "unbooked") + 1) % STATUSES.length] }));
 
   const visible = ALL_SLOTS;
-  // 12:00 to 04:30 in time order, split into three equal columns (12, 11, 11).
+  // 12:00 to 05:30 in time order, split into three equal columns.
   const per = Math.ceil(ALL_SLOTS.length / 3);
   const rest = ALL_SLOTS.length - per;
   const slotColumns = [ALL_SLOTS.slice(0, per), ALL_SLOTS.slice(per, per + Math.ceil(rest / 2)), ALL_SLOTS.slice(per + Math.ceil(rest / 2))];
@@ -458,8 +458,8 @@ function ShiftPanel({ date, shift, rates, clock, onChange, onEnd, onDownload }) 
 
   let left = "";
   if (isToday) {
-    const end = new Date(clock); end.setHours(5, 0, 0, 0);
-    if (clock.getHours() >= 5) end.setDate(end.getDate() + 1);
+    const end = new Date(clock); end.setHours(6, 0, 0, 0);
+    if (clock.getHours() >= 6) end.setDate(end.getDate() + 1);
     const diff = end - clock;
     left = diff > 0 ? `${Math.floor(diff / 3600000)}h ${Math.floor((diff % 3600000) / 60000)}m left` : "Done";
   }
