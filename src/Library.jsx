@@ -1,5 +1,6 @@
 import { CUSTOM_LESSONS_NEWEST_FIRST, openCustomLessonPopup } from "./customLessonsRegistry";
 import { SHOW_LETTER_BOARD } from "./featureFlags.js";
+import { isHolidaySeason, HolidayGarland, HolidaySnow, SnowCap, SnowDrift, HOLIDAY_CSS } from "./holidayTheme.jsx";
 import useCustomLessonAccess from "./useCustomLessonAccess";
 import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { SUPPORT_EMAIL } from "./siteConfig.js";
@@ -999,6 +1000,7 @@ function openFeedbackGenerator() {
 
 function TodayFeature({ navigate }) {
   const { user, plan } = useAuth();
+  const holiday = isHolidaySeason();
   const [postCount, setPostCount] = useState(0);
   const [commentCount, setCommentCount] = useState(0);
   const [likeCount, setLikeCount] = useState(0);
@@ -1086,18 +1088,23 @@ function TodayFeature({ navigate }) {
   );
   return (
     <div className="gc-dashboard tsq">
+      {holiday && <HolidaySnow />}
       <div className="tsq-cols">
 
         <div className="tsq-feed">
           <div className="tsq-banner">
             <img src={communityBannerImg} alt="Holiday illustration of teachers in festive sweaters with a globe, a laptop and a phone" />
           </div>
-          <div className="tsq-card tsq-strip">
-            <span className="tsq-strip-title" title={deskStatus || undefined}>Teacher's Desk{needsUnlock && <em>{Math.min(deskProgress, 3)}/3</em>}</span>
-            {DESK_TOOLS.map(deskPill)}
+          <div className={holiday ? "hol-capwrap" : undefined}>
+            {holiday && <SnowCap className="hol-cap--left" />}
+            <div className="tsq-card tsq-strip">
+              <span className="tsq-strip-title" title={deskStatus || undefined}>Teacher's Desk{needsUnlock && <em>{Math.min(deskProgress, 3)}/3</em>}</span>
+              {DESK_TOOLS.map(deskPill)}
+            </div>
           </div>
           {!deskUnlocked && <p className="tsq-strip-note">Post, comment, or like 3 times in Homeroom today to unlock the Desk.</p>}
-          <CommunityFeed onActivity={handleCommunityActivity} onStats={setStats} />
+          <CommunityFeed onActivity={handleCommunityActivity} onStats={setStats} holiday={holiday} />
+          {holiday && <SnowDrift />}
         </div>
       </div>
 
@@ -1458,6 +1465,8 @@ export default function Library() {
   // The search bar only exists in the Homeroom.
   const showSearch = !isCurriculum && !isSpark && !isArticleReader && category === "All";
   const showLanding = !authLoading && !user && !isCurriculum && !isSpark && !isArticleReader && category === "All" && !query.trim() && !showAllToday;
+  // Holiday lights and snow, only on the Homeroom page itself and only in season.
+  const holidayHome = !showLanding && category === "All" && !isCurriculum && !isSpark && !isArticleReader && isHolidaySeason();
   useEffect(() => {
     if (!showSearch) setQuery("");
   }, [showSearch]);
@@ -1873,10 +1882,10 @@ export default function Library() {
   return (
     <>
     <div className={`page ${isPro ? "theme-pro" : "theme-fun"}`}>
-      <style>{CSS}{DOCK_CSS}</style>
+      <style>{CSS}{DOCK_CSS}{holidayHome ? HOLIDAY_CSS : ""}</style>
 
       {!showLanding && (
-      <header className={`gc-band${category === "All" && !isCurriculum && !isSpark && !isArticleReader ? " gc-band--home" : ""}`}>
+      <header className={`gc-band${category === "All" && !isCurriculum && !isSpark && !isArticleReader ? " gc-band--home" : ""}${holidayHome ? " has-garland" : ""}`}>
         <div className={`gc-topbar${user ? " has-dock" : ""}`}>
           <a
             href="/library"
@@ -1890,7 +1899,7 @@ export default function Library() {
               className={`gc-sec-tab ${!isCurriculum && !isArticleReader && !isSpark && category === "All" ? "is-active" : ""}`}
               onClick={() => changeCategory("All")}
             >
-              Homeroom
+              {holidayHome && <span className="hol-dot" aria-hidden="true" />}Homeroom
             </button>
             {CATEGORIES.map((cat) => (
               <button
@@ -2046,6 +2055,7 @@ export default function Library() {
               </>
             )}
           </div>
+          {holidayHome && <><SnowCap /><HolidayGarland /></>}
         </div>
 
         <div className="gc-navbar">

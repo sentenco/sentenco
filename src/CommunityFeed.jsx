@@ -11,6 +11,7 @@ import useCustomLessonAccess from "./useCustomLessonAccess";
 import { getFollowingIds } from "./networkApi.js";
 import { useBlocked, blockUser } from "./safetyApi.js";
 import ReportDialog from "./ReportDialog.jsx";
+import { SnowCap } from "./holidayTheme.jsx";
 
 const ADMIN_EMAIL = "caldrin1999@gmail.com";
 const AVATAR_HUES = ["#FF6B4A", "#7C5CFC", "#16BFAE", "#E0A72E", "#FF8A4C"];
@@ -233,7 +234,7 @@ function Avatar({ name, email, size, src }) {
 // Self-contained Community feed (banner, stats, composer, posts) -- shared by
 // the dedicated /library/community page and the Today page, which now
 // embeds this directly in place of the old greeting hero.
-export default function CommunityFeed({ afterStats, focusPostId, onActivity, onStats, authorId, hideComposer, typeFilter, savedOnly, pinnedPostId, onPin, onSavedChange } = {}) {
+export default function CommunityFeed({ holiday = false, afterStats, focusPostId, onActivity, onStats, authorId, hideComposer, typeFilter, savedOnly, pinnedPostId, onPin, onSavedChange } = {}) {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const isAdmin = user?.email?.toLowerCase() === ADMIN_EMAIL;
@@ -819,11 +820,13 @@ export default function CommunityFeed({ afterStats, focusPostId, onActivity, onS
           <input ref={imageInputRef} type="file" accept="image/*" hidden onChange={handleImageUpload} disabled={uploadingImage} />
           <input ref={fileInputRef} type="file" hidden onChange={handleFileUpload} disabled={uploadingFile} />
           {!(composerOpen || draft || attachedLesson || uploadedImage || uploadedFile) ? (
+            <div className={holiday ? "hol-capwrap" : undefined}>
+            {holiday && <SnowCap className="hol-cap--right" />}
             <div className="cm-composer cm-composer--closed" ref={composerRef}>
               <div className="cm-cl-top">
                 <Avatar name={myName} email={user.email} src={profile?.avatar_url || null} />
                 <button type="button" className="cm-cl-fake" onClick={() => openComposer(null)}>
-                  What's on your mind{myName ? `, ${myName}` : ""}?
+                  What's on your mind{holiday ? " this holiday season" : ""}{myName ? `, ${myName}` : ""}?
                 </button>
               </div>
               <div className="cm-cl-actions">
@@ -835,6 +838,7 @@ export default function CommunityFeed({ afterStats, focusPostId, onActivity, onS
                   <button type="button" className="cm-cl-act cm-cl-act--lesson" onClick={() => { openComposer("resource"); setLessonMenuOpen(true); }}><FileIcon /><span>Lesson</span></button>
                 )}
               </div>
+            </div>
             </div>
           ) : (
             <div className="cm-composer cm-composer--open" ref={composerRef}>
