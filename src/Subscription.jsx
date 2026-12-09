@@ -21,53 +21,36 @@ function CheckIcon() {
 // Prices are in pesos (src/passLengths.js); the database keeps its own copy in sql/qr_payments.sql
 // and never trusts the browser's amount. Maya Checkout (api/_maya.js) only knows 1 month and 1 year.
 const TIERS = [
-  {
-    key: "free",
-    name: "Free",
-    tagline: "Everything you need to start your day.",
-    cta: "You're already here",
-    ctaDisabled: true,
-    features: [
-      "Homeroom: community, Teacher's Desk and clock",
-      "Articles (the Gazette)",
-      "Kids story books and the Letter Board games",
-      "Kids SPARK trial classes",
-      "Follow, connect and message other teachers",
-      "Teacher's Desk unlocks daily with 3 posts, comments or likes",
-    ],
-  },
-  {
-    key: "pro",
-    name: "Pro",
-    tagline: "Every category, unlocked.",
-    price: PASS_PRICES.pro,
-    wasMonthly: 499,
-    highlighted: true,
-    features: [
-      "Everything in Free",
-      "Every lesson in Speaking, Grammar, Vocabulary, Writing and Listening",
-      "All story books, for Kids, Teens and Adults",
-      "Unseen Reading: 269 reading cases, including 60 for Kids",
-      "Custom Lessons made for your students",
-      "Teacher's Desk always unlocked",
-    ],
-  },
-  {
-    key: "pro_plus",
-    name: "Pro+",
-    tagline: "The full curriculum, Kids to Adults.",
-    price: PASS_PRICES.pro_plus,
-    wasMonthly: 599,
-    navy: true,
-    features: [
-      "Everything in Pro",
-      "The full A1 and A2 curriculum: 384 ready-to-teach lessons",
-      "Kids (Discover, Soar), Teens (Ignite, Ablaze), Adults (Sprout, Bloom)",
-      "A teacher guide for every curriculum lesson",
-      "SPARK trial classes for Teens and Adults",
-    ],
-  },
+  { key: "free", name: "Free" },
+  { key: "pro", name: "Pro", price: PASS_PRICES.pro, wasMonthly: 499, highlighted: true },
+  { key: "pro_plus", name: "Pro+", price: PASS_PRICES.pro_plus, wasMonthly: 599 },
 ];
+
+// The comparison table: [label, Free, Pro, Pro+]. true = included, false = not, text = partly.
+const COMPARE = [
+  { group: "Community" },
+  ["Homeroom: community, Teacher's Desk and clock", true, true, true],
+  ["Follow, connect and message other teachers", true, true, true],
+  ["Teacher's Desk always unlocked", "After 3 posts, comments or likes a day", true, true],
+  { group: "Lessons" },
+  ["Articles (the Gazette)", true, true, true],
+  ["Letter Board games", true, true, true],
+  ["Story books", "Kids", "Kids, Teens, Adults", "Kids, Teens, Adults"],
+  ["Every lesson in Speaking, Grammar, Vocabulary, Writing and Listening", false, true, true],
+  ["Unseen Reading: 269 reading cases", false, true, true],
+  ["Custom Lessons made for your students", false, true, true],
+  { group: "Curriculum" },
+  ["SPARK trial classes", "Kids", "Kids", "Kids, Teens, Adults"],
+  ["The full A1 and A2 curriculum: 384 ready-to-teach lessons", false, false, true],
+  ["Kids (Discover, Soar), Teens (Ignite, Ablaze), Adults (Sprout, Bloom)", false, false, true],
+  ["A teacher guide for every curriculum lesson", false, false, true],
+];
+
+function CompareMark({ value, navy }) {
+  if (value === true) return <span className={`sub-mark${navy ? " is-navy" : ""}`} aria-label="Included"><CheckIcon /></span>;
+  if (value === false) return <span className="sub-mark-no" aria-label="Not included">&ndash;</span>;
+  return <span className="sub-mark-text">{value}</span>;
+}
 
 const peso = (n) => "₱" + Number(n).toLocaleString("en-PH", { maximumFractionDigits: 0 });
 
@@ -94,7 +77,7 @@ function niceDate(endsAt) {
   return new Date(endsAt).toLocaleDateString("en-PH", { month: "long", day: "numeric", timeZone: "Asia/Manila" });
 }
 
-function AccessPanel({ qrConfirmed }) {
+function AccessPanel({ qrConfirmed, onChoose }) {
   const { user, plan, planInfo, refreshPlan } = useAuth();
   const [authMode, setAuthMode] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -157,8 +140,13 @@ function AccessPanel({ qrConfirmed }) {
     sub = "Everything in your plan is unlocked.";
   }
 
-  const showRing = user && active && planInfo.endsAt && planInfo.source === "trial";
-  const ringPct = showRing ? Math.min(100, Math.round((daysLeft(planInfo.endsAt) / 7) * 100)) : 0;
+  const showBar = user && active && planInfo.endsAt && planInfo.source === "trial";
+  const barPct = showBar ? Math.min(100, Math.round((daysLeft(planInfo.endsAt) / 7) * 100)) : 0;
+  if (showBar) {
+    headline = `Free trial: ${daysLeft(planInfo.endsAt)} day${daysLeft(planInfo.endsAt) === 1 ? "" : "s"} left`;
+    sub = `${PLAN_NAMES[plan]} is unlocked until ${niceDate(planInfo.endsAt)}. Pick a plan to keep it.`;
+    action = <button type="button" className="sub-access-btn" onClick={onChoose}>Choose a plan</button>;
+  }
 
   return (
     <div className="sub-rib">
@@ -167,11 +155,6 @@ function AccessPanel({ qrConfirmed }) {
         <h3 className="sub-rib-title">{headline}</h3>
         <p className="sub-rib-sub">{sub}</p>
       </div>
-      {showRing && (
-        <div className="sub-ring" style={{ "--p": ringPct }} aria-label={`${daysLeft(planInfo.endsAt)} days left`}>
-          <span>{daysLeft(planInfo.endsAt)}<small>days</small></span>
-        </div>
-      )}
       <div className="sub-rib-actions">
         {action}
         {user && !planInfo.notSetUp && (
@@ -186,6 +169,7 @@ function AccessPanel({ qrConfirmed }) {
           )
         )}
       </div>
+      {showBar && <div className="sub-bar" aria-hidden="true"><i style={{ width: `${barPct}%` }} /></div>}
       {message && <p className={`sub-access-msg is-${message.kind}`} role="status">{message.text}</p>}
       {authMode && <AuthForm mode={authMode} onClose={() => setAuthMode(null)} />}
     </div>
@@ -255,6 +239,7 @@ export default function Subscription() {
   const [qrPay, setQrPay] = useState(null); // { plan, period, amount, existing? }
   const [qrPayment, setQrPayment] = useState(null); // latest QR payment of this teacher
   const handled = useRef(false);
+  const tableRef = useRef(null);
   const testMode = typeof window !== "undefined" && !/^(www\.)?sentenco\.com$/i.test(window.location.hostname);
 
   // Back from Maya: /library/subscription?pay=done|failed|cancelled&ref=<payment id>
@@ -338,12 +323,14 @@ export default function Subscription() {
       <style>{CSS}</style>
       <div className="sub-page">
         <div className="sub-intro">
-          <p className="sub-eyebrow">Plans</p>
-          <h2 className="sub-heading">Simple pricing, built around how you actually teach</h2>
+          <h2 className="sub-heading">Pick the plan that fits your teaching</h2>
           <p className="sub-lede">Start free. Upgrade when the lessons or the curriculum become part of your daily routine.</p>
         </div>
 
-        <AccessPanel qrConfirmed={!!(user && qrPayment?.review_status === "confirmed" && qrPayment.recent)} />
+        <AccessPanel
+          qrConfirmed={!!(user && qrPayment?.review_status === "confirmed" && qrPayment.recent)}
+          onChoose={() => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        />
 
         <QrPaymentStatus payment={user ? qrPayment : null} onEdit={() => setQrPay({ plan: qrPayment.plan, period: qrPayment.period, amount: qrPayment.amount, existing: qrPayment })} />
 
@@ -359,65 +346,91 @@ export default function Subscription() {
             const save = Math.min(savePercent("pro", l.key), savePercent("pro_plus", l.key)); // true for both plans
             return (
               <button key={l.key} type="button" aria-pressed={period === l.key} onClick={() => setPeriod(l.key)}>
-                {l.label}{save > 0 && <span className="sub-save">Save {save}%</span>}
+                <span>{l.label}</span>{save > 0 && <span className="sub-save">Save {save}%</span>}
               </button>
             );
           })}
         </div>
 
-        <div className="sub-tiers">
-          {TIERS.map((t) => {
-            const isCurrent = plan === t.key && (t.key === "free" || paidOrTrial);
-            const price = t.price?.[period];
-            let cta = t.cta;
-            if (t.key !== "free") {
-              cta = busyTier === t.key ? "Opening Maya..." : isCurrent && planInfo.source === "paid"
-                ? `Add ${lengthLabel(period)}`
-                : `Get ${t.name}, ${lengthLabel(period)}`;
-            }
-            return (
-              <div className={`sub-tier${t.highlighted ? " is-pro" : ""}${t.navy ? " is-navy" : ""}`} key={t.key}>
-                {t.highlighted && <span className="sub-tier-badge">Most popular</span>}
-                <h3 className="sub-tier-name">{t.name}</h3>
-                <p className="sub-tier-tagline">{t.tagline}</p>
-                <div className="sub-tier-price-row">
-                  {price ? (
-                    <>
-                      <span className="sub-tier-price-was">{peso(t.wasMonthly * lengthOf(period).months)}</span>
-                      <span className="sub-tier-price">{peso(price)}</span>
-                      <span className="sub-tier-per">{period === "month" ? "/mo" : `for ${lengthLabel(period)}`}</span>
-                    </>
-                  ) : (
-                    <span className="sub-tier-price is-small">Free forever</span>
-                  )}
-                </div>
-                <p className="sub-tier-price-note">
-                  {price ? (period === "month" ? "Early adopter price. Pay once for 30 days, no auto-charge." : `About ${peso(Math.round(price / lengthOf(period).months))} a month. Pay once for ${lengthLabel(period)}, no auto-charge.`) : "\u00A0"}
-                </p>
-                <ul className="sub-tier-features">
-                  {t.features.map((f, i) => (
-                    <li key={i}><span className="sub-check"><CheckIcon /></span>{f}</li>
-                  ))}
-                </ul>
-                <button type="button" className="sub-tier-cta" disabled={t.ctaDisabled || busyTier !== null} onClick={() => handleUpgrade(t)}>
-                  {cta}
-                </button>
-              </div>
-            );
-          })}
+        <div className="sub-cmp-wrap" ref={tableRef}>
+          <table className="sub-cmp">
+            <colgroup><col className="sub-cmp-col-label" /><col /><col className="is-pro" /><col /></colgroup>
+            <thead>
+              <tr>
+                <th scope="col" className="sub-cmp-corner">
+                  <span className="sub-cmp-corner-title">What you get</span>
+                  <span className="sub-cmp-corner-sub">Prices for {lengthLabel(period)}</span>
+                </th>
+                {TIERS.map((t) => {
+                  const isCurrent = plan === t.key && (t.key === "free" || paidOrTrial);
+                  const price = t.price?.[period];
+                  const months = lengthOf(period).months;
+                  let cta; let onClick = () => handleUpgrade(t); let disabled = busyTier !== null;
+                  if (t.key === "free") {
+                    if (!user) { cta = "Sign up free"; onClick = () => setAuthMode("signup"); }
+                    else { cta = plan === "free" ? "Current plan" : "Included"; disabled = true; }
+                  } else {
+                    cta = busyTier === t.key ? "Opening Maya..." : isCurrent && planInfo.source === "paid" ? `Add ${lengthLabel(period)}` : `Get ${t.name}`;
+                  }
+                  return (
+                    <th scope="col" key={t.key} className={`sub-cmp-head${t.highlighted ? " is-pro" : ""}`}>
+                      {t.highlighted && <span className="sub-cmp-pill">Most popular</span>}
+                      {isCurrent && t.key !== "free" && <span className="sub-cmp-pill is-yours">Your plan</span>}
+                      <span className="sub-cmp-name">{t.name}</span>
+                      <span className="sub-cmp-price">{price ? peso(price) : "\u20B10"}</span>
+                      {price ? (
+                        <span className="sub-cmp-per">
+                          <s>{peso(t.wasMonthly * months)}</s>{" "}
+                          {months === 1 ? "a month" : `about ${peso(Math.round(price / months))} a month`}
+                        </span>
+                      ) : (
+                        <span className="sub-cmp-per">forever</span>
+                      )}
+                      <button type="button" className={`sub-cmp-cta${t.highlighted ? " is-coral" : ""}${t.key === "free" && user ? " is-ghost" : ""}`} disabled={disabled} onClick={onClick}>
+                        {cta}
+                      </button>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {COMPARE.map((row) => row.group ? (
+                <tr className="sub-cmp-group" key={row.group}><th colSpan={4} scope="colgroup">{row.group}</th></tr>
+              ) : (
+                <tr key={row[0]}>
+                  <th scope="row">{row[0]}</th>
+                  <td><CompareMark value={row[1]} /></td>
+                  <td className="is-pro"><CompareMark value={row[2]} /></td>
+                  <td><CompareMark value={row[3]} navy /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
 
-        {PAY_WITH === "qr" ? (
-          <p className="sub-pay-note">
-            Pay by scanning our QR with GCash, Maya or your bank app. Your plan turns on as soon as you send your payment details, and we confirm the payment within 3 days. Passes don't renew by themselves; we'll remind you before yours ends.
-            {testMode && <><br /><b>Test mode:</b> payments sent here are marked Test and don't count as income.</>}
-          </p>
-        ) : (
-          <p className="sub-pay-note">
-            Pay on Maya's secure page with the Maya app, QR Ph (works with GCash and other banks) or a credit or debit card. Passes don't renew by themselves; we'll remind you before yours ends.
-            {testMode && <><br /><b>Test mode:</b> no real money moves here. Use Maya's test card 4123 4501 3100 1381, any name, 12/30, CVV 123, password mctest1.</>}
-          </p>
-        )}
+        <div className="sub-faq">
+          <details open>
+            <summary>How do I pay?</summary>
+            {PAY_WITH === "qr" ? (
+              <p>Scan our QR with GCash, Maya or your bank app, then send the reference number from your receipt. Your plan turns on right away, and we confirm the payment within 3 days.
+                {testMode && <><br /><b>Test mode:</b> payments sent here are marked Test and don't count as income.</>}
+              </p>
+            ) : (
+              <p>Pay on Maya's secure page with the Maya app, QR Ph (works with GCash and other banks) or a credit or debit card.
+                {testMode && <><br /><b>Test mode:</b> no real money moves here. Use Maya's test card 4123 4501 3100 1381, any name, 12/30, CVV 123, password mctest1.</>}
+              </p>
+            )}
+          </details>
+          <details>
+            <summary>Does it renew by itself?</summary>
+            <p>No. Every pass is paid once, and we'll remind you before yours ends. If you buy another pass while one is active, it starts when the current one ends.</p>
+          </details>
+          <details>
+            <summary>Why are these prices lower than the crossed-out ones?</summary>
+            <p>They're early adopter prices for teachers who join now.</p>
+          </details>
+        </div>
 
         <p className="sub-legal-note">
           By subscribing you agree to our <a href="/library/legal/terms">Terms of Service</a> and{" "}
@@ -447,16 +460,15 @@ const CSS = `
 .sub-page { max-width: 1040px; margin: 0 auto; padding: 32px 24px 100px; }
 
 .sub-intro { text-align: center; max-width: 580px; margin: 0 auto 20px; }
-.sub-eyebrow { margin: 0; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; color: var(--coral-deep); }
 .sub-heading { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 34px; line-height: 1.12; margin: 6px 0 8px; text-wrap: balance; }
 .sub-lede { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.55; color: var(--muted); }
 
 .sub-rib {
-  position: relative; overflow: hidden; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
-  background: #fff; border-radius: 26px; padding: 16px 20px 16px 26px; margin: 0 auto 26px; max-width: 780px;
-  box-shadow: 0 1px 2px rgba(27,42,74,0.04), 0 14px 30px -22px rgba(27,42,74,0.35);
+  position: relative; display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap;
+  background: linear-gradient(90deg, #fff, #FFF4EF); border: 1.5px solid #FBD5CB; border-radius: 20px; padding: 14px 18px; margin: 0 auto 22px; max-width: 780px;
 }
-.sub-rib::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: linear-gradient(var(--coral), #FF9B6A); }
+.sub-bar { flex-basis: 100%; height: 8px; border-radius: 99px; background: #F1E3DE; overflow: hidden; }
+.sub-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--coral), #FF9B6A); border-radius: 99px; }
 .sub-rib-text { flex: 1; min-width: 230px; }
 .sub-rib-eyebrow { margin: 0; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: var(--coral-deep); }
 .sub-rib-title { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 19px; margin: 2px 0; }
@@ -469,10 +481,7 @@ const CSS = `
 }
 .sub-access-btn:hover:not(:disabled) { background: var(--coral-deep); }
 .sub-access-btn:disabled { opacity: 0.6; cursor: default; }
-.sub-access-btn:focus-visible, .sub-tier-cta:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
-.sub-ring { --p: 70; width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: conic-gradient(var(--coral) calc(var(--p) * 1%), #E7EAF2 0); }
-.sub-ring span { width: 48px; height: 48px; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 18px; line-height: 1; }
-.sub-ring small { font-family: 'Quicksand', sans-serif; font-size: 9px; font-weight: 700; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+.sub-access-btn:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
 .sub-redeem-toggle { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 13px; color: var(--coral-deep); background: none; border: none; padding: 4px 2px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; border-radius: 6px; }
 .sub-redeem-toggle:hover { color: #C2411F; }
 .sub-redeem-toggle:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
@@ -494,38 +503,52 @@ const CSS = `
 .sub-notice.is-ok { background: #E3F5EA; color: #1F7A47; }
 .sub-notice.is-error { background: #FBE3E0; color: #B3261E; }
 .sub-notice.is-info { background: #EAF0FB; color: #2B3F6B; }
-.sub-period { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: max-content; max-width: 100%; margin: 0 auto 22px; padding: 4px; background: #fff; border-radius: 999px; box-shadow: 0 1px 2px rgba(27,42,74,0.06), 0 10px 22px -18px rgba(27,42,74,0.4); }
-.sub-period button { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 14px; color: var(--ink); background: none; border: none; border-radius: 999px; padding: 9px 18px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.sub-period { display: flex; justify-content: center; gap: 4px; width: max-content; max-width: 100%; margin: 0 auto 22px; padding: 4px; background: #fff; border-radius: 999px; box-shadow: 0 1px 2px rgba(27,42,74,0.06), 0 10px 22px -18px rgba(27,42,74,0.4); }
+.sub-period button { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 14px; color: var(--ink); background: none; border: none; border-radius: 999px; padding: 9px 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
 .sub-period button[aria-pressed="true"] { background: var(--navy); color: #fff; }
 .sub-period button:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
 .sub-save { font-size: 11px; font-weight: 700; background: var(--coral-pale); color: var(--coral-deep); border-radius: 999px; padding: 2px 8px; }
 .sub-period button[aria-pressed="true"] .sub-save { background: var(--coral); color: #fff; }
-.sub-pay-note { text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1.6; max-width: 640px; margin: 22px auto 0; }
-.sub-pay-note b { color: var(--ink); }
 .sub-notice-close { position: absolute; right: 8px; top: 8px; width: 26px; height: 26px; border: none; border-radius: 50%; background: none; color: inherit; font-size: 18px; cursor: pointer; }
 
-.sub-tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; padding-top: 10px; }
-.sub-tier { position: relative; background: #fff; border-radius: 30px; padding: 24px 22px 22px; display: flex; flex-direction: column; box-shadow: 0 1px 2px rgba(27,42,74,0.05), 0 18px 36px -26px rgba(27,42,74,0.4); }
-.sub-tier.is-pro { background: linear-gradient(170deg, #fff 55%, var(--coral-pale)); box-shadow: 0 0 0 2px var(--coral), 0 26px 46px -26px rgba(255,107,74,0.6); transform: translateY(-6px); }
-.sub-tier-badge { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 700; border-radius: 999px; padding: 4px 12px; background: var(--coral); color: #fff; white-space: nowrap; }
-.sub-tier-name { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 24px; margin: 0; }
-.sub-tier-tagline { font-size: 13.5px; font-weight: 600; color: var(--muted); margin: 4px 0 14px; min-height: 36px; }
-.sub-tier-price-row { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-.sub-tier-price { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 34px; line-height: 1.1; }
-.sub-tier-price.is-small { font-size: 28px; }
-.sub-tier-price-was { font-size: 14px; font-weight: 700; color: var(--muted); text-decoration: line-through; }
-.sub-tier-per { font-size: 13px; font-weight: 700; color: var(--muted); }
-.sub-tier-price-note { font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.45; margin: 4px 0 0; min-height: 34px; }
-.sub-tier-features { list-style: none; margin: 16px 0 20px; padding: 0; flex: 1; display: flex; flex-direction: column; gap: 10px; }
-.sub-tier-features li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; font-weight: 600; line-height: 1.45; }
-.sub-check { width: 20px; height: 20px; border-radius: 50%; background: var(--coral); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
-.sub-check svg { width: 12px; height: 12px; stroke-width: 3; }
-.sub-tier.is-navy .sub-check { background: var(--navy); }
-.sub-tier-cta { width: 100%; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 14px; border: none; border-radius: 999px; padding: 12px 22px; cursor: pointer; background: var(--navy); color: #fff; transition: background 0.15s; }
-.sub-tier-cta:hover:not(:disabled) { background: #12203B; }
-.sub-tier.is-pro .sub-tier-cta { background: var(--coral); box-shadow: 0 10px 22px -10px rgba(255,107,74,0.75); }
-.sub-tier.is-pro .sub-tier-cta:hover:not(:disabled) { background: var(--coral-deep); }
-.sub-tier-cta:disabled { background: #F1F3F8; color: var(--muted); cursor: default; box-shadow: none; }
+.sub-cmp-wrap { background: #fff; border-radius: 26px; overflow: hidden; box-shadow: 0 20px 40px -30px rgba(27,42,74,0.45); scroll-margin-top: 90px; }
+.sub-cmp { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.sub-cmp-col-label { width: 34%; }
+.sub-cmp col.is-pro, .sub-cmp .is-pro { background: #FFF7F4; }
+.sub-cmp th, .sub-cmp td { padding: 13px 16px; border-bottom: 1px solid var(--hair); font-size: 14px; font-weight: 600; text-align: center; vertical-align: middle; }
+.sub-cmp tbody th { text-align: left; }
+.sub-cmp-corner { text-align: left !important; vertical-align: bottom !important; border-bottom: none !important; }
+.sub-cmp-corner-title { display: block; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 18px; }
+.sub-cmp-corner-sub { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+.sub-cmp-head { padding: 20px 14px 16px !important; border-bottom: none !important; vertical-align: bottom !important; }
+.sub-cmp-head > span { display: block; }
+.sub-cmp-pill { width: max-content; margin: 0 auto 4px; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; background: var(--coral); color: #fff; border-radius: 999px; padding: 3px 10px; }
+.sub-cmp-pill.is-yours { background: var(--navy); }
+.sub-cmp-name { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 22px; }
+.sub-cmp-price { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 30px; line-height: 1.15; }
+.sub-cmp-per { font-size: 12px; font-weight: 700; color: var(--muted); min-height: 18px; }
+.sub-cmp-per s { opacity: 0.8; }
+.sub-cmp-cta { width: 100%; margin-top: 10px; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 13.5px; border: none; border-radius: 999px; padding: 10px 14px; cursor: pointer; background: var(--navy); color: #fff; transition: background 0.15s; }
+.sub-cmp-cta:hover:not(:disabled) { background: #12203B; }
+.sub-cmp-cta.is-coral { background: var(--coral); box-shadow: 0 10px 22px -10px rgba(255,107,74,0.75); }
+.sub-cmp-cta.is-coral:hover:not(:disabled) { background: var(--coral-deep); }
+.sub-cmp-cta.is-ghost, .sub-cmp-cta:disabled { background: #F1F3F8; color: var(--muted); box-shadow: none; cursor: default; }
+.sub-cmp-cta:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.sub-cmp-group th { background: #F1F3F8; text-align: left; padding: 10px 16px; font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
+.sub-cmp tbody tr:last-child th, .sub-cmp tbody tr:last-child td { border-bottom: none; }
+.sub-mark { width: 20px; height: 20px; border-radius: 50%; background: var(--coral); color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+.sub-mark.is-navy { background: var(--navy); }
+.sub-mark svg { width: 12px; height: 12px; stroke-width: 3; }
+.sub-mark-no { color: #C9C5D6; font-size: 18px; font-weight: 700; }
+.sub-mark-text { font-size: 12.5px; font-weight: 700; color: var(--muted); line-height: 1.35; }
+.sub-cmp .is-pro .sub-mark-text { color: var(--ink); }
+
+.sub-faq { max-width: 780px; margin: 26px auto 0; display: grid; gap: 10px; }
+.sub-faq details { background: #fff; border-radius: 16px; padding: 14px 18px; border: 1px solid var(--hair); }
+.sub-faq summary { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 16px; cursor: pointer; }
+.sub-faq summary:focus-visible { outline: 3px solid var(--navy); outline-offset: 3px; border-radius: 6px; }
+.sub-faq p { margin: 8px 0 0; font-size: 13.5px; font-weight: 600; color: var(--muted); line-height: 1.6; }
+.sub-faq b { color: var(--ink); }
 
 .sub-qr { max-width: 780px; margin: -12px auto 22px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-radius: 18px; padding: 12px 14px 12px 16px; font-size: 13.5px; font-weight: 600; line-height: 1.5; }
 .sub-qr > div { flex: 1; min-width: 220px; }
@@ -539,12 +562,30 @@ const CSS = `
 .sub-legal-note a { color: var(--ink); }
 
 @media (max-width: 880px) {
-  .sub-tiers { grid-template-columns: 1fr; max-width: 460px; margin: 0 auto; }
-  .sub-tier.is-pro { transform: none; }
-  .sub-tier-tagline, .sub-tier-price-note { min-height: 0; }
-  .sub-heading { font-size: 27px; }
-  .sub-rib-actions { align-items: flex-start; }
+  .sub-heading { font-size: 28px; }
+  .sub-period { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; border-radius: 18px; }
+  .sub-period button { flex-direction: column; gap: 3px; padding: 8px 4px; font-size: 13px; border-radius: 14px; }
+  .sub-cmp th, .sub-cmp td { padding: 11px 10px; font-size: 13px; }
+  .sub-cmp-head { padding: 18px 8px 14px !important; }
+  .sub-cmp-col-label { width: 30%; }
 }
-@media (max-width: 640px) { .sub-page { padding: 20px 12px 80px; } }
-@media (prefers-reduced-motion: reduce) { .sub-access-btn, .sub-tier-cta { transition: none; } }
+@media (max-width: 640px) {
+  .sub-page { padding: 20px 12px 80px; }
+  .sub-rib-actions { align-items: flex-start; }
+  .sub-save { font-size: 10px; padding: 1px 5px; }
+  .sub-period button { font-size: 12px; }
+  /* Phone: each feature name on its own line, the three marks under it */
+  .sub-cmp, .sub-cmp thead, .sub-cmp tbody { display: block; }
+  .sub-cmp colgroup, .sub-cmp-corner { display: none; }
+  .sub-cmp tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sub-cmp tbody tr:not(.sub-cmp-group) th { grid-column: 1 / -1; border-bottom: none; padding: 12px 14px 2px; }
+  .sub-cmp tbody td { padding: 6px 6px 12px; }
+  .sub-cmp-group th { grid-column: 1 / -1; }
+  .sub-cmp-head { padding: 16px 6px 12px !important; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+  .sub-cmp-name { font-size: 19px; }
+  .sub-cmp-price { font-size: 24px; }
+  .sub-cmp-per { font-size: 11px; }
+  .sub-cmp-cta { padding: 9px 6px; font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .sub-access-btn, .sub-cmp-cta { transition: none; } }
 `;
