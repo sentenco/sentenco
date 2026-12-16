@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { ThinkLabPlayer, Logo, TL, At, Pill, Pic, Reveal, OneAnswer, Choice } from "./thinkLabKit.jsx";
 
 // Think Lab for Eitan: Psychological Defense Mechanisms (B1-B2, about 25 minutes).
 // Trimmed 2026-12-17: one short definition and example per mechanism, then two thinking questions
 // (with model answers). Yes/No checks, the recall questions and the gap-fill review were cut.
+// Mind Detective became Say vs feel: flip a card from what someone says to what they feel, then name it.
 // Pictures go in public/think-lab/defense-mechanisms/ (labelled slots show until they exist).
 
 const TITLE = "Defense Mechanisms";
@@ -92,14 +94,15 @@ const M = [
 const OPTS = M.map((m) => [m.name, m.c]);
 const idx = (key) => M.findIndex((m) => m.key === key);
 
+// Say vs feel: what someone says, then (flip) what they really feel, then name the mechanism.
 const CASES = [
-  ["Mark fails his exam because he didn't study. He says: \"I didn't study on purpose. Studying only makes you nervous.\"", "rationalization", "A good-sounding excuse hides the real reason: he didn't study."],
-  ["Anna feels insecure about her looks, but she tells her friend: \"You're so insecure about how you look.\"", "projection", "Anna's own insecurity is put onto her friend."],
-  ["Peter's manager criticizes him. Later, at home, he shouts at his younger brother.", "displacement", "The anger moves from the manager to a safer target: his brother."],
-  ["Lisa refuses to believe her relationship is ending, even after her partner tells her several times.", "denial", "She refuses to accept the reality in front of her."],
-  ["John feels strong anger, so he goes boxing every evening.", "sublimation", "The anger goes into a productive activity."],
-  ["Maya was attacked by a dog as a child. Today she can't remember it at all, although she never tried to forget.", "repression", "The painful memory is kept out of awareness without her choosing it."],
-]
+  ["That test was stupid anyway.", "I'm embarrassed that I failed.", "rationalization", "A nice excuse hides the real reason."],
+  ["Why are YOU always in such a bad mood?", "I'm in a terrible mood, and I can't admit it.", "projection", "Her own mood is put onto someone else."],
+  ["Get out of my room! You're so annoying!", "I'm furious at my coach for embarrassing me.", "displacement", "The anger lands on a safer target: his little brother."],
+  ["My parents fighting? It's fine. Everything's normal.", "I'm scared our family is falling apart.", "denial", "He refuses to accept what is really happening."],
+  ["I'm going to write a song about it.", "I'm heartbroken after the breakup.", "sublimation", "The pain becomes something creative."],
+  ["What accident? I don't remember anything like that.", "That memory is too frightening to face.", "repression", "The mind keeps the memory away without choosing to."],
+];
 
 const Head = ({ children, c, y = 40 }) => (
   <At x={64} y={y} style={{ display: "flex", alignItems: "center", gap: 10 }}><Logo /><Pill c={c}>{children}</Pill></At>
@@ -211,24 +214,37 @@ const Compare = (
   </>
 );
 
-/* ---------- Part 4: Mind Detective ---------- */
+/* ---------- Part 4: Say vs feel ---------- */
 
-const detective = ([text, key, why], n) => {
+function SayFeel({ c: [say, feel, key, why], n }) {
+  const [open, setOpen] = useState(false);
   const m = M[idx(key)];
   return (
     <>
-      <Head>Mind Detective {n} / 6 · Which mechanism is it?</Head>
-      <At x={64} y={100} w={832} className="tl-clay" style={{ padding: "24px 30px", fontSize: 23, fontWeight: 500, lineHeight: 1.4, minHeight: 140, display: "flex", alignItems: "center" }}>
-        {text}
-      </At>
-      <Choice y={272} cols={3} options={OPTS} correct={idx(key)} why={<><b>{m.name}.</b> {why}</>} popY={418} />
+      <Head>Say vs feel {n} / {CASES.length}</Head>
+      <div className={`tl-flip ${open ? "open" : ""}`} style={{ left: 180, top: 92, width: 600, height: 150 }}>
+        <div className="in">
+          <div className="tl-face tl-clay"><small>What they say</small><div>"{say}"</div></div>
+          <div className="tl-face back"><small>What they really feel</small><div>{feel}</div></div>
+        </div>
+      </div>
+      {!open ? (
+        <At x={0} y={286} w={960} style={{ textAlign: "center" }}>
+          <button type="button" className="tl-btn tl-pop" style={{ cursor: "pointer", border: 0, color: "#fff" }} onClick={() => setOpen(true)}>What do they really feel?</button>
+        </At>
+      ) : (
+        <>
+          <At x={64} y={256} w={832} style={{ textAlign: "center", fontWeight: 600, fontSize: 18, color: TL.soft }}>Which mechanism is it?</At>
+          <Choice y={286} cols={3} options={OPTS} correct={idx(key)} why={<><b>{m.name}.</b> {why}</>} popY={428} />
+        </>
+      )}
     </>
   );
-};
+}
 
 const FollowUp = (
   <>
-    <Head>Mind Detective · Think about it</Head>
+    <Head>Think about it</Head>
     <Reveal
       big
       y={110}
@@ -261,7 +277,7 @@ const SLIDES = [
   Part1Qs,
   ...M.flatMap((m, i) => [learn(m, i + 1), questions(m)]),
   Compare,
-  ...CASES.map((c, i) => detective(c, i + 1)),
+  ...CASES.map((c, i) => <SayFeel key={i} c={c} n={i + 1} />),
   FollowUp,
   Final,
 ];

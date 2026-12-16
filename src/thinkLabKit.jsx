@@ -73,6 +73,14 @@ const CSS = `
 .tl-q.on{background:#F1EBFF}
 .tl-n{width:34px;height:34px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;background:var(--c,#F1EBFF);color:${TL.plum};
   box-shadow:inset -3px -4px 8px rgba(0,0,0,.07)}
+.tl-flip{position:absolute;perspective:1200px}
+.tl-flip .in{position:relative;width:100%;height:100%;transition:transform .7s;transform-style:preserve-3d}
+.tl-flip.open .in{transform:rotateY(180deg)}
+.tl-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:30px;padding:24px 34px;display:flex;flex-direction:column;justify-content:center;gap:10px;text-align:center}
+.tl-face small{font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${TL.soft}}
+.tl-face div{font-size:27px;font-weight:600;line-height:1.3}
+.tl-face.back{transform:rotateY(180deg);background:${TL.plum};color:#fff}
+.tl-face.back small{color:${TL.pink}}
 .tl-pic{position:absolute;border-radius:50%;overflow:hidden;background:#fff;padding:0;border:8px solid #fff;
   box-shadow:10px 12px 28px rgba(140,110,200,.2),inset 0 0 0 1px rgba(0,0,0,.03)}
 .tl-pic img{width:100%;height:100%;object-fit:cover;display:block}
