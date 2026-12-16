@@ -20,31 +20,31 @@ export const TL = {
   mist: "#EDE7F6",
 };
 
-// Page = 1 cm (38px) of background on every side, Sentenco top left, the slide, then Previous / Next.
-const PAD = 38, HEAD = 36, BAR = 48, GAP = 12;
+// Page = 1 cm (38px) of background on every side of the slide. Sentenco (top left) and Previous / Next (bottom) sit ON the slide.
+const PAD = 38;
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
 .tl-root{position:fixed;inset:0;background:#EEE8F6;display:flex;align-items:center;justify-content:center;overflow:auto;padding:${PAD}px;font-family:Fredoka,'Baloo 2',system-ui,sans-serif;color:${TL.plum}}
-.tl-col{display:flex;flex-direction:column;gap:${GAP}px;margin:auto}
-.tl-head{height:${HEAD}px;display:flex;align-items:center;justify-content:space-between}
-.tl-brand{display:flex;align-items:center;font-weight:700;font-size:21px;letter-spacing:.01em;color:#2B2A4A}
-.tl-brand img{height:30px;width:auto;display:block;margin-right:-6px}
-.tl-head-r{font-weight:500;font-size:15px;color:${TL.soft}}
-.tl-frame{position:relative;overflow:hidden;border-radius:18px;box-shadow:0 14px 40px rgba(80,60,140,.16)}
-.tl-bar{height:${BAR}px;display:flex;align-items:center;justify-content:space-between}
-.tl-go{height:46px;min-width:130px;padding:0 24px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:17px;cursor:pointer;
+.tl-brand{position:absolute;left:83px;top:14px;z-index:3;display:flex;align-items:center;font-weight:700;font-size:18px;letter-spacing:.01em;color:#2B2A4A}
+.tl-brand img{height:26px;width:auto;display:block;margin-right:-5px}
+.tl-head-r{position:absolute;right:83px;top:18px;z-index:3;font-weight:500;font-size:14px;color:${TL.soft}}
+.tl-frame{position:relative;overflow:hidden;border-radius:18px;box-shadow:0 14px 40px rgba(80,60,140,.16);margin:auto;flex:none}
+.tl-bar{position:absolute;left:83px;right:83px;bottom:10px;height:40px;z-index:3;display:flex;align-items:center;justify-content:space-between}
+.tl-go{height:38px;min-width:116px;padding:0 20px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:16px;cursor:pointer;
   background:#fff;box-shadow:inset -3px -4px 8px rgba(210,200,245,.5),0 6px 14px rgba(140,110,200,.16)}
 .tl-go.next{background:${TL.plum};color:#fff;box-shadow:0 8px 18px rgba(59,42,90,.25)}
 .tl-go:disabled{opacity:.35;cursor:default}
-.tl-count{font-weight:600;font-size:16px;color:${TL.soft}}
+.tl-count{font-weight:600;font-size:15px;color:${TL.soft}}
 .tl-stage{position:absolute;left:0;top:0;width:960px;height:540px;transform-origin:0 0;overflow:hidden;
   background:linear-gradient(160deg,#FFE6F2 0%,#EAEFFF 50%,#E2FBF2 100%);color:${TL.plum};font-family:Fredoka,'Baloo 2',system-ui,sans-serif}
 .tl-stage *{box-sizing:border-box}
 .tl-a{position:absolute}
 .tl-b{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95) 0 9%,transparent 10%),var(--c);
   box-shadow:inset -10px -12px 22px rgba(0,0,0,.08),0 14px 26px rgba(120,90,180,.16)}
-.tl-slide{position:absolute;inset:0;animation:tl-in .35s ease both}
+/* Slide content is drawn in the 960x540 frame, then shrunk a touch (and moved down) to leave room for Sentenco at the top and the buttons at the bottom. */
+.tl-slide{position:absolute;left:0;top:20px;width:960px;height:540px;transform-origin:50% 0;transform:scale(.955);animation:tl-slide .35s ease both}
+@keyframes tl-slide{from{opacity:0;transform:translateY(8px) scale(.955)}to{opacity:1;transform:scale(.955)}}
 @keyframes tl-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .tl-pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;font-weight:600;font-size:16px;padding:9px 18px;background:${TL.mist};color:${TL.plum};
   box-shadow:inset -4px -5px 10px rgba(0,0,0,.07),0 8px 16px rgba(120,90,180,.14);white-space:nowrap}
@@ -226,7 +226,7 @@ function useFit() {
   useEffect(() => {
     const fit = () => {
       const W = window.innerWidth - PAD * 2;
-      const H = window.innerHeight - PAD * 2 - HEAD - BAR - GAP * 2;
+      const H = window.innerHeight - PAD * 2;
       setK(Math.min(1, W / 960, H / 540));
     };
     fit();
@@ -258,21 +258,17 @@ export function ThinkLabPlayer({ title, slides }) {
     <ZoomCtx.Provider value={setZoom}>
       <div className="tl-root">
         <style>{CSS}</style>
-        <div className="tl-col" style={{ width: 960 * k }}>
-          <div className="tl-head">
+        <div className="tl-frame" style={{ width: 960 * k, height: 540 * k }}>
+          <div className="tl-stage" style={{ transform: `scale(${k})` }}>
+            <Bubbles list={BUBBLE_SETS[i % BUBBLE_SETS.length]} />
+            <div className="tl-slide" key={i}>{slides[i]}</div>
             <span className="tl-brand"><img src="/logo-sentenco.png" alt="" />entenco</span>
             <span className="tl-head-r">Think Lab · {title}</span>
-          </div>
-          <div className="tl-frame" style={{ width: 960 * k, height: 540 * k }}>
-            <div className="tl-stage" style={{ transform: `scale(${k})` }}>
-              <Bubbles list={BUBBLE_SETS[i % BUBBLE_SETS.length]} />
-              <div className="tl-slide" key={i}>{slides[i]}</div>
+            <div className="tl-bar">
+              <button type="button" className="tl-btn tl-go" disabled={i === 0} onClick={() => setI(i - 1)}>‹ Previous</button>
+              <span className="tl-count">{i + 1} / {n}</span>
+              <button type="button" className="tl-btn tl-go next" disabled={i === n - 1} onClick={() => setI(i + 1)}>Next ›</button>
             </div>
-          </div>
-          <div className="tl-bar">
-            <button type="button" className="tl-btn tl-go" disabled={i === 0} onClick={() => setI(i - 1)}>‹ Previous</button>
-            <span className="tl-count">{i + 1} / {n}</span>
-            <button type="button" className="tl-btn tl-go next" disabled={i === n - 1} onClick={() => setI(i + 1)}>Next ›</button>
           </div>
         </div>
         {zoom && (

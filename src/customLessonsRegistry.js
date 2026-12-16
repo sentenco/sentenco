@@ -184,7 +184,7 @@ export const CUSTOM_LESSONS = [
   {
     slug: "think-lab-defense-mechanisms",
     added: "2026-12-17",
-    popup: [1036, 724],
+    popup: [1036, 616],
     title: "Eitan: Defense Mechanisms",
     tag: "Think Lab",
     level: "B1 to B2 · Think Lab",
@@ -193,7 +193,7 @@ export const CUSTOM_LESSONS = [
   {
     slug: "think-lab-four-tricks",
     added: "2026-12-17",
-    popup: [1036, 724],
+    popup: [1036, 616],
     title: "Eitan: Four Tricks in an Argument",
     tag: "Think Lab",
     level: "B1 to B2 · Think Lab",
