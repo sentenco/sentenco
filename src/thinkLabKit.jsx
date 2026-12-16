@@ -34,8 +34,11 @@ const CSS = `
 .tl-go{height:38px;min-width:116px;padding:0 20px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:16px;cursor:pointer;
   background:#fff;box-shadow:inset -3px -4px 8px rgba(210,200,245,.5),0 6px 14px rgba(140,110,200,.16)}
 .tl-go.next{background:${TL.plum};color:#fff;box-shadow:0 8px 18px rgba(59,42,90,.25)}
-.tl-go:disabled{opacity:.35;cursor:default}
-.tl-count{font-weight:600;font-size:15px;color:${TL.soft}}
+.tl-go.off{visibility:hidden}
+.tl-prog{display:flex;align-items:center;gap:12px}
+.tl-track{width:180px;height:8px;border-radius:999px;background:rgba(59,42,90,.1);overflow:hidden}
+.tl-track i{display:block;height:100%;border-radius:999px;background:${TL.plum};transition:width .3s}
+.tl-count{font-weight:600;font-size:14px;color:${TL.soft};min-width:46px}
 .tl-stage{position:absolute;left:0;top:0;width:960px;height:540px;transform-origin:0 0;overflow:hidden;
   background:linear-gradient(160deg,#FFE6F2 0%,#EAEFFF 50%,#E2FBF2 100%);color:${TL.plum};font-family:Fredoka,'Baloo 2',system-ui,sans-serif}
 .tl-stage *{box-sizing:border-box}
@@ -48,6 +51,7 @@ const CSS = `
 @keyframes tl-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .tl-pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;font-weight:600;font-size:16px;padding:9px 18px;background:${TL.mist};color:${TL.plum};
   box-shadow:inset -4px -5px 10px rgba(0,0,0,.07),0 8px 16px rgba(120,90,180,.14);white-space:nowrap}
+.tl-stage h1,.tl-stage h2{font-family:Fredoka,'Baloo 2',system-ui,sans-serif;color:${TL.plum};margin:0}
 .tl-h1{font-weight:700;font-size:76px;line-height:.98;margin:0;letter-spacing:-.01em;text-wrap:balance}
 .tl-h2{font-weight:700;font-size:60px;line-height:1;margin:0;letter-spacing:-.01em}
 .tl-sub{font-weight:500;font-size:21px;color:${TL.soft};line-height:1.35}
@@ -79,10 +83,10 @@ const CSS = `
 
 // Glossy bubbles. Four layouts that keep clear of the content column and the bottom-right buttons.
 const BUBBLE_SETS = [
-  [[840, -50, 170, TL.pink], [905, 170, 46, TL.yellow], [-40, 420, 110, TL.blue]],
-  [[-50, -40, 120, TL.mint], [880, 40, 70, TL.lilac], [20, 470, 48, TL.yellow]],
-  [[870, -40, 120, TL.blue], [-30, 380, 90, TL.peach], [920, 260, 40, TL.pink]],
-  [[-40, -50, 130, TL.yellow], [900, -20, 80, TL.mint], [-20, 460, 60, TL.lilac]],
+  [[878, 150, 140, TL.pink], [915, 335, 44, TL.yellow], [-55, 300, 120, TL.blue]],
+  [[-55, 120, 110, TL.mint], [888, 250, 84, TL.lilac], [-18, 410, 46, TL.yellow]],
+  [[890, 110, 112, TL.blue], [-45, 330, 96, TL.peach], [926, 390, 36, TL.pink]],
+  [[-48, 130, 120, TL.yellow], [895, 210, 92, TL.mint], [-16, 420, 50, TL.lilac]],
 ];
 
 export function Bubbles({ list }) {
@@ -265,9 +269,14 @@ export function ThinkLabPlayer({ title, slides }) {
             <span className="tl-brand"><img src="/logo-sentenco.png" alt="" />entenco</span>
             <span className="tl-head-r">Think Lab · {title}</span>
             <div className="tl-bar">
-              <button type="button" className="tl-btn tl-go" disabled={i === 0} onClick={() => setI(i - 1)}>‹ Previous</button>
-              <span className="tl-count">{i + 1} / {n}</span>
-              <button type="button" className="tl-btn tl-go next" disabled={i === n - 1} onClick={() => setI(i + 1)}>Next ›</button>
+              <button type="button" className={`tl-btn tl-go ${i === 0 ? "off" : ""}`} onClick={() => setI(Math.max(0, i - 1))}>‹ Previous</button>
+              <span className="tl-prog">
+                <span className="tl-track"><i style={{ width: `${((i + 1) / n) * 100}%` }} /></span>
+                <span className="tl-count">{i + 1} / {n}</span>
+              </span>
+              {i === n - 1
+                ? <button type="button" className="tl-btn tl-go next" onClick={() => window.close()}>Close</button>
+                : <button type="button" className="tl-btn tl-go next" onClick={() => setI(i + 1)}>Next ›</button>}
             </div>
           </div>
         </div>

@@ -345,7 +345,6 @@ const Final = (
     </OneAnswer>
     <At x={64} y={420} style={{ display: "flex", gap: 12, alignItems: "center" }}>
       <span className="tl-pop">Lesson complete</span>
-      <button type="button" className="tl-btn tl-pill" style={{ background: "#fff", cursor: "pointer" }} onClick={() => window.close()}>Close</button>
     </At>
   </>
 );
