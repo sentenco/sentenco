@@ -1,4 +1,4 @@
-import { ThinkLabPlayer, TL, At, Pill, Pic, Reveal, OneAnswer, Choice, GapLines } from "./thinkLabKit.jsx";
+import { ThinkLabPlayer, Logo, TL, At, Pill, Pic, Reveal, OneAnswer, Choice, GapLines } from "./thinkLabKit.jsx";
 
 // Think Lab for Eitan: Psychological Defense Mechanisms (B1-B2, about 25 minutes).
 // From the teacher's draft, with model answers for every question and two clearer Mind Detective cases
@@ -133,14 +133,14 @@ const CASES = [
 ];
 
 const Head = ({ children, c, y = 40 }) => (
-  <At x={64} y={y}><Pill c={c}>{children}</Pill></At>
+  <At x={64} y={y} style={{ display: "flex", alignItems: "center", gap: 10 }}><Logo /><Pill c={c}>{children}</Pill></At>
 );
 
 /* ---------- Part 1 ---------- */
 
 const Cover = (
   <>
-    <At x={64} y={70}><Pill>Think Lab</Pill></At>
+    <At x={64} y={70} style={{ display: "flex", alignItems: "center", gap: 10 }}><Logo /><Pill>Think Lab</Pill></At>
     <At x={64} y={132} w={600}>
       <h1 className="tl-h1">Defense Mechanisms</h1>
       <div className="tl-sub" style={{ marginTop: 16 }}>The mind's invisible shield</div>
@@ -148,7 +148,7 @@ const Cover = (
     <At x={64} y={348} w={560} style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
       {M.map((m) => <Pill key={m.key} c={m.c} style={{ fontSize: 18, padding: "11px 20px" }}>{m.name}</Pill>)}
     </At>
-    <Pic src={`${IMG}/cover.jpg`} label="mind with a shield" x={650} y={110} size={260} />
+    <Pic src={`${IMG}/cover.jpg`} label="mind with a shield" x={636} y={110} size={260} />
   </>
 );
 

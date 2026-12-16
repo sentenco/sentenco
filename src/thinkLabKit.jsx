@@ -20,34 +20,34 @@ export const TL = {
   mist: "#EDE7F6",
 };
 
-// Page = 1 cm (38px) of background on every side of the slide. Sentenco (top left) and Previous / Next (bottom) sit ON the slide.
+// Page = 1 cm (38px) of background on every side of the slide. On the slide: the Sentenco logo bubble (before the top pill),
+// side bubble arrows, a progress line along the bottom edge with the slide number, and a faint S watermark.
 const PAD = 38;
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
 .tl-root{position:fixed;inset:0;background:#EEE8F6;display:flex;align-items:center;justify-content:center;overflow:auto;padding:${PAD}px;font-family:Fredoka,'Baloo 2',system-ui,sans-serif;color:${TL.plum}}
-.tl-brand{position:absolute;left:83px;top:14px;z-index:3;display:flex;align-items:center;font-weight:700;font-size:18px;letter-spacing:.01em;color:#2B2A4A}
-.tl-brand img{height:26px;width:auto;display:block;margin-right:-5px}
-.tl-head-r{position:absolute;right:83px;top:18px;z-index:3;font-weight:500;font-size:14px;color:${TL.soft}}
 .tl-frame{position:relative;overflow:hidden;border-radius:18px;box-shadow:0 14px 40px rgba(80,60,140,.16);margin:auto;flex:none}
-.tl-bar{position:absolute;left:83px;right:83px;bottom:10px;height:40px;z-index:3;display:flex;align-items:center;justify-content:space-between}
-.tl-go{height:38px;min-width:116px;padding:0 20px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:16px;cursor:pointer;
-  background:#fff;box-shadow:inset -3px -4px 8px rgba(210,200,245,.5),0 6px 14px rgba(140,110,200,.16)}
-.tl-go.next{background:${TL.plum};color:#fff;box-shadow:0 8px 18px rgba(59,42,90,.25)}
-.tl-go.off{visibility:hidden}
-.tl-prog{display:flex;align-items:center;gap:12px}
-.tl-track{width:180px;height:8px;border-radius:999px;background:rgba(59,42,90,.1);overflow:hidden}
-.tl-track i{display:block;height:100%;border-radius:999px;background:${TL.plum};transition:width .3s}
-.tl-count{font-weight:600;font-size:14px;color:${TL.soft};min-width:46px}
+/* Side bubble arrows, a progress line on the bottom edge, the slide number, a faint S watermark. */
+.tl-arrow{position:absolute;top:247px;z-index:3;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:600;line-height:1;cursor:pointer;
+  background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95) 0 10%,transparent 11%),rgba(255,255,255,.75);backdrop-filter:blur(6px);
+  box-shadow:inset -5px -6px 12px rgba(190,170,235,.45),0 10px 20px rgba(120,90,180,.18);transition:transform .15s}
+.tl-arrow:hover{transform:scale(1.08)}
+.tl-arrow.l{left:9px}.tl-arrow.r{right:9px}
+.tl-arrow.off{visibility:hidden}
+.tl-line{position:absolute;left:0;bottom:0;z-index:3;height:6px;background:linear-gradient(90deg,${TL.hot},#A98BFF);border-radius:0 999px 999px 0;transition:width .3s}
+.tl-num{position:absolute;left:0;right:0;bottom:14px;z-index:3;text-align:center;font-weight:600;font-size:13px;color:#9C8DBA;pointer-events:none}
+.tl-wm{position:absolute;right:-40px;bottom:-60px;width:300px;opacity:.07;pointer-events:none}
+.tl-logo{width:40px;height:40px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 32% 26%,#fff 0 9%,transparent 10%),#fff;box-shadow:inset -4px -5px 10px rgba(190,170,235,.5),0 8px 16px rgba(120,90,180,.16)}
+.tl-logo img{height:22px;width:auto;display:block}
 .tl-stage{position:absolute;left:0;top:0;width:960px;height:540px;transform-origin:0 0;overflow:hidden;
   background:linear-gradient(160deg,#FFE6F2 0%,#EAEFFF 50%,#E2FBF2 100%);color:${TL.plum};font-family:Fredoka,'Baloo 2',system-ui,sans-serif}
 .tl-stage *{box-sizing:border-box}
 .tl-a{position:absolute}
 .tl-b{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95) 0 9%,transparent 10%),var(--c);
   box-shadow:inset -10px -12px 22px rgba(0,0,0,.08),0 14px 26px rgba(120,90,180,.16)}
-/* Slide content is drawn in the 960x540 frame, then shrunk a touch (and moved down) to leave room for Sentenco at the top and the buttons at the bottom. */
-.tl-slide{position:absolute;left:0;top:20px;width:960px;height:540px;transform-origin:50% 0;transform:scale(.955);animation:tl-slide .35s ease both}
-@keyframes tl-slide{from{opacity:0;transform:translateY(8px) scale(.955)}to{opacity:1;transform:scale(.955)}}
+.tl-slide{position:absolute;inset:0;animation:tl-in .35s ease both}
 @keyframes tl-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .tl-pill{display:inline-flex;align-items:center;gap:8px;border-radius:999px;font-weight:600;font-size:16px;padding:9px 18px;background:${TL.mist};color:${TL.plum};
   box-shadow:inset -4px -5px 10px rgba(0,0,0,.07),0 8px 16px rgba(120,90,180,.14);white-space:nowrap}
@@ -83,11 +83,14 @@ const CSS = `
 
 // Glossy bubbles. Four layouts that keep clear of the content column and the bottom-right buttons.
 const BUBBLE_SETS = [
-  [[878, 150, 140, TL.pink], [915, 335, 44, TL.yellow], [-55, 300, 120, TL.blue]],
-  [[-55, 120, 110, TL.mint], [888, 250, 84, TL.lilac], [-18, 410, 46, TL.yellow]],
-  [[890, 110, 112, TL.blue], [-45, 330, 96, TL.peach], [926, 390, 36, TL.pink]],
-  [[-48, 130, 120, TL.yellow], [895, 210, 92, TL.mint], [-16, 420, 50, TL.lilac]],
+  [[884, 330, 130, TL.pink], [912, 120, 40, TL.yellow], [-55, 330, 120, TL.blue]],
+  [[-55, 90, 110, TL.mint], [892, 340, 84, TL.lilac], [-18, 430, 46, TL.yellow]],
+  [[886, 80, 112, TL.blue], [-45, 340, 96, TL.peach], [924, 420, 36, TL.pink]],
+  [[-48, 90, 120, TL.yellow], [892, 330, 92, TL.mint], [-16, 440, 50, TL.lilac]],
 ];
+
+// The Sentenco S in its own little bubble. Lessons put it just before the top pill of every slide.
+export const Logo = () => <span className="tl-logo"><img src="/logo-sentenco.png" alt="Sentenco" /></span>;
 
 export function Bubbles({ list }) {
   return list.map(([x, y, s, c], i) => (
@@ -264,20 +267,15 @@ export function ThinkLabPlayer({ title, slides }) {
         <style>{CSS}</style>
         <div className="tl-frame" style={{ width: 960 * k, height: 540 * k }}>
           <div className="tl-stage" style={{ transform: `scale(${k})` }}>
+            <img className="tl-wm" src="/logo-sentenco.png" alt="" />
             <Bubbles list={BUBBLE_SETS[i % BUBBLE_SETS.length]} />
             <div className="tl-slide" key={i}>{slides[i]}</div>
-            <span className="tl-brand"><img src="/logo-sentenco.png" alt="" />entenco</span>
-            <span className="tl-head-r">Think Lab · {title}</span>
-            <div className="tl-bar">
-              <button type="button" className={`tl-btn tl-go ${i === 0 ? "off" : ""}`} onClick={() => setI(Math.max(0, i - 1))}>‹ Previous</button>
-              <span className="tl-prog">
-                <span className="tl-track"><i style={{ width: `${((i + 1) / n) * 100}%` }} /></span>
-                <span className="tl-count">{i + 1} / {n}</span>
-              </span>
-              {i === n - 1
-                ? <button type="button" className="tl-btn tl-go next" onClick={() => window.close()}>Close</button>
-                : <button type="button" className="tl-btn tl-go next" onClick={() => setI(i + 1)}>Next ›</button>}
-            </div>
+            <button type="button" className={`tl-btn tl-arrow l ${i === 0 ? "off" : ""}`} onClick={() => setI(Math.max(0, i - 1))} aria-label="Previous slide">‹</button>
+            {i === n - 1
+              ? <button type="button" className="tl-btn tl-arrow r" style={{ fontSize: 20 }} onClick={() => window.close()} aria-label="Close lesson">✕</button>
+              : <button type="button" className="tl-btn tl-arrow r" onClick={() => setI(i + 1)} aria-label="Next slide">›</button>}
+            <div className="tl-line" style={{ width: `${((i + 1) / n) * 100}%` }} />
+            <div className="tl-num">{i + 1} / {n}</div>
           </div>
         </div>
         {zoom && (

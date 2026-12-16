@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ThinkLabPlayer, TL, At, Pill, Pic, Reveal, OneAnswer, Choice, GapLines } from "./thinkLabKit.jsx";
+import { ThinkLabPlayer, Logo, TL, At, Pill, Pic, Reveal, OneAnswer, Choice, GapLines } from "./thinkLabKit.jsx";
 
 // Think Lab for Eitan, Lesson 1: Four Tricks in an Argument (straw man, ad hominem, false dilemma, bandwagon).
 // From the teacher's ChatGPT draft, with the fixes agreed on 2026-12-17: model answers for every question,
@@ -123,7 +123,7 @@ const CASES = [
 ];
 
 const Head = ({ children, c, y = 40, x = 64 }) => (
-  <At x={x} y={y}><Pill c={c}>{children}</Pill></At>
+  <At x={x} y={y} style={{ display: "flex", alignItems: "center", gap: 10 }}><Logo /><Pill c={c}>{children}</Pill></At>
 );
 
 // A / B lines inside a white card.
@@ -139,7 +139,7 @@ const Talk = ({ lines, size = 22 }) =>
 
 const Cover = (
   <>
-    <At x={64} y={70}><Pill>Think Lab · 01</Pill></At>
+    <At x={64} y={70} style={{ display: "flex", alignItems: "center", gap: 10 }}><Logo /><Pill>Think Lab · 01</Pill></At>
     <At x={64} y={132} w={600}>
       <h1 className="tl-h1">Four Tricks in an Argument</h1>
       <div className="tl-sub" style={{ marginTop: 16 }}>How people win arguments without being right.</div>
@@ -147,7 +147,7 @@ const Cover = (
     <At x={64} y={364} w={560} style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
       {T.map((t) => <Pill key={t.key} c={t.c} style={{ fontSize: 18, padding: "11px 20px" }}>{t.name}</Pill>)}
     </At>
-    <Pic src={`${IMG}/cover.png`} label="two people arguing" x={650} y={110} size={260} />
+    <Pic src={`${IMG}/cover.png`} label="two people arguing" x={636} y={110} size={260} />
   </>
 );
 
