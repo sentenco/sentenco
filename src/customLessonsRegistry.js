@@ -191,6 +191,15 @@ export const CUSTOM_LESSONS = [
     desc: "For Eitan. How the mind protects itself: denial, projection, rationalization, displacement, repression and sublimation. Learn each one with model answers, compare them, then solve six Mind Detective cases.",
   },
   {
+    slug: "think-lab-four-tricks",
+    added: "2026-12-17",
+    popup: [1200, 720],
+    title: "Eitan: Four Tricks in an Argument",
+    tag: "Think Lab",
+    level: "B1 to B2 · Think Lab",
+    desc: "For Eitan. Four logical fallacies: straw man, ad hominem, false dilemma and bandwagon. Learn each one with model answers, name the trick in 10 shuffled cases (two are fair), fix two unfair replies, then hunt 3 tricks in a group chat.",
+  },
+  {
     slug: "amitay-present-continuous-challenge",
     added: "2026-10-28",
     popup: [1200, 780],

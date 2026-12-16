@@ -135,6 +135,7 @@ import PresentProgressiveLesson from './PresentProgressiveLesson.jsx'
 import ReviewTestLesson from './ReviewTestLesson.jsx'
 import AmitayPresentContinuousQuiz from './AmitayPresentContinuousQuiz.jsx'
 import ThinkLabDefenseMechanisms from './ThinkLabDefenseMechanisms.jsx'
+import ThinkLabFourTricks from './ThinkLabFourTricks.jsx'
 import TellTaleHeartLesson from './TellTaleHeartLesson.jsx'
 import E8Task8Lesson from './E8Task8Lesson.jsx'
 import E8Task9Lesson from './E8Task9Lesson.jsx'
@@ -455,6 +456,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="/library/customized-lessons/present-simple" element={<CustomLessonGate slug="present-simple"><PresentSimpleLesson /></CustomLessonGate>} />
             <Route path="/library/customized-lessons/present-progressive" element={<CustomLessonGate slug="present-progressive"><PresentProgressiveLesson /></CustomLessonGate>} />
             <Route path="/library/customized-lessons/stative-and-present-review-test" element={<CustomLessonGate slug="stative-and-present-review-test"><ReviewTestLesson /></CustomLessonGate>} />
+            <Route path="/library/customized-lessons/think-lab-four-tricks" element={<CustomLessonGate slug="think-lab-four-tricks"><ThinkLabFourTricks /></CustomLessonGate>} />
             <Route path="/library/customized-lessons/think-lab-defense-mechanisms" element={<CustomLessonGate slug="think-lab-defense-mechanisms"><ThinkLabDefenseMechanisms /></CustomLessonGate>} />
             <Route path="/library/customized-lessons/amitay-present-continuous-challenge" element={<CustomLessonGate slug="amitay-present-continuous-challenge"><AmitayPresentContinuousQuiz /></CustomLessonGate>} />
             <Route path="/library/customized-lessons/the-tell-tale-heart" element={<CustomLessonGate slug="the-tell-tale-heart"><TellTaleHeartLesson /></CustomLessonGate>} />
