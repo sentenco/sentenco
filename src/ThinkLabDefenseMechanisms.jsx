@@ -148,7 +148,7 @@ const Cover = (
     <At x={64} y={348} w={560} style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
       {M.map((m) => <Pill key={m.key} c={m.c} style={{ fontSize: 18, padding: "11px 20px" }}>{m.name}</Pill>)}
     </At>
-    <Pic src={`${IMG}/cover.png`} label="mind with a shield" x={650} y={110} size={260} />
+    <Pic src={`${IMG}/cover.jpg`} label="mind with a shield" x={650} y={110} size={260} />
   </>
 );
 
@@ -164,7 +164,7 @@ const Hook = (
       </div>
     </At>
     <OneAnswer x={64} y={398} w={560}>Accepting the low score feels bad, so he blames the teacher to protect himself from embarrassment.</OneAnswer>
-    <Pic src={`${IMG}/hook.png`} label="student with a low test score" x={660} y={100} size={250} />
+    <Pic src={`${IMG}/hook.jpg`} label="student with a low test score" x={660} y={100} size={250} />
   </>
 );
 
@@ -217,7 +217,7 @@ const learn = (m, n) => (
       {m.quote && <div style={{ fontSize: 21, fontWeight: 600, lineHeight: 1.3, marginTop: 6 }}>"{m.quote}"</div>}
       <div style={{ fontSize: 15, fontWeight: 500, color: TL.soft, marginTop: 8 }}>→ {m.why}</div>
     </At>
-    <Pic src={`${IMG}/${m.key}.png`} label={m.pic} x={672} y={64} size={224} />
+    <Pic src={`${IMG}/${m.key}.jpg`} label={m.pic} x={672} y={64} size={224} />
     <At x={660} y={314} w={236} style={{ background: TL.plum, color: "#fff", borderRadius: 26, padding: "14px 20px", boxShadow: "0 10px 22px rgba(59,42,90,.22)" }}>
       <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", color: m.c }}>Remember</div>
       <div style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.3, marginTop: 4 }}>{m.remember}</div>
