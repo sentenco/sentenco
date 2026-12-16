@@ -20,10 +20,25 @@ export const TL = {
   mist: "#EDE7F6",
 };
 
+// Page = 1 cm (38px) of background on every side, Sentenco top left, the slide, then Previous / Next.
+const PAD = 38, HEAD = 36, BAR = 48, GAP = 12;
+
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap');
-.tl-root{position:fixed;inset:0;background:#EEE8F6;overflow:hidden}
-.tl-stage{position:absolute;left:0;top:0;width:960px;height:540px;transform-origin:0 0;overflow:hidden;border-radius:18px;box-shadow:0 18px 50px rgba(80,60,140,.18);
+.tl-root{position:fixed;inset:0;background:#EEE8F6;display:flex;align-items:center;justify-content:center;overflow:auto;padding:${PAD}px;font-family:Fredoka,'Baloo 2',system-ui,sans-serif;color:${TL.plum}}
+.tl-col{display:flex;flex-direction:column;gap:${GAP}px;margin:auto}
+.tl-head{height:${HEAD}px;display:flex;align-items:center;justify-content:space-between}
+.tl-brand{display:flex;align-items:center;font-weight:700;font-size:21px;letter-spacing:.01em;color:#2B2A4A}
+.tl-brand img{height:30px;width:auto;display:block;margin-right:-6px}
+.tl-head-r{font-weight:500;font-size:15px;color:${TL.soft}}
+.tl-frame{position:relative;overflow:hidden;border-radius:18px;box-shadow:0 14px 40px rgba(80,60,140,.16)}
+.tl-bar{height:${BAR}px;display:flex;align-items:center;justify-content:space-between}
+.tl-go{height:46px;min-width:130px;padding:0 24px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:17px;cursor:pointer;
+  background:#fff;box-shadow:inset -3px -4px 8px rgba(210,200,245,.5),0 6px 14px rgba(140,110,200,.16)}
+.tl-go.next{background:${TL.plum};color:#fff;box-shadow:0 8px 18px rgba(59,42,90,.25)}
+.tl-go:disabled{opacity:.35;cursor:default}
+.tl-count{font-weight:600;font-size:16px;color:${TL.soft}}
+.tl-stage{position:absolute;left:0;top:0;width:960px;height:540px;transform-origin:0 0;overflow:hidden;
   background:linear-gradient(160deg,#FFE6F2 0%,#EAEFFF 50%,#E2FBF2 100%);color:${TL.plum};font-family:Fredoka,'Baloo 2',system-ui,sans-serif}
 .tl-stage *{box-sizing:border-box}
 .tl-a{position:absolute}
@@ -58,12 +73,6 @@ const CSS = `
 .tl-pic.zoomable{cursor:zoom-in}
 .tl-slot{width:100%;height:100%;border-radius:50%;border:3px dashed #D6CCEE;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
   color:${TL.faint};font-weight:600;font-size:13px;text-align:center;padding:24px;background:rgba(255,255,255,.6)}
-.tl-foot{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 24px 0 64px}
-.tl-foot-l{font-weight:500;font-size:14px;color:${TL.faint}}
-.tl-foot-r{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;color:${TL.soft}}
-.tl-nav{width:42px;height:42px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;
-  box-shadow:inset -3px -4px 8px rgba(210,200,245,.5),0 6px 14px rgba(140,110,200,.18)}
-.tl-nav:disabled{opacity:.35;cursor:default}
 .tl-zoom{position:fixed;inset:0;z-index:50;background:rgba(59,42,90,.55);display:flex;align-items:center;justify-content:center;cursor:zoom-out;padding:4vmin}
 .tl-zoom img{max-width:100%;max-height:100%;border-radius:28px;border:10px solid #fff;box-shadow:0 20px 60px rgba(0,0,0,.3);background:#fff}
 `;
@@ -211,25 +220,26 @@ export function GapLines({ rows, x = 64, y = 100, w = 832 }) {
   );
 }
 
+// The slide stays 960x540 (text never grows). It only shrinks when the window is too small to show it whole.
 function useFit() {
-  const [f, setF] = useState({ k: 1, x: 0, y: 0 });
+  const [k, setK] = useState(1);
   useEffect(() => {
     const fit = () => {
-      const W = window.innerWidth, H = window.innerHeight;
-      const k = Math.min(W / 960, H / 540);
-      setF({ k, x: (W - 960 * k) / 2, y: (H - 540 * k) / 2 });
+      const W = window.innerWidth - PAD * 2;
+      const H = window.innerHeight - PAD * 2 - HEAD - BAR - GAP * 2;
+      setK(Math.min(1, W / 960, H / 540));
     };
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
   }, []);
-  return f;
+  return k;
 }
 
 export function ThinkLabPlayer({ title, slides }) {
   const [i, setI] = useState(0);
   const [zoom, setZoom] = useState(null);
-  const fit = useFit();
+  const k = useFit();
   const n = slides.length;
 
   useEffect(() => { document.title = `Think Lab · ${title}`; }, [title]);
@@ -248,16 +258,21 @@ export function ThinkLabPlayer({ title, slides }) {
     <ZoomCtx.Provider value={setZoom}>
       <div className="tl-root">
         <style>{CSS}</style>
-        <div className="tl-stage" style={{ transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.k})` }}>
-          <Bubbles list={BUBBLE_SETS[i % BUBBLE_SETS.length]} />
-          <div className="tl-slide" key={i}>{slides[i]}</div>
-          <div className="tl-foot">
-            <span className="tl-foot-l">Think Lab · {title}</span>
-            <span className="tl-foot-r">
-              <span>{i + 1} / {n}</span>
-              <button type="button" className="tl-btn tl-nav" disabled={i === 0} onClick={() => setI(i - 1)} aria-label="Previous slide">‹</button>
-              <button type="button" className="tl-btn tl-nav" disabled={i === n - 1} onClick={() => setI(i + 1)} aria-label="Next slide">›</button>
-            </span>
+        <div className="tl-col" style={{ width: 960 * k }}>
+          <div className="tl-head">
+            <span className="tl-brand"><img src="/logo-sentenco.png" alt="" />entenco</span>
+            <span className="tl-head-r">Think Lab · {title}</span>
+          </div>
+          <div className="tl-frame" style={{ width: 960 * k, height: 540 * k }}>
+            <div className="tl-stage" style={{ transform: `scale(${k})` }}>
+              <Bubbles list={BUBBLE_SETS[i % BUBBLE_SETS.length]} />
+              <div className="tl-slide" key={i}>{slides[i]}</div>
+            </div>
+          </div>
+          <div className="tl-bar">
+            <button type="button" className="tl-btn tl-go" disabled={i === 0} onClick={() => setI(i - 1)}>‹ Previous</button>
+            <span className="tl-count">{i + 1} / {n}</span>
+            <button type="button" className="tl-btn tl-go next" disabled={i === n - 1} onClick={() => setI(i + 1)}>Next ›</button>
           </div>
         </div>
         {zoom && (
