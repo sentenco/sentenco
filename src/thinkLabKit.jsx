@@ -67,6 +67,8 @@ const CSS = `
 .tl-opt.no{opacity:.4;text-decoration:line-through}
 .tl-opt.no:hover{transform:none}
 .tl-q{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:9px 14px;border-radius:20px;background:transparent;font-weight:500;font-size:20px;line-height:1.3}
+.tl-q.big{font-size:25px;font-weight:600;padding:16px 18px;gap:18px;line-height:1.3}
+.tl-q.big .tl-n{width:40px;height:40px;font-size:17px}
 .tl-q:hover{background:#F8F4FF}
 .tl-q.on{background:#F1EBFF}
 .tl-n{width:34px;height:34px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;background:var(--c,#F1EBFF);color:${TL.plum};
@@ -131,13 +133,13 @@ export function Pic({ src, label, x, y, size = 250 }) {
 }
 
 // Questions with model answers: tap a question and its answer appears in the plum box below the list.
-export function Reveal({ items, x = 64, y = 100, w = 832, ansY, color }) {
+export function Reveal({ items, x = 64, y = 100, w = 832, ansY, color, big }) {
   const [open, setOpen] = useState(-1);
   return (
     <>
       <At x={x} y={y} w={w} className="tl-clay" style={{ padding: "12px 12px" }}>
         {items.map(([q], i) => (
-          <button key={i} type="button" className={`tl-btn tl-q ${open === i ? "on" : ""}`} onClick={() => setOpen(open === i ? -1 : i)}>
+          <button key={i} type="button" className={`tl-btn tl-q ${big ? "big" : ""} ${open === i ? "on" : ""}`} onClick={() => setOpen(open === i ? -1 : i)}>
             <span className="tl-n" style={{ "--c": color }}>{i + 1}</span>
             <span>{q}</span>
           </button>

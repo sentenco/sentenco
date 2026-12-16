@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { ThinkLabPlayer, Logo, TL, At, Pill, Pic, Reveal, OneAnswer, Choice, GapLines } from "./thinkLabKit.jsx";
+import { ThinkLabPlayer, Logo, TL, At, Pill, Pic, Reveal, OneAnswer, Choice } from "./thinkLabKit.jsx";
 
 // Think Lab for Eitan, Lesson 1: Four Tricks in an Argument (straw man, ad hominem, false dilemma, bandwagon).
-// From the teacher's ChatGPT draft, with the fixes agreed on 2026-12-17: model answers for every question,
-// a warm-up, a shuffled Name the Trick round of 10 (the old #7 repeated the false dilemma check, so it is
-// replaced, and two "No fallacy" items are added so the answer is never automatic), Fix It, and a
-// Fallacy Hunt group chat with 3 hidden tricks.
+// Trimmed 2026-12-17: one short definition and example per trick, two thinking questions each (with model
+// answers), Name the Trick x6 (two are fair, so "No fallacy" is a real answer), Fix It x2, Fallacy Hunt.
 // Pictures go in public/think-lab/four-tricks/ (labelled slots show until they exist).
 
 const TITLE = "Four Tricks in an Argument";
@@ -19,89 +17,63 @@ const T = [
   {
     key: "straw-man", name: "Straw Man", c: TL.pink,
     gimmick: "Attacking a scarecrow, not the real argument.",
-    def: "Changing, exaggerating or misrepresenting someone's argument to make it easier to attack.",
+    def: "Twisting someone's argument so it is easier to attack.",
     lines: [
       ["A", <>"Students should have <Hl c={TL.blue}>less homework</Hl> so they have more time to rest."</>],
       ["B", <>"So you think students should <Hl>never study</Hl>?"</>],
     ],
-    why: "A never said students should stop studying completely.",
     remember: "Straw Man = changing someone's argument",
     pic: "scarecrow being punched",
     qs: [
-      ["What does a person do when using a straw man fallacy?", "They change or exaggerate the other person's argument, then attack that weaker version."],
-      ["Does Person B respond to the actual argument?", <>No. B answers <b>"never study"</b>, which A never said.</>],
-      ["What part of Person A's statement did Person B exaggerate?", <><b>"Less homework"</b> became <b>"never study"</b>.</>],
       ["Why is it easier to attack an exaggerated argument?", "An extreme idea is easy to prove wrong, so B looks like the winner without answering the real point."],
+      ["How can you make sure you are answering someone's real argument?", "Repeat their point in your own words first, and ask: \"Is that what you mean?\""],
     ],
-    check: [
-      ["A", "\"We should spend less money on decorations.\""],
-      ["B", "\"You want our school to look ugly and unattractive.\""],
-    ],
-    checkWhy: <><b>Yes, straw man.</b> "Spend less" became "make the school ugly".</>,
   },
   {
     key: "ad-hominem", name: "Ad Hominem", c: TL.blue,
     gimmick: "Attack the person, not the point.",
-    def: "Attacking a person's character, appearance or personal qualities instead of their argument.",
+    def: "Attacking the person instead of their argument.",
     lines: [
       ["A", "\"We should reduce plastic waste.\""],
       ["B", <>"Why should anyone listen to you? <Hl c={TL.blue}>You're not even an environmental scientist.</Hl>"</>],
     ],
-    why: "B attacks A instead of explaining why the idea is wrong.",
     remember: "Ad Hominem = attacking the person",
     pic: "boxer punching a person, not a sign",
     qs: [
-      ["What does ad hominem mean?", <>Attacking the person instead of their argument. It is Latin for <b>"to the person"</b>.</>],
-      ["What does Person B attack: the argument or the speaker?", "The speaker."],
       ["Does insulting someone prove that their argument is wrong?", "No. An argument is right or wrong because of its reasons, not because of who says it."],
-      ["Can a person make a good argument without being an expert?", "Yes. Anyone can give good reasons, and the reasons are what count."],
+      ["Is it ever fair to question who is speaking? When?", "Sometimes: if the person gains money from the claim, or the topic needs real expertise. But that is a reason to check, not proof they are wrong."],
     ],
-    check: [
-      ["A", "\"Our company should improve its customer service.\""],
-      ["B", "\"You are too young to understand how businesses work.\""],
-    ],
-    checkWhy: <><b>Yes, ad hominem.</b> A's age says nothing about whether better service is a good idea.</>,
   },
   {
     key: "false-dilemma", name: "False Dilemma", c: TL.yellow,
     gimmick: "Only two doors, but there are more.",
-    def: "Presenting two options as the only possible choices and ignoring other reasonable ones.",
+    def: "Offering only two choices when more exist.",
     lines: [
       ["A", "\"I don't want to join the school competition.\""],
       ["B", <>"<Hl c={TL.yellow}>Either</Hl> you join the competition, <Hl c={TL.yellow}>or</Hl> you don't care about our school."</>],
     ],
-    why: "A might care about the school but have other plans.",
     remember: "False Dilemma = limiting the choices",
     pic: "two doors with more hidden",
     qs: [
-      ["How many choices are usually presented in a false dilemma?", <><b>Two.</b></>],
-      ["Why can presenting only two options be misleading?", "It hides other reasonable options, so people feel forced to pick one of the two."],
-      ["What other reasons might someone have for not joining a competition?", "No time, exams, other activities, feeling nervous, or no interest in that competition."],
-      ["Does every situation with two choices involve a false dilemma?", <>No. Sometimes there really are only two options, like a light being <b>on or off</b>. It is a fallacy only when more options exist.</>],
+      ["Does every situation with two choices involve a false dilemma?", <>No. Sometimes there really are only two options, like a light being <b>on or off</b>. It is a trick only when more options exist.</>],
+      ["Why might someone give you only two options on purpose?", "To pressure you. If one option sounds terrible, you feel forced to choose the other."],
     ],
-    check: [["", "\"You either agree with my decision, or you are against the entire team.\""]],
-    checkWhy: <><b>Yes, false dilemma.</b> You can disagree and still support the team.</>,
   },
   {
     key: "bandwagon", name: "Bandwagon", c: TL.mint,
     gimmick: "Everyone is doing it, so it must be right.",
-    def: "Arguing that something is true or good just because many people believe it, use it or do it.",
+    def: "Saying something is right just because many people do it.",
     lines: [
       ["A", "\"This phone must be the best phone.\""],
       ["B", "\"Why?\""],
       ["A", <>"Because <Hl c={TL.mint}>millions of people use it</Hl>!"</>],
     ],
-    why: "Popularity alone does not prove that a product is the best.",
     remember: "Bandwagon = following the crowd",
     pic: "crowd jumping on a wagon",
     qs: [
-      ["What does a person use as evidence in a bandwagon fallacy?", "Popularity: how many people believe, use or do something."],
-      ["Does popularity always mean something is good?", <><b>No.</b></>],
-      ["Can a popular product still have poor quality?", "Yes. It can be popular because of advertising, price or fashion."],
-      ["What other evidence could help determine whether a phone is good?", "Battery life, camera and speed tests, expert reviews, price, and how long it lasts."],
+      ["A product is very popular. Does that prove it is good? Why else could it be popular?", "No. It can be popular because of advertising, price, fashion or friends having it."],
+      ["When is it reasonable to follow what most people do?", "When those people are experts with evidence, like dentists on brushing, or for simple shared rules, like which side of the road to drive on."],
     ],
-    check: [["", "\"Everyone in my class cheats on homework, so it must be acceptable.\""]],
-    checkWhy: <><b>Yes, bandwagon.</b> Many people doing something wrong doesn't make it right.</>,
   },
 ];
 
@@ -114,12 +86,8 @@ const CASES = [
   [[["", "\"This restaurant must be excellent because it has thousands of customers.\""]], "bandwagon", "Lots of customers doesn't prove the food is excellent."],
   [[["A", "\"We should hire more employees.\""], ["B", "\"You can't even manage your own schedule!\""]], "ad-hominem", "B attacks A's schedule, not the idea of hiring."],
   [[["", "\"Most dentists recommend brushing twice a day, so I do it too.\""]], "none", "Dentists are experts with evidence. Trusting experts is not following a crowd."],
-  [[["A", "\"Students should be allowed to use technology in class.\""], ["B", "\"You just want students to play games all day.\""]], "straw-man", "\"Use technology\" became \"play games all day\"."],
   [[["", "\"If you don't support this plan, you clearly don't want the company to succeed.\""]], "false-dilemma", "You can doubt this plan and still want the company to succeed."],
-  [[["", "\"Everyone is buying this product, so it must be worth the money.\""]], "bandwagon", "Buying in large numbers doesn't prove something is worth the money."],
-  [[["", "\"You cannot trust his opinion about business. He doesn't even wear formal clothes.\""]], "ad-hominem", "His clothes say nothing about his business ideas."],
   [[["A", "\"We should have longer lunch breaks.\""], ["B", "\"Then school would finish later, and some students have to catch early buses.\""]], "none", "B gives a real reason against the idea. That's a fair counter-argument."],
-  [[["", "\"We either ban phones in school completely, or students will never learn anything.\""]], "false-dilemma", "There are options in between, like phones off during lessons."],
 ];
 
 const Head = ({ children, c, y = 40, x = 64 }) => (
@@ -196,65 +164,35 @@ function WarmUp() {
   );
 }
 
-/* ---------- One trick = learn, questions, check ---------- */
+/* ---------- One trick = learn, then think ---------- */
 
 const learn = (t, n) => (
   <>
     <Head c={t.c}>Trick {n} of 4</Head>
-    <At x={64} y={88}><h2 className="tl-h2">{t.name}</h2></At>
-    <At x={64} y={156}>
+    <At x={64} y={96}><h2 className="tl-h2">{t.name}</h2></At>
+    <At x={64} y={168}>
       <span className="tl-pill" style={{ background: "#fff", fontSize: 18, padding: "9px 20px", borderRadius: "999px 999px 999px 8px" }}>{t.gimmick}</span>
     </At>
-    <At x={64} y={210} w={560} style={{ fontSize: 20, fontWeight: 500, lineHeight: 1.35 }}>{t.def}</At>
-    <At x={64} y={278} w={560} className="tl-clay" style={{ padding: "14px 22px" }}>
-      <Talk lines={t.lines} size={t.lines.length > 2 ? 18 : 19} />
-      <div style={{ fontSize: 15, fontWeight: 500, color: TL.soft, marginTop: 6 }}>→ {t.why}</div>
+    <At x={64} y={228} w={540} style={{ fontSize: 24, fontWeight: 600, lineHeight: 1.3 }}>{t.def}</At>
+    <At x={64} y={300} w={540} className="tl-clay" style={{ padding: "14px 24px" }}>
+      <Talk lines={t.lines} size={t.lines.length > 2 ? 19 : 20} />
     </At>
-    <Pic src={`${IMG}/${t.key}.png`} label={t.pic} x={672} y={64} size={224} />
-    <At x={660} y={314} w={236} style={{ background: TL.plum, color: "#fff", borderRadius: 26, padding: "14px 20px", boxShadow: "0 10px 22px rgba(59,42,90,.22)" }}>
-      <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", color: t.c }}>Remember</div>
-      <div style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.3, marginTop: 4 }}>{t.remember}</div>
-    </At>
+    <Pic src={`${IMG}/${t.key}.png`} label={t.pic} x={646} y={110} size={250} />
   </>
 );
 
 const questions = (t) => (
   <>
-    <Head c={t.c}>{t.name} · Answer the questions</Head>
-    <Reveal y={96} ansY={352} items={t.qs} color={t.c} />
+    <Head c={t.c}>{t.name} · Think about it</Head>
+    <Reveal big y={110} ansY={330} items={t.qs} color={t.c} />
   </>
 );
 
-const check = (t) => (
-  <>
-    <Head c={t.c}>Is this a {t.name.toLowerCase()} fallacy?</Head>
-    <At x={110} y={104} w={740} className="tl-clay" style={{ padding: "22px 30px", minHeight: 150, display: "flex", flexDirection: "column", justifyContent: "center" }}>
-      <Talk lines={t.check} size={23} />
-    </At>
-    <Choice x={290} y={290} w={380} options={[["Yes", "#fff"], ["No", "#fff"]]} correct={0} why={t.checkWhy} popY={384} popX={110} popW={740} />
-  </>
-);
-
-/* ---------- Review, Name the Trick ---------- */
-
-const Review = (
-  <>
-    <Head>Quick review · What does each trick do?</Head>
-    <GapLines
-      y={100}
-      rows={[
-        ["Straw Man:", "changing or exaggerating someone's argument.", T[0].c],
-        ["Ad Hominem:", "attacking the person instead of the argument.", T[1].c],
-        ["False Dilemma:", "giving only two choices when more exist.", T[2].c],
-        ["Bandwagon:", "using popularity as proof that something is right.", T[3].c],
-      ]}
-    />
-  </>
-);
+/* ---------- Name the Trick ---------- */
 
 const nameIt = ([lines, key, why], n) => (
   <>
-    <Head>Name the trick {n} / 10</Head>
+    <Head>Name the trick {n} / {CASES.length}</Head>
     <At x={64} y={100} w={832} className="tl-clay" style={{ padding: "18px 28px", minHeight: 150, display: "flex", flexDirection: "column", justifyContent: "center" }}>
       <Talk lines={lines} size={22} />
     </At>
@@ -350,8 +288,7 @@ const Wrap = (
 const SLIDES = [
   Cover,
   <WarmUp />,
-  ...T.flatMap((t, i) => [learn(t, i + 1), questions(t), check(t)]),
-  Review,
+  ...T.flatMap((t, i) => [learn(t, i + 1), questions(t)]),
   ...CASES.map((c, i) => nameIt(c, i + 1)),
   fixIt(1, [["A", "\"Students should be allowed to use technology in class.\""], ["B", "\"You just want students to play games all day.\""]], T[0],
     "\"Technology can help, but how would teachers stop students from playing games?\""),
