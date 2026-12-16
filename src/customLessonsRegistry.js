@@ -182,6 +182,15 @@ export const CUSTOM_LESSONS = [
     desc: "25 minutes on one task type: four short texts with three gaps each and a box of six words. Pick the word that fits and learn why the look-alikes are wrong.",
   },
   {
+    slug: "think-lab-defense-mechanisms",
+    added: "2026-12-17",
+    popup: [1200, 720],
+    title: "Eitan: Defense Mechanisms",
+    tag: "Think Lab",
+    level: "B1 to B2 · Think Lab",
+    desc: "For Eitan. How the mind protects itself: denial, projection, rationalization, displacement, repression and sublimation. Learn each one with model answers, compare them, then solve six Mind Detective cases.",
+  },
+  {
     slug: "amitay-present-continuous-challenge",
     added: "2026-10-28",
     popup: [1200, 780],
