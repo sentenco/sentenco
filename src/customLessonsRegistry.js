@@ -182,6 +182,15 @@ export const CUSTOM_LESSONS = [
     desc: "25 minutes on one task type: four short texts with three gaps each and a box of six words. Pick the word that fits and learn why the look-alikes are wrong.",
   },
   {
+    slug: "think-lab-correlation",
+    added: "2026-12-18",
+    popup: [1036, 616],
+    title: "Eitan: Correlation vs Causation",
+    tag: "Think Lab",
+    level: "B1 to B2 · Think Lab",
+    desc: "For Eitan. Why two things happening together doesn't mean one causes the other: correlation, causation, and the three traps (third variable, reverse causation, coincidence). Then a fair test, six detective cases and a final research challenge.",
+  },
+  {
     slug: "think-lab-defense-mechanisms",
     added: "2026-12-17",
     popup: [1036, 616],
