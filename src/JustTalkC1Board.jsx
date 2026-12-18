@@ -86,13 +86,17 @@ function SpeechClock({ think = 0, talk, onTalked, label }) {
     return () => clearInterval(t);
   }, [phase, talk, onTalked]);
   const start = () => { ref.current = { phase: think ? "think" : "talk", left: think || talk }; setLeft(ref.current.left); setPhase(ref.current.phase); };
+  const talkNow = () => { ref.current = { phase: "talk", left: talk }; setLeft(talk); setPhase("talk"); }; // skip the rest of the thinking time
   const stop = () => { if (ref.current.phase === "talk") onTalked?.(talk - ref.current.left); ref.current.phase = "over"; setPhase("over"); };
   const names = { idle: label || "Ready", think: "Think", talk: "Talk", over: "Time" };
   return (
     <div className="speechclock">
       <div className={`clockbig ${phase}`}><b>{mmss(left)}</b><small>{names[phase]}</small></div>
       {phase === "think" || phase === "talk"
-        ? <button type="button" className="ans-btn ghost" onClick={stop}><Ms n="stop" />Stop</button>
+        ? <div className="row">
+            {phase === "think" && <button type="button" className="spin-btn" onClick={talkNow}><Ms n="mic" />Start talking now</button>}
+            <button type="button" className="ans-btn ghost" onClick={stop}><Ms n="stop" />Stop</button>
+          </div>
         : <button type="button" className="spin-btn" onClick={start}><Ms n="play_arrow" />{phase === "over" ? "Again" : think ? `Start: ${think} sec to think` : "Start the clock"}</button>}
     </div>
   );
