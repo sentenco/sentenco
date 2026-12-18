@@ -559,7 +559,7 @@ export const STAGES = [
   "n": 5,
   "name": "Compare and plan",
   "lv": "A2",
-  "focus": "cheaper, the best, I'm going to, I think",
+  "focus": "cheaper, the best, have you ever, have to, going to, will",
   "topics": [
    {
     "name": "Shopping",

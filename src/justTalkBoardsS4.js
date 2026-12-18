@@ -174,7 +174,7 @@ export const BOARDS_S4 = {
       { q: "Who can bring the cake?", guide: ["I can bring ___.", "My ___ can bring ___."], pics: [] },
       { q: "How many guests?", guide: ["Let's invite ___ people."], pics: [] },
     ],
-    activity: { type: "plan", title: "Plan a surprise party", how: "Plan a surprise party for someone you know. Budget: 100 dollars! Agree and disagree: \"Let's have ___.\" \"Good idea!\"", slots: ["For who?", "Where?", "When?", "Guests", "Food", "Music and games", "Who brings what?"] },
+    activity: { type: "plan", title: "Plan a surprise party", how: "Plan a surprise party for someone you know. You have 100 dollars! Agree and disagree: \"Let's have ___.\" \"Good idea!\"", slots: ["For who?", "Where?", "When?", "Guests", "Food", "Music and games", "Who brings what?"] },
     more: [
       { q: "What's a good party place in your town?", f: "Is it expensive?" },
       { q: "Do you like surprise parties?", f: "Why?" },
@@ -379,7 +379,7 @@ export const BOARDS_S4 = {
       { w: "festival", m: "a big celebration", s: ["FES", "ti", "val"] },
       { w: "celebrate", m: "do something special for a day", s: ["CEL", "e", "brate"] },
       { w: "national", m: "for all the country", s: ["NA", "tion", "al"], pic: false },
-      { w: "religious", m: "about religion", s: ["re", "LI", "gious"], pic: false },
+      { w: "special", m: "not like other days, important", s: ["SPE", "cial"], pic: false },
       { w: "Christmas", m: "December 25th", s: ["CHRIST", "mas"] },
       { w: "New Year", m: "January 1st", s: ["new", "YEAR"] },
       { w: "day off", m: "a day with no work", s: ["DAY", "off"], pic: false },
@@ -406,14 +406,14 @@ export const BOARDS_S4 = {
 
   "festivals-2": {
     words: [
-      { w: "tradition", m: "something people always do", s: ["tra", "DI", "tion"], pic: false },
+      { w: "together", m: "with other people", s: ["to", "GETH", "er"], pic: false },
       { w: "decorate", m: "make a place beautiful", s: ["DEC", "o", "rate"] },
       { w: "light", m: "make fire or turn on lights", s: ["LIGHT"] },
       { w: "fireworks", m: "colorful lights in the night sky", s: ["FIRE", "works"] },
       { w: "give", m: "hand something to someone", s: ["GIVE"] },
       { w: "visit", m: "go to see family", s: ["VIS", "it"] },
       { w: "wear", m: "have clothes on", s: ["WEAR"] },
-      { w: "pray", m: "talk to God", s: ["PRAY"] },
+      { w: "sing", m: "make music with your voice", s: ["SING"] },
     ],
     questions: [
       { q: "What do people do on your favorite holiday?", guide: ["We always ___.", "People ___."], pics: [] },
@@ -422,17 +422,17 @@ export const BOARDS_S4 = {
       { q: "What do children do?", guide: ["Children ___."], pics: [] },
       { q: "What do you do before the holiday?", guide: ["Before the holiday, we ___."], pics: [] },
     ],
-    activity: { type: "cards", title: "Explain it to a visitor", how: "The teacher is a tourist at holiday time. Turn a card and answer the tourist's question about your tradition.", items: ["What do people eat?", "What do people wear?", "What do children do?", "Where do people go?", "What do you give?", "What music do you hear?"] },
+    activity: { type: "cards", title: "Explain it to a visitor", how: "The teacher is a tourist at holiday time. Turn a card and answer the tourist's question about your holiday.", items: ["What do people eat?", "What do people wear?", "What do children do?", "Where do people go?", "What do you give?", "What music do you hear?"] },
     more: [
-      { q: "What's a strange tradition in your country?", f: "Why do people do it?" },
+      { q: "What do families do together on holidays?", f: "Do you do it too?" },
       { q: "Do you like big family dinners?", f: "Who cooks?" },
       { q: "Do you decorate your home for holidays?", f: "How?" },
       { q: "Do you like fireworks?", f: "Why?" },
       { q: "Do you give gifts on holidays?", f: "What?" },
-      { q: "What tradition do you want to keep?", f: "Why?" },
+      { q: "What do you love about holidays?", f: "Why?" },
     ],
-    yours: { ask: "Explain one tradition in 3 sentences.", frames: ["We always ___.", "People ___.", "Children ___."] },
-    home: "Choose one tradition from your country and say 2 sentences about it in English.",
+    yours: { ask: "Tell me about one holiday in 3 sentences.", frames: ["We always ___.", "People ___.", "Children ___."] },
+    home: "Choose one holiday from your country and say 2 sentences about it in English.",
   },
 
   "festivals-3": {
