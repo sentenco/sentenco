@@ -8,27 +8,8 @@ import { WheelBlock, DiceBlock, teensGameStyles } from "./TeensGames.jsx";
 import { SoarPic, ZoomContext, ZoomOverlay, zoomStyles } from "./SoarPic.jsx";
 import { Ink, Items } from "./JustTalkInk.jsx";
 import { readPhoto } from "./justTalkPhoto.js";
-import { fitBoardWindow } from "./justTalkWindow.js";
-
-// The board is laid out at the size of a MacBook half screen (735 x 860) and scaled to fit the window, so it never scrolls.
-const FRAME_W = 735, FRAME_H = 860;
-
-// Shrinks its content (only when needed) so a step always fits the sheet without scrolling.
-function FitBox({ children }) {
-  const outer = useRef(null);
-  const inner = useRef(null);
-  const [k, setK] = useState(1);
-  useEffect(() => {
-    const o = outer.current, i = inner.current;
-    if (!o || !i) return undefined;
-    const measure = () => { const h = i.scrollHeight, H = o.clientHeight; setK(h > H + 1 ? Math.max(0.5, H / h) : 1); };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(o); ro.observe(i);
-    return () => ro.disconnect();
-  }, []);
-  return <div ref={outer} className="fitbox"><div ref={inner} className="fit-in" style={{ transform: k < 1 ? `scale(${k})` : undefined }}>{children}</div></div>;
-}
+import { fitBoardWindow, useFitScale } from "./justTalkWindow.js";
+import FitBox from "./JustTalkFitBox.jsx";
 
 // Just Talk Board: the owner's one-window lesson board for A1 speaking classes.
 // Pages: Warm-up (new or regular student) > Lesson (parts revealed one at a time) > More questions > free pages.
@@ -339,7 +320,7 @@ function Board({ check = false }) {
   const [height, setHeight] = useState(1200);
   const [fixOpen, setFixOpen] = useState(false);
   const [phrases, setPhrases] = useState(false);
-  const [fitK, setFitK] = useState(1);
+  const fitK = useFitScale(); // the whole board scales to the window (735 x 860 base), never scrolling
   const [fSaid, setFSaid] = useState("");
   const [fBetter, setFBetter] = useState("");
   const [fKind, setFKind] = useState("fix");
@@ -352,14 +333,6 @@ function Board({ check = false }) {
 
   // Always sit in half the screen.
   useEffect(() => { fitBoardWindow(); }, []);
-
-  // Scale the whole board to the window (735 x 860 base), never scrolling.
-  useEffect(() => {
-    const f = () => setFitK(Math.min(window.innerWidth / FRAME_W, window.innerHeight / FRAME_H));
-    f();
-    window.addEventListener("resize", f);
-    return () => window.removeEventListener("resize", f);
-  }, []);
 
   // Keep the drawing layer as tall as the page (More questions can be taller than the sheet and scrolls).
   useEffect(() => {

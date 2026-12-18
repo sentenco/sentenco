@@ -20,11 +20,7 @@ export const ONAIR_CSS = `
 .jt1 .row { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
 
 /* top bar */
-/* the top bar sits on the same grid as the rail + sheet below, so it lines up with the board */
 .jt1 .bar { max-width: 980px; margin: 0 auto 14px; display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 14px; }
-.jt1 .bar-in { grid-column: 2; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.jt1 .bar-in .mark-t { text-align: center; }
-.jt1 .bar-in .right { justify-content: center; }
 .jt1 .mark-t { display: grid; min-width: 0; max-width: 100%; line-height: 1.15; text-align: left; }
 .jt1 .mark-t b { font-family: var(--disp); font-weight: 800; font-size: 18px; letter-spacing: -.01em; white-space: nowrap; }
 .jt1 .mark-t span { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -37,8 +33,6 @@ export const ONAIR_CSS = `
 .jt1 .sheet.free { background-color: #fff; background-image: linear-gradient(var(--rule-line) 1px, transparent 1px); background-size: 100% 32px; }
 .jt1 .free-hint { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 80px 20px; color: var(--muted); pointer-events: none; }
 .jt1 .free-hint b { font-family: var(--disp); font-size: 26px; color: var(--ink); }
-.jt1 .saved { color: var(--teal); display: inline-grid; place-items: center; }
-.jt1 .saved .ms { font-size: 19px; }
 .jt1 .present { position: fixed; left: calc(50% + 42px); bottom: max(16px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 4px; background: var(--teal); color: #fff; border-radius: 14px; padding: 6px; box-shadow: 0 12px 28px rgba(21,48,42,.3); max-width: calc(100% - 28px); }
 .jt1 .present > button { display: inline-flex; align-items: center; gap: 2px; border-radius: 10px; padding: 9px 13px; font-weight: 600; font-size: 13.5px; color: #fff; white-space: nowrap; }
 .jt1 .present .next { background: var(--gold); color: #3A2A00; padding-right: 10px; }
@@ -62,7 +56,6 @@ export const ONAIR_CSS = `
 
 
 /* stage: rail + sheet */
-.jt1 .stage { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 14px; align-items: start; }
 .jt1 .rail { position: sticky; top: 14px; display: grid; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 6px; box-shadow: 0 8px 22px rgba(20,60,50,.08); }
 .jt1 .tl { display: grid; justify-items: center; gap: 3px; padding: 9px 2px 7px; border-radius: 11px; color: var(--muted); font-size: 10.5px; font-weight: 600; cursor: pointer; }
 .jt1 .tl:hover { background: var(--soft); color: var(--ink); }
@@ -74,7 +67,6 @@ export const ONAIR_CSS = `
 .jt1 .stamps { display: grid; gap: 4px; padding: 2px 0 4px; }
 .jt1 .stmp { border-radius: 8px; padding: 5px 0; font-size: 10.5px; font-weight: 700; color: #fff; }
 .jt1 .stmp.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
-.jt1 .sheet-wrap { min-width: 0; display: grid; gap: 12px; }
 .jt1 .sheet { position: relative; background: rgba(255,255,255,.55); border: 1px solid var(--line); border-radius: 22px; min-height: 760px; overflow: hidden; }
 .jt1 .lesson { position: relative; padding: 26px clamp(14px, 4vw, 44px) 50px; display: grid; gap: 30px; }
 .jt1 .ink { position: absolute; left: 0; top: 0; width: 100%; z-index: 5; touch-action: none; }
@@ -95,10 +87,7 @@ export const ONAIR_CSS = `
 .jt1 .spot .lesson > *:not(.lit):not(:has(.lit)), .jt1 .spot .part > *:not(.lit):not(:has(.lit)):not(.lit *) { opacity: .12; filter: blur(1.5px); transition: opacity .25s, filter .25s; }
 .jt1 .spot .lit { position: relative; z-index: 2; transform: scale(1.03); transition: transform .25s; }
 
-/* rundown */
 
-.jt1 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-.jt1 .head h1 { font-family: var(--disp); font-weight: 800; font-size: clamp(28px, 4vw, 40px); letter-spacing: -.02em; margin: 0; line-height: 1; }
 .jt1 .tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--teal); background: var(--teal-wash); border-radius: 8px; padding: 5px 10px; text-align: left; }
 .jt1 .tag .ms { font-size: 17px; }
 .jt1 .part { display: grid; gap: 16px; }
@@ -107,10 +96,6 @@ export const ONAIR_CSS = `
 .jt1 .pop { animation: jt1Pop .3s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes jt1Pop { from { opacity: 0; transform: scale(.97); } }
 @media (prefers-reduced-motion: reduce) { .jt1 .anim .part, .jt1 .pop, .jt1 .item.stamp { animation: none; } }
-.jt1 .ph { display: flex; align-items: baseline; gap: 10px; }
-.jt1 .ph .n { font-family: var(--disp); font-weight: 800; font-size: 15px; color: #fff; background: var(--red); border-radius: 7px; padding: 2px 8px; }
-.jt1 .ph h2 { margin: 0; font-family: var(--disp); font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
-.jt1 .ph::after { content: ""; flex: 1; height: 1px; background: var(--line); align-self: center; }
 
 /* cue cards */
 .jt1 .stack { position: relative; width: min(100%, 640px); justify-self: center; }
@@ -140,7 +125,6 @@ export const ONAIR_CSS = `
 .jt1 .sticky { display: inline-block; background: var(--card); color: var(--ink); padding: 12px 18px 12px 16px; font-weight: 600; font-size: 19px; line-height: 1.35; border-radius: 10px; box-shadow: 0 8px 20px rgba(20,60,50,.10); border-left: 6px solid var(--red); max-width: 100%; text-align: left; }
 .jt1 .sticky.big { font-size: 21px; padding: 16px 22px 16px 18px; }
 .jt1 .sticky.green { border-left-color: var(--teal); }
-.jt1 .sticky.mine { font-size: 16px; padding: 8px 14px; box-shadow: none; background: var(--soft); border-left-color: var(--gold); }
 .jt1 .sticky small { display: block; font-family: var(--disp); font-weight: 700; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin-bottom: 3px; }
 .jt1 .sticky.green small { color: var(--teal); }
 .jt1 .sticky-wrap { display: grid; justify-items: center; gap: 6px; }
@@ -165,23 +149,10 @@ export const ONAIR_CSS = `
 .jt1 .word.on { background: var(--red); border-color: var(--red); color: #fff; }
 .jt1 .words.small .word { font-size: 14px; padding: 5px 12px; }
 .jt1 .wcard { justify-self: center; width: min(100%, 680px); display: grid; gap: 12px; }
-.jt1 .lower { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; border-radius: 12px; overflow: hidden; box-shadow: 0 12px 26px rgba(20,60,50,.14); background: var(--card); }
-.jt1 .lt-tag { background: var(--red); color: #fff; padding: 14px 20px; display: grid; align-content: center; gap: 4px; }
-.jt1 .lt-tag b { font-family: var(--disp); font-weight: 800; font-size: clamp(28px, 4vw, 40px); letter-spacing: -.02em; line-height: 1; }
-.jt1 .lt-tag .stress { color: rgba(255,255,255,.85); }
-.jt1 .lt-tag .stress em { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
-.jt1 .lt-txt { padding: 12px 16px; display: grid; align-content: center; gap: 4px; min-width: 0; }
-.jt1 .lower > .spk { align-self: center; margin-right: 12px; }
-.jt1 .stress { font-size: 12.5px; font-weight: 600; letter-spacing: .04em; color: var(--muted); }
-.jt1 .stress em { font-style: normal; color: var(--red); }
 .jt1 .wmean { font-size: 17px; font-weight: 700; margin: 0; }
-.jt1 .wex-row { display: flex; align-items: center; gap: 10px; }
 .jt1 .wex { font-size: 16px; margin: 0; color: var(--muted); }
 .jt1 .wex b { color: var(--red); }
-.jt1 .wfoot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .jt1 .spk { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: #fff; display: inline-grid; place-items: center; flex: 0 0 auto; }
-.jt1 .spk.sm { width: 30px; height: 30px; background: var(--soft); color: var(--ink); }
-.jt1 .spk.sm .ms { font-size: 17px; }
 .jt1 .tr-btn { display: inline-flex; align-items: center; gap: 5px; color: var(--teal); background: var(--teal-wash); border-radius: 8px; padding: 5px 10px 5px 7px; font-weight: 600; font-size: 12.5px; text-decoration: none; }
 .jt1 .tr-btn .ms, .jt1 .tr-out .ms { font-size: 16px; }
 .jt1 .tr-out { display: inline-flex; align-items: center; gap: 6px; background: var(--teal-wash); color: #166B69; border-radius: 8px; padding: 5px 11px 5px 8px; font-weight: 600; font-size: 16px; }
@@ -292,17 +263,63 @@ export const ONAIR_CSS = `
 .jt1 .fl.up { border-left: 4px solid var(--gold); }
 .jt1 .fl.fx0 { border-left: 4px solid var(--red); }
 
-@media (max-width: 720px) {
-  .jt1 .present { left: 50%; }
-  .jt1 .bar { grid-template-columns: 1fr; }
-  .jt1 .bar-in { grid-column: 1; justify-content: center; }
-  .jt1 .stage { grid-template-columns: 1fr; }
-  .jt1 .rail { position: static; display: flex; flex-wrap: wrap; justify-content: center; }
-  .jt1 .rail hr { display: none; }
-  .jt1 .inks, .jt1 .stamps { display: flex; padding: 0 4px; align-items: center; }
-  .jt1 .stmp { padding: 5px 8px; }
-  .jt1 .sides, .jt1 .checks { grid-template-columns: 1fr; }
-  .jt1 .lower { grid-template-columns: 1fr; }
-  .jt1 .lower > .spk { margin: 0 0 12px 16px; }
-}
+/* ===== Fixed frame (2026-12-19), same as the A1-A2 board: laid out at a MacBook half screen (735 x 860) and
+   scaled to fit the window. One part per step, nothing scrolls. Sizes are in px, never vw, because the frame is scaled. ===== */
+.jt1 { position: fixed; inset: 0; min-height: 0; height: 100vh; padding: 0; overflow: hidden; }
+.jt1 .frame { position: absolute; left: 50%; top: 50%; width: 735px; height: 860px; transform-origin: center; }
+.jt1 .bar { position: absolute; left: 76px; right: 12px; top: 10px; margin: 0; max-width: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.jt1 .bar .mark-t { text-align: center; }
+.jt1 .bar .right { flex-wrap: nowrap; }
+.jt1 .pages { max-width: 430px; overflow-x: auto; scrollbar-width: none; }
+.jt1 .pg { white-space: nowrap; }
+.jt1 .pill-sel select { max-width: 92px; }
+.jt1 .rail { position: absolute; left: 10px; top: 100px; width: 60px; padding: 5px; gap: 1px; }
+.jt1 .tl { padding: 7px 2px 5px; font-size: 10px; }
+.jt1 .inks { gap: 7px; padding: 5px 0; }
+.jt1 .stamps { gap: 3px; }
+.jt1 .stmp { padding: 4px 0; font-size: 10px; }
+.jt1 .sheet { position: absolute; left: 82px; right: 14px; top: 100px; bottom: 78px; min-height: 0; overflow: hidden; }
+.jt1 .fitbox { position: absolute; inset: 0; overflow: hidden; }
+.jt1 .fit-in { min-height: 100%; display: flex; flex-direction: column; transform-origin: top center; }
+.jt1 .lesson { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px 28px; }
+.jt1 .lesson > * { max-width: 100%; }
+.jt1 .part { width: 100%; gap: 18px; justify-items: center; }
+.jt1 .ph-t { margin: 0; font-family: var(--disp); font-weight: 800; font-size: 32px; line-height: 1.05; letter-spacing: -.02em; text-align: center; text-wrap: balance; }
+.jt1 .how { margin-top: -8px; font-size: 16px; }
+.jt1 .stack, .jt1 .stack.fu { width: min(100%, 560px); }
+.jt1 .icard { background-image: none; transform: none; border-radius: 14px; padding: 22px 26px 24px; text-align: center; justify-items: center; }
+.jt1 .icard::after { display: none; }
+.jt1 .icard .q { font-size: 30px; }
+.jt1 .icard p.d { font-size: 20px; line-height: 1.45; text-wrap: pretty; }
+.jt1 .stack.fu .icard .q { font-size: 24px; }
+.jt1 .q-tools { justify-content: center; }
+.jt1 .cover-card { padding: 30px 28px 34px; text-align: center; justify-items: center; gap: 12px; }
+.jt1 .cover-card h1 { font-size: 62px; line-height: .96; margin: 0; }
+.jt1 .stepnav { max-width: 440px; }
+.jt1 .sticky.big { font-size: 23px; }
+.jt1 .ans-btn.ghost.open { background: var(--red-wash); border-color: var(--red); color: var(--red); }
+.jt1 .tf-card { border-radius: 14px; }
+.jt1 .tf-card .q { font-size: 28px; }
+.jt1 .act-box { width: 100%; }
+.jt1 .rule h3 { font-size: 28px; }
+.jt1 .wcard { width: min(100%, 560px); gap: 12px; justify-items: center; text-align: center; background: var(--card); border-radius: 14px; border-top: 8px solid var(--gold); padding: 22px 26px; box-shadow: 0 14px 30px rgba(20,60,50,.11); }
+.jt1 .ew-row { display: inline-flex; align-items: center; gap: 12px; }
+.jt1 .ew { font-family: var(--disp); font-weight: 800; font-size: 46px; line-height: 1; letter-spacing: -.02em; }
+.jt1 .wmean { font-size: 20px; }
+.jt1 .wex { font-size: 18px; }
+.jt1 .phr-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 13.5px; }
+.jt1 .phr-btn .ms { font-size: 18px; color: var(--red); }
+.jt1 .phr-pop { position: absolute; right: 30px; bottom: 92px; width: 360px; z-index: 30; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 18px 40px rgba(20,40,40,.22); padding: 12px; display: grid; gap: 6px; }
+.jt1 .phr-h { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 4px; }
+.jt1 .phr-h b { font-family: var(--disp); font-size: 20px; }
+.jt1 .phr-h button { width: 30px; height: 30px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; }
+.jt1 .phr-l { background: var(--soft); border-radius: 12px; padding: 9px 12px; font-weight: 600; font-size: 16.5px; }
+.jt1 .go { justify-self: center; align-self: center; }
+.jt1 .recap { width: 100%; }
+.jt1 .rc-row, .jt1 .rc-row .mini-btn { justify-items: center; justify-self: center; }
+.jt1 .rc-row { width: 100%; gap: 6px; }
+.jt1 .free-hint { justify-items: start; text-align: left; padding: 22px 26px; }
+.jt1 .free-hint b { font-size: 22px; }
+.jt1 .present { position: absolute; left: 404px; bottom: 16px; max-width: none; }
+.jt1 .st-name { font-weight: 700; font-size: 13px; padding: 0 6px; white-space: nowrap; }
 `;

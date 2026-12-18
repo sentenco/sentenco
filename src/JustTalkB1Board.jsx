@@ -5,25 +5,26 @@ import { B1_LESSONS } from "./justTalkB1Data";
 import { B1_BOARDS, B1_PHRASES, B1_REACT } from "./justTalkB1Boards";
 import { Ink, Items } from "./JustTalkInk.jsx";
 import { readPhoto } from "./justTalkPhoto.js";
-import { fitBoardWindow } from "./justTalkWindow.js";
+import { fitBoardWindow, useFitScale } from "./justTalkWindow.js";
+import FitBox from "./JustTalkFitBox.jsx";
 import { ONAIR_CSS as CSS } from "./justTalkOnAirCss.js";
 
 // Just Talk Board for B1-B2: a lighter board for students who can talk without a translator.
 // One step at a time (hook, facts, words, grammar, discuss, challenge, wrap-up), a "Fix it" drawer
 // for live corrections. Never saved: every time it opens it is fresh, from the first step; no student picker.
-// Look: "On Air" in the B1-B2 banner colors (deep teal, mint, bulb yellow). One slim centered top bar; steps live in a floating bar at the bottom (a talk-show studio: ON AIR light, rundown of steps, cue cards, prompter, caption bars; Bricolage Grotesque + Outfit), 25-minute lessons,
+// Look: "On Air" in the B1-B2 banner colors (deep teal, mint, bulb yellow). Same clean frame as A1-A2: 735 x 860, scaled to the window, never scrolls, one part per step (Bricolage Grotesque + Outfit), 25-minute lessons,
 // with the A1-A2 annotation rail on the left (pen, text, eraser, spotlight, stamps, picture). Drawings are kept per step.
 
 const OWNER_EMAIL = "caldrin1999@gmail.com";
 
-const LESSON_STEPS = [["hook", "Hook", "0-2 min"], ["facts", "Facts", "2-5 min"], ["words", "Words", "5-8 min"], ["grammar", "Grammar", "8-11 min"], ["discuss", "Discuss", "11-18 min"], ["challenge", "Challenge", "18-23 min"], ["wrap", "Wrap-up", "23-25 min"]];
-const CHECK_STEPS = [["recap", "Recap", "0-5 min"], ["wordquiz", "Words", "5-8 min"], ["gmix", "Grammar", "8-12 min"], ["talk", "Talk", "12-18 min"], ["discuss", "Discuss", "18-23 min"], ["wrap", "Wrap-up", "23-25 min"]];
+const LESSON_STEPS = [["title", "Title"], ["hook", "Guess first"], ["facts", "Facts"], ["words", "Words"], ["grammar", "Grammar"], ["practice", "Your turn"], ["discuss", "Let's talk"], ["challenge", "Challenge"], ["sum", "Sum it up"], ["wrap", "Wrap-up"]];
+const CHECK_STEPS = [["title", "Title"], ["recap", "Remember"], ["wordquiz", "Words"], ["gmix", "Grammar"], ["talk", "Talk"], ["discuss", "Let's talk"], ["sum", "Sum it up"], ["wrap", "Wrap-up"]];
 const LANGS = ["Hebrew", "Polish", "Spanish", "Portuguese", "French", "German", "Italian", "Russian", "Ukrainian", "Turkish", "Arabic", "Chinese", "Japanese", "Korean"];
 const GT = { Hebrew: "iw", Polish: "pl", Spanish: "es", Portuguese: "pt", French: "fr", German: "de", Italian: "it", Russian: "ru", Ukrainian: "uk", Turkish: "tr", Arabic: "ar", Chinese: "zh-CN", Japanese: "ja", Korean: "ko" };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } };
 const uid = () => Math.random().toString(36).slice(2, 9);
-const EMPTY = () => ({ step: 0, hookGuess: null, hookShown: false, fi: 0, wi: null, seen: {}, wtr: {}, ws: {}, gi: 0, gAns: {}, qi: 0, rev: {}, ci: 0, cg: {}, cr: {}, gs: {}, rk: [], rkShow: false, side: null, ideas: {}, sum: ["", "", ""], fixes: [], fixRev: {}, used: {}, mi: 0, mrev: {}, ri: 0, recRev: {}, qz: 0, qzRev: {}, topic: null, ticks: {}, strokes: {}, items: {} });
+const EMPTY = () => ({ step: 0, hookGuess: null, hookShown: false, fi: 0, wi: null, seen: {}, wtr: {}, gi: 0, gAns: {}, qi: 0, rev: {}, ci: 0, cg: {}, cr: {}, gs: {}, rk: [], rkShow: false, side: null, ideas: {}, sum: ["", "", ""], fixes: [], fixRev: {}, mi: 0, mrev: {}, ri: 0, recRev: {}, qz: 0, qzRev: {}, topic: null, ticks: {}, strokes: {}, items: {} });
 const STAMPS = [["Great point!", "#2C7A6E"], ["Nice phrase!", "#E0A21F"], ["Wow!", "#1F5E55"]];
 const INKS = ["#15302A", "#2C7A6E", "#E0A21F"];
 
@@ -41,8 +42,7 @@ function say(text) {
 const Ms = ({ n }) => <span className="ms" aria-hidden="true">{n}</span>;
 const Html = ({ s, as: Tag = "span", className }) => <Tag className={className} dangerouslySetInnerHTML={{ __html: s }} />;
 const Blanks = ({ text }) => <>{String(text).split("___").map((p, i, arr) => <span key={i}>{p}{i < arr.length - 1 && <span className="blank" />}</span>)}</>;
-const Stress = ({ s }) => <span className="stress">{s.split(/[-\s]/).map((p, i) => <span key={i}>{i > 0 && "·"}{p === p.toUpperCase() ? <em>{p}</em> : p}</span>)}</span>;
-const Ph = ({ n, title, children }) => <div className="ph">{n !== undefined && n !== "" && <span className="n">{n}</span>}<h2>{title}</h2>{children}</div>;
+const Ph = ({ title }) => <h2 className="ph-t">{title}</h2>;
 
 function StepNav({ i, n, onGo, noun = "" }) {
   return (
@@ -84,6 +84,8 @@ function Board() {
   const B = B1_BOARDS[lesson];
   const isCheck = !!B?.check;
   const steps = isCheck ? CHECK_STEPS : LESSON_STEPS;
+  const moreList = B?.more || [];
+  const moreN = moreList.length;
 
   const [lang, setLang] = useState(() => lsGet("jt1-lang", "Hebrew"));
   const [doc, setDoc] = useState(EMPTY);
@@ -94,7 +96,8 @@ function Board() {
   const [fSaid, setFSaid] = useState("");
   const [fBetter, setFBetter] = useState("");
   const [fKind, setFKind] = useState("fix");
-  const [animKey, setAnimKey] = useState(0);
+  const [phrOpen, setPhrOpen] = useState(false);
+  const fitK = useFitScale();
   const [tool, setTool] = useState("move");
   const [color, setColor] = useState(INKS[0]);
   const [stamp, setStamp] = useState(null);
@@ -107,18 +110,23 @@ function Board() {
 
   // The board is never saved: every time it opens it is fresh, from the first step and first question.
 
-  const goStep = useCallback((i) => { patch({ step: Math.max(0, Math.min(steps.length - 1, i)) }); setAnimKey((k) => k + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }, [patch, steps.length]);
+  const goStep = useCallback((i) => { patch({ step: Math.max(0, Math.min(steps.length - 1, i)) }); setPhrOpen(false); }, [patch, steps.length]);
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape") { setFixOpen(false); setTool("move"); setStamp(null); sheetRef.current?.classList.remove("spot"); sheetRef.current?.querySelectorAll(".lit").forEach((x) => x.classList.remove("lit")); }
+      if (e.key === "Escape") { setFixOpen(false); setPhrOpen(false); setTool("move"); setStamp(null); sheetRef.current?.classList.remove("spot"); sheetRef.current?.querySelectorAll(".lit").forEach((x) => x.classList.remove("lit")); }
       if (e.target.closest?.("[contenteditable], input, select, textarea")) return;
+      if (page === "more" && moreN) {
+        if (e.key === "ArrowRight") patch((d) => ({ mi: Math.min(moreN - 1, d.mi + 1) }));
+        if (e.key === "ArrowLeft") patch((d) => ({ mi: Math.max(0, d.mi - 1) }));
+        return;
+      }
       if (page !== "lesson") return;
       if (e.key === "ArrowRight") goStep(doc.step + 1);
       if (e.key === "ArrowLeft") goStep(doc.step - 1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [page, goStep, doc.step]);
+  }, [page, goStep, doc.step, moreN, patch]);
 
   // Always sit in half the screen.
   useEffect(() => { fitBoardWindow(); }, []);
@@ -147,21 +155,24 @@ function Board() {
     patch((d) => ({ fixes: [...(d.fixes || []), { id: uid(), kind: fKind, said, better: fBetter.trim() }] }));
     setFSaid(""); setFBetter(""); saidRef.current?.focus();
   };
-  const ak = page === "lesson" ? `s${step}` : page;
+  const mi = Math.max(0, Math.min(doc.mi, moreN - 1));
+  // Drawings, text and stamps belong to the part on screen: each step and each extra question has its own.
+  const ak = page === "lesson" ? `s:${stepKey}` : page === "more" ? `more:${mi}` : page;
   const free = page.startsWith("p-");
   const layer = free ? scratch : doc;
   const pageItems = (layer.items || {})[ak] || [];
   const pageStrokes = (layer.strokes || {})[ak] || [];
   const setLayer = (fn) => (free ? setScratch((x) => ({ ...x, ...fn(x) })) : patch(fn));
   const setItems = (list) => setLayer((d) => ({ items: { ...(d.items || {}), [ak]: list } }));
-  const addPage = () => { const id = `p-${uid()}`; setScratch((x) => ({ ...x, pages: [...x.pages, id] })); setPage(id); setAnimKey((k) => k + 1); };
+  const addPage = () => { const id = `p-${uid()}`; setScratch((x) => ({ ...x, pages: [...x.pages, id] })); setPage(id); };
   const closePage = (id) => { setScratch((x) => { const strokes = { ...x.strokes }, items = { ...x.items }; delete strokes[id]; delete items[id]; return { pages: x.pages.filter((p) => p !== id), strokes, items }; }); if (page === id) setPage("lesson"); };
   function clearSpot() { sheetRef.current?.classList.remove("spot"); sheetRef.current?.querySelectorAll(".lit").forEach((x) => x.classList.remove("lit")); }
   function pickTool(id) { setTool(tool === id && id !== "move" ? "move" : id); setStamp(null); if (id !== "spot") clearSpot(); }
   function onSheetClick(e) {
     if (e.target.closest(".item")) return;
-    const r = sheetRef.current.getBoundingClientRect();
-    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const el = sheetRef.current, r = el.getBoundingClientRect();
+    const k = el.offsetWidth ? r.width / el.offsetWidth : 1; // the frame is scaled, so screen pixels become board pixels
+    const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
     if (tool === "text") { setItems([...pageItems, { id: uid(), type: "txt", x: x - 10, y: y - 18, text: "", focus: true }]); setTool("move"); }
     else if (tool === "stamp" && stamp) { setItems([...pageItems, { id: uid(), type: "stamp", x: x - 60, y: y - 18, text: stamp[0], bg: stamp[1] }]); setTool("move"); setStamp(null); }
     else if (tool === "spot") {
@@ -172,78 +183,74 @@ function Board() {
     }
   }
   function addPicture(file) {
-    const top = Math.max(40, window.scrollY - (sheetRef.current?.offsetTop || 0) + 80);
-    readPhoto(file, (src) => { setItems([...pageItems, { id: uid(), type: "img", x: 40, y: top, w: 300, src }]); setTool("move"); });
+    readPhoto(file, (src) => { setItems([...pageItems, { id: uid(), type: "img", x: 60, y: 120, w: 300, src }]); setTool("move"); });
   }
-  const goNext = null; // moving on happens in the floating step bar at the bottom
+  const popup = stepKey === "facts" ? B1_REACT : stepKey === "discuss" ? phrases : [];
+  const phrBtn = <button type="button" className="phr-btn" aria-expanded={phrOpen} onClick={() => setPhrOpen(!phrOpen)}><Ms n="chat" />Useful phrases</button>;
 
   function Tr({ w }) {
     const he = w[4], pl = w[5];
     const written = lang === "Hebrew" ? he : lang === "Polish" ? pl : null;
     if (!written) return <a className="tr-btn" href={`https://translate.google.com/?sl=en&tl=${GT[lang] || "en"}&text=${encodeURIComponent(w[0])}&op=translate`} target="_blank" rel="noreferrer"><Ms n="open_in_new" />{lang} (Google)</a>;
     if (doc.wtr[`${w[0]}|${lang}`]) return <span className="tr-out" dir={lang === "Hebrew" ? "rtl" : undefined}><Ms n="translate" />{written}</span>;
-    return <button type="button" className="tr-btn" onClick={() => patch((d) => ({ wtr: { ...d.wtr, [`${w[0]}|${lang}`]: true } }))}><Ms n="translate" />{lang} backup</button>;
+    return <button type="button" className="tr-btn" onClick={() => patch((d) => ({ wtr: { ...d.wtr, [`${w[0]}|${lang}`]: true } }))}><Ms n="translate" />{lang}</button>;
   }
 
-  /* ----- lesson steps ----- */
+  /* ----- lesson steps: each one fills the sheet on its own ----- */
+  function Title() {
+    return (
+      <div className="part">
+        <div className="stack cover"><div className="icard cover-card"><small>{isCheck ? `Stage ${L.stage} · Check-in` : L.module}</small><h1>{L.title}</h1>
+          <span className="tag">{isCheck ? <><Ms n="flag" />{L.hook}</> : <><Ms n="menu_book" />{B.grammar.name}</>}</span></div></div>
+      </div>
+    );
+  }
   function Hook() {
     const h = B.hook;
-    return (<>
+    return (
       <div className="part">
-        <div className="stack cover"><div className="icard cover-card"><small>Tonight's topic · {isCheck ? kicker : `Module ${String(L.modNum).padStart(2, "0")} · ${L.module} · Lesson ${L.n}`}</small><h1>{L.title}</h1><span className="tag"><Ms n="menu_book" />Grammar: {B.grammar.name}</span></div></div>
+        <Ph title={h.opts.length === 2 && h.opts[0] === "True" ? "True or false?" : "Guess first"} />
+        <div className="stack"><div className="icard"><p className="q">{h.q}</p>
+          <div className="q-tools">{h.opts.map((o, i) => <button key={o} type="button" className={`ans-btn ${doc.hookGuess === i ? "on" : "ghost"}`} onClick={() => patch({ hookGuess: i })}>{o}</button>)}</div></div></div>
+        {doc.hookShown
+          ? <div className="sticky-wrap"><div className="sticky big pop"><small>{h.opts[h.a]}</small>{h.reveal}</div></div>
+          : <button type="button" className="ans-btn red" onClick={() => patch({ hookShown: true })}><Ms n="visibility" />Reveal</button>}
       </div>
-      <div className="part">
-        <Ph n="1" title="Guess first" />
-        <div className="stack"><div className="icard"><small>{h.opts.length === 2 && h.opts[0] === "True" ? "True or false?" : "What do you think?"}</small><p className="q">{h.q}</p>
-          <div className="q-tools">
-            {h.opts.map((o, i) => <button key={o} type="button" className={`ans-btn ${doc.hookGuess === i ? "on" : "ghost"}`} onClick={() => patch({ hookGuess: i })}>{o}</button>)}
-            {!doc.hookShown && <button type="button" className="ans-btn red" onClick={() => patch({ hookShown: true })}><Ms n="visibility" />Reveal</button>}
-          </div></div></div>
-        {doc.hookShown && <div className="sticky-wrap"><div className="sticky big pop"><small>{h.opts[h.a]}{doc.hookGuess === null ? "" : doc.hookGuess === h.a ? " · good guess!" : " · nice try!"}</small>{h.reveal}</div></div>}
-      </div>
-      {goNext}
-    </>);
+    );
   }
   function Facts() {
     const fi = Math.min(doc.fi, B.facts.length - 1), f = B.facts[fi];
-    return (<>
+    return (
       <div className="part">
-        <Ph n={`${fi + 1}/${B.facts.length}`} title="Did you know?" />
-        <div className="stack"><div className="icard pop" key={fi}><small>Fact {fi + 1}</small><p className="q">{f[0]}</p><p className="d">{f[1]}</p></div></div>
-        <div className="notes">{B1_REACT.map((r) => <div key={r} className="sticky">{r}</div>)}</div>
-        <StepNav i={fi} n={B.facts.length} onGo={(i) => patch({ fi: i })} noun="fact" />
+        <Ph title="Did you know?" />
+        <div className="stack"><div className="icard pop" key={fi}><p className="q">{f[0]}</p><p className="d">{f[1]}</p></div></div>
+        <StepNav i={fi} n={B.facts.length} onGo={(i) => patch({ fi: i })} />
+        {phrBtn}
       </div>
-      {goNext}
-    </>);
+    );
   }
   function Words() {
     const w = doc.wi === null ? null : B.words[doc.wi];
-    return (<>
+    return (
       <div className="part">
-        <Ph n={B.words.length} title="New words" />
+        <Ph title="New words" />
         <div className="words">{B.words.map((x, i) => <button key={x[0]} type="button" className={`word ${doc.wi === i ? "on" : doc.seen[x[0]] ? "seen" : ""}`} onClick={() => patch((d) => ({ wi: d.wi === i ? null : i, seen: { ...d.seen, [x[0]]: true } }))}>{x[0]}</button>)}</div>
         {w && (
           <div className="wcard pop" key={w[0]}>
-            <div className="lower">
-              <div className="lt-tag"><b>{w[0]}</b><Stress s={w[1]} /></div>
-              <div className="lt-txt"><p className="wmean">{w[2]}</p><div className="wex-row"><Html as="p" className="wex" s={w[3]} /><button type="button" className="spk sm" onClick={() => say(w[3])} aria-label="Listen to the example"><Ms n="volume_up" /></button></div></div>
-              <button type="button" className="spk" onClick={() => say(w[0])} aria-label="Listen"><Ms n="volume_up" /></button>
-            </div>
-            <div className="wfoot">
-              <span className="sticky mine">Your sentence: <Editable className="fill" ph="..." value={doc.ws[w[0]] || ""} onChange={(v) => patch((d) => ({ ws: { ...d.ws, [w[0]]: v } }))} /></span>
-              {Tr({ w })}
-            </div>
+            <span className="ew-row"><b className="ew">{w[0]}</b><button type="button" className="spk" onClick={() => say(w[0])} aria-label="Listen"><Ms n="volume_up" /></button></span>
+            <p className="wmean">{w[2]}</p>
+            <Html as="p" className="wex" s={w[3]} />
+            {Tr({ w })}
           </div>
         )}
       </div>
-      {goNext}
-    </>);
+    );
   }
-  function GrammarItems({ items, label }) {
+  function GrammarItems(items) {
     const gi = Math.min(doc.gi, items.length - 1), it = items[gi];
     const q = it.length === 3 ? it[1] : it[0], a = it.length === 3 ? it[2] : it[1];
     return (<>
-      <div className="stack fu"><div className="icard pop" key={gi}><small>{it.length === 3 ? it[0] : label}</small><p className="q"><Blanks text={q} /></p>
+      <div className="stack fu"><div className="icard pop" key={gi}>{it.length === 3 && <small>{it[0]}</small>}<p className="q"><Blanks text={q} /></p>
         <div className="q-tools">{!doc.gAns[gi] && <button type="button" className="ans-btn" onClick={() => patch((d) => ({ gAns: { ...d.gAns, [gi]: true } }))}><Ms n="visibility" />Show answer</button>}</div></div></div>
       {doc.gAns[gi] && <div className="sticky-wrap"><div className="sticky green pop">{a}</div></div>}
       <StepNav i={gi} n={items.length} onGo={(i) => patch({ gi: i })} />
@@ -251,50 +258,43 @@ function Board() {
   }
   function Grammar() {
     const G = B.grammar;
-    return (<>
+    return (
       <div className="part">
-        <Ph n="★" title="Grammar takeaway" />
         <div className="rule"><small>Today's grammar</small><h3>{G.name}</h3><p>{G.rule}</p><ul className="ex">{G.ex.map((e) => <Html as="li" key={e} s={e} />)}</ul></div>
         <div className="sticky-wrap"><div className="sticky"><small>Watch out</small>{G.watch}</div></div>
       </div>
+    );
+  }
+  function Practice() {
+    const G = B.grammar;
+    return (
       <div className="part">
-        <Ph n={`${Math.min(doc.gi, G.items.length - 1) + 1}/${G.items.length}`} title="Your turn" />
-        {GrammarItems({ items: G.items, label: "Complete it" })}
+        <Ph title="Your turn" />
+        {GrammarItems(G.items)}
         {doc.gi >= G.items.length - 1 && <div className="sticky-wrap"><div className="sticky big"><small>Now you</small>{G.now}</div></div>}
       </div>
-      {goNext}
-    </>);
+    );
   }
+  // Follow-up, Push further and My answer stay hidden until clicked; one is open at a time and a second click hides it.
   function Discuss() {
     const qi = Math.min(doc.qi, B.qs.length - 1), q = B.qs[qi];
-    const r = (k) => doc.rev[`${qi}${k}`];
-    const show = (k) => patch((d) => ({ rev: { ...d.rev, [`${qi}${k}`]: true } }));
-    return (<>
+    const open = doc.rev[qi] || null;
+    const btn = (k, icon, label) => <button type="button" className={`ans-btn ghost ${open === k ? "open" : ""}`} aria-expanded={open === k} onClick={() => patch((d) => ({ rev: { ...d.rev, [qi]: d.rev[qi] === k ? null : k } }))}><Ms n={icon} />{label}</button>;
+    return (
       <div className="part">
-        <Ph title="Useful phrases" />
-        <div className="notes">{phrases.map((p) => <div key={p} className="sticky">{p}</div>)}</div>
+        <Ph title="Let's talk" />
+        <div className="stack"><div className="icard pop" key={qi}><p className="q">{q[0]}</p></div></div>
+        <div className="row">{btn("f", "help", "Follow-up")}{btn("p", "trending_up", "Push further")}{btn("m", "lightbulb", "My answer")}</div>
+        {(open === "f" || open === "p") && <div className="fu-wrap" key={open}><div className={`stack fu pop ${open === "p" ? "push" : ""}`}><div className="icard"><small>{open === "f" ? "Follow-up" : "Push further"}</small><p className="q">{open === "f" ? q[1] : q[2]}</p></div></div></div>}
+        {open === "m" && <div className="sticky-wrap"><div className="sticky pop"><small>Teacher's answer</small>{q[3]}</div></div>}
+        <StepNav i={qi} n={B.qs.length} onGo={(i) => patch({ qi: i })} />
+        {phrBtn}
       </div>
-      <div className="part">
-        <Ph n={`${qi + 1}/${B.qs.length}`} title="Let's talk" />
-        <div className="stack"><div className="icard pop" key={qi}><small>Question {qi + 1}</small><p className="q">{q[0]}</p>
-          <div className="q-tools">
-            {!r("f") && <button type="button" className="ans-btn ghost" onClick={() => show("f")}><Ms n="help" />Why? Follow-up</button>}
-            {!r("p") && <button type="button" className="ans-btn ghost" onClick={() => show("p")}><Ms n="trending_up" />Push further</button>}
-            {!r("m") && <button type="button" className="ans-btn" onClick={() => show("m")}><Ms n="lightbulb" />My answer</button>}
-          </div></div></div>
-        {(r("f") || r("p")) && <div className="fu-wrap">
-          {r("f") && <div className="stack fu pop"><div className="icard"><small>Follow-up</small><p className="q">{q[1]}</p></div></div>}
-          {r("p") && <div className="stack fu push pop"><div className="icard"><small>Push further</small><p className="q">{q[2]}</p></div></div>}
-        </div>}
-        {r("m") && <div className="sticky-wrap"><div className="sticky pop"><small>Teacher's answer</small>{q[3]}</div></div>}
-        <StepNav i={qi} n={B.qs.length} onGo={(i) => patch({ qi: i })} noun="question" />
-      </div>
-      {goNext}
-    </>);
+    );
   }
   function Challenge() {
     const C = B.challenge;
-    const head = <Ph n="★" title={`Challenge: ${C.name}`} />;
+    const head = <Ph title={C.name} />;
     if (C.type === "rank") {
       const order = seededOrder(C.items.length, lesson);
       const pos = (i) => doc.rk.indexOf(i);
@@ -304,7 +304,7 @@ function Board() {
         <div className="part">{head}
           <div className="act-box">
             <p className="how">{C.how}</p>
-            <div className="order-list">{order.map((i) => <button key={i} type="button" className={`ord ${pos(i) >= 0 ? "on" : ""}`} onClick={() => tap(i)}><span className="ord-n">{pos(i) >= 0 ? pos(i) + 1 : ""}</span>{C.items[i][0]}</button>)}</div>
+            {!doc.rkShow && <div className="order-list">{order.map((i) => <button key={i} type="button" className={`ord ${pos(i) >= 0 ? "on" : ""}`} onClick={() => tap(i)}><span className="ord-n">{pos(i) >= 0 ? pos(i) + 1 : ""}</span>{C.items[i][0]}</button>)}</div>}
             <div className="row">
               {!doc.rkShow && <button type="button" className="ans-btn red" disabled={doc.rk.length < C.items.length} onClick={() => patch({ rkShow: true })}><Ms n="fact_check" />Check</button>}
               <button type="button" className="ans-btn ghost" onClick={() => patch({ rk: [], rkShow: false })}><Ms n="restart_alt" />Start again</button>
@@ -315,8 +315,7 @@ function Board() {
             </div>)}
           </div>
         </div>
-        {goNext}
-      </>);
+        </>);
     }
     if (C.type === "debate") {
       const col = (k, title, list) => (
@@ -334,8 +333,7 @@ function Board() {
             <Timer secs={C.time || 60} />
           </div>
         </div>
-        {goNext}
-      </>);
+        </>);
     }
     const ci = Math.min(doc.ci, C.cards.length - 1), c = C.cards[ci];
     const shown = doc.cr[ci];
@@ -345,7 +343,7 @@ function Board() {
       const done = C.cards.filter((x, i) => doc.cr[i]).length;
       const right = C.cards.filter((x, i) => doc.cr[i] && doc.cg[i] === x[1]).length;
       body = (<>
-        <div className="tf-card pop" key={ci}><small>{ci + 1} of {C.cards.length}</small><p className="q">{c[0]}</p>
+        <div className="tf-card pop" key={ci}><p className="q">{c[0]}</p>
           {shown && <><div className={`verdict ${c[1] ? "t" : "f"}`}>{c[1] ? "True" : "Fake"}</div><p className="why">{c[2]}</p></>}</div>
         <div className="row">
           <button type="button" className={`ans-btn ${g === true ? "on" : "ghost"}`} onClick={() => patch((d) => ({ cg: { ...d.cg, [ci]: true } }))}><Ms n="check" />True</button>
@@ -356,7 +354,7 @@ function Board() {
       </>);
     } else if (C.type === "guess") {
       body = (<>
-        <div className="tf-card pop" key={ci}><small>{ci + 1} of {C.cards.length}</small><p className="q">{c[0]}</p>
+        <div className="tf-card pop" key={ci}><p className="q">{c[0]}</p>
           {shown && <div className="verdict t">{c[1]}</div>}</div>
         <div className="row">
           <span className="sticky mine">My guess: <Editable className="fill" ph="..." value={doc.gs[ci] || ""} onChange={(v) => patch((d) => ({ gs: { ...d.gs, [ci]: v } }))} /></span>
@@ -365,7 +363,7 @@ function Board() {
       </>);
     } else {
       body = (<>
-        <div className="tf-card pop" key={ci}><small>{ci + 1} of {C.cards.length}</small><p className="q">{c[0]}</p>
+        <div className="tf-card pop" key={ci}><p className="q">{c[0]}</p>
           {c[1] && (shown ? <p className="why">{c[1]}</p> : <button type="button" className="mini-btn" onClick={() => patch((d) => ({ cr: { ...d.cr, [ci]: true } }))}><Ms n="lightbulb" />Tip</button>)}</div>
         {C.time && <Timer key={`timer-${ci}`} secs={C.time} />}
       </>);
@@ -378,36 +376,35 @@ function Board() {
         </div>
         <StepNav i={ci} n={C.cards.length} onGo={(i) => patch({ ci: i })} />
       </div>
-      {goNext}
     </>);
+  }
+  function Sum() {
+    return (
+      <div className="part">
+        <Ph title="Sum it up" />
+        <div className="stack fu"><div className="icard"><p className="q">{B.sum}</p></div></div>
+        <div className="lines">{doc.sum.map((t, i) => <div key={i} className="line"><i>{i + 1}</i><Editable className="ed" ph="..." value={t} onChange={(v) => patch((d) => { const s = [...d.sum]; s[i] = v; return { sum: s }; })} /></div>)}</div>
+        <div className="words small">{words.map((w) => <span key={w} className="word">{w}</span>)}</div>
+      </div>
+    );
   }
   function Wrap() {
     const fixes = doc.fixes || [];
-    return (<>
+    return (
       <div className="part">
-        <Ph n="1" title="Sum it up" />
-        <div className="stack fu"><div className="icard"><small>Your turn</small><p className="q">{B.sum}</p></div></div>
-        <div className="lines">{doc.sum.map((t, i) => <div key={i} className="line"><i>{i + 1}</i><Editable className="ed" ph="..." value={t} onChange={(v) => patch((d) => { const s = [...d.sum]; s[i] = v; return { sum: s }; })} /></div>)}</div>
-        <div className="words small">{words.map((w) => <span key={w} className={`word ${doc.used[w] ? "on" : ""}`}>{w}</span>)}</div>
-      </div>
-      <div className="part">
-        <Ph n="2" title="Fix it together" />
-        <div className="fixes">
-          {fixes.length ? fixes.map((f) => (
+        <Ph title={fixes.length ? "Fix it together" : "Great job today!"} />
+        {fixes.length > 0 && <div className="fixes">
+          {fixes.map((f) => (
             <div key={f.id} className={`fx ${f.kind === "up" ? "up" : ""}`}>
-              <div className="fx-top"><span className="fx-kind">{f.kind === "up" ? "Upgrade it" : "Fix it"}</span>{!doc.fixRev[f.id] && f.better && <button type="button" className="ans-btn" onClick={() => patch((d) => ({ fixRev: { ...d.fixRev, [f.id]: true } }))}><Ms n="visibility" />Show better version</button>}</div>
-              <div className="fx-said">{f.said}</div>
+              <div className="fx-top"><span className="fx-said">{f.said}</span>{!doc.fixRev[f.id] && f.better && <button type="button" className="ans-btn" onClick={() => patch((d) => ({ fixRev: { ...d.fixRev, [f.id]: true } }))}><Ms n="visibility" />Show</button>}</div>
               {doc.fixRev[f.id] && f.better && <div className="fx-better pop"><Ms n="arrow_forward" />{f.better}</div>}
             </div>
-          )) : <div className="empty">No notes yet. Tap <b>Fix it</b> at the top during the lesson to write down what the student says.</div>}
-        </div>
+          ))}
+        </div>}
+        <div className="sticky-wrap"><div className="sticky big"><small>At home</small>{B.home}</div></div>
+        {typeof window !== "undefined" && window.opener && <button type="button" className="go" onClick={() => window.close()}><Ms n="done_all" />Finish and close</button>}
       </div>
-      <div className="part">
-        <Ph n="3" title="At home" />
-        <div className="sticky-wrap"><div className="sticky big">{B.home}</div></div>
-      </div>
-      {typeof window !== "undefined" && window.opener && <button type="button" className="go" onClick={() => window.close()}><Ms n="done_all" />Finish and close</button>}
-    </>);
+    );
   }
 
   /* ----- check-in steps ----- */
@@ -415,88 +412,79 @@ function Board() {
     const ri = Math.min(doc.ri, B.recap.length - 1), m = B.recap[ri];
     return (<>
       <div className="part">
-        <div className="stack cover"><div className="icard cover-card"><small>{kicker}</small><h1>{L.title}</h1><span className="tag"><Ms n="flag" />{L.hook}</span></div></div>
-      </div>
-      <div className="part">
-        <Ph n={`${ri + 1}/${B.recap.length}`} title="What do you remember?" />
-        <div className="stack"><div className="icard pop" key={ri}><small>Module</small><p className="q">{m[0]}</p>
+        <Ph title="What do you remember?" />
+        <div className="stack"><div className="icard pop" key={ri}><p className="q">{m[0]}</p>
           <div className="recap">{m[1].map(([t, fact], j) => {
             const k = `${ri}-${j}`;
             return (<div key={t} className="rc-row"><b>{t}</b>{doc.recRev[k] ? <span className="rc-fact pop">{fact}</span> : <button type="button" className="mini-btn" onClick={() => patch((d) => ({ recRev: { ...d.recRev, [k]: true } }))}><Ms n="lightbulb" />Show a fact</button>}</div>);
           })}</div>
         </div></div>
-        <StepNav i={ri} n={B.recap.length} onGo={(i) => patch({ ri: i })} noun="module" />
+        <StepNav i={ri} n={B.recap.length} onGo={(i) => patch({ ri: i })} />
       </div>
-      {goNext}
     </>);
   }
   function WordQuiz() {
     const qz = Math.min(doc.qz, B.wordquiz.length - 1), w = B.wordquiz[qz];
     return (<>
       <div className="part">
-        <Ph n={`${qz + 1}/${B.wordquiz.length}`} title="What's the word?" />
-        <div className="stack"><div className="icard pop" key={qz}><small>Meaning</small><p className="q">{w[0]}</p>
+        <Ph title="What's the word?" />
+        <div className="stack"><div className="icard pop" key={qz}><p className="q">{w[0]}</p>
           <div className="q-tools">{!doc.qzRev[qz] && <button type="button" className="ans-btn red" onClick={() => patch((d) => ({ qzRev: { ...d.qzRev, [qz]: true } }))}><Ms n="visibility" />Show the word</button>}</div></div></div>
         {doc.qzRev[qz] && <div className="sticky-wrap"><div className="sticky big green pop">{w[1]}</div></div>}
-        <StepNav i={qz} n={B.wordquiz.length} onGo={(i) => patch({ qz: i })} noun="word" />
+        <StepNav i={qz} n={B.wordquiz.length} onGo={(i) => patch({ qz: i })} />
       </div>
-      {goNext}
     </>);
   }
   function GMix() {
     return (<>
       <div className="part">
-        <Ph n={`${Math.min(doc.gi, B.gmix.length - 1) + 1}/${B.gmix.length}`} title="Grammar review" />
-        {GrammarItems({ items: B.gmix, label: "Complete it" })}
+        <Ph title="Grammar review" />
+        {GrammarItems(B.gmix)}
       </div>
-      {goNext}
     </>);
   }
   function Talk() {
     const T = B.talk;
     return (<>
       <div className="part">
-        <Ph n="★" title={`Talk for ${Math.round(T.time / 60)} minutes`} />
+        <Ph title={`Talk for ${Math.round(T.time / 60)} minutes`} />
         <div className="act-box">
-          <p className="how">Pick a topic. Talk about it for {Math.round(T.time / 60)} minutes without stopping. I tick each thing you use.</p>
+          <p className="how">Pick a topic and talk without stopping.</p>
           <div className="chips-row">{T.topics.map((t) => <button key={t} type="button" className={`chip ${doc.topic === t ? "on" : ""}`} onClick={() => patch({ topic: doc.topic === t ? null : t })}>{t}</button>)}</div>
-          {doc.topic && <div className="stack fu pop"><div className="icard"><small>Your topic</small><p className="q">{doc.topic}</p></div></div>}
           <Timer secs={T.time} />
           <div className="checks">{T.checklist.map((c) => <button key={c} type="button" className={`ck ${doc.ticks[c] ? "on" : ""}`} onClick={() => patch((d) => ({ ticks: { ...d.ticks, [c]: !d.ticks[c] } }))}><Ms n={doc.ticks[c] ? "check_circle" : "radio_button_unchecked"} />{c}</button>)}</div>
         </div>
       </div>
-      {goNext}
     </>);
   }
 
+  // More questions: one question per page, moved with Back / Next at the bottom.
   function MorePage() {
-    const list = B.more || [];
-    const mi = Math.min(doc.mi, list.length - 1), q = list[mi];
+    const q = moreList[mi];
     if (!q) return null;
     return (
-      <div className="part">
-        <Ph n={`${mi + 1}/${list.length}`} title="More questions" />
-        <div className="stack"><div className="icard pop" key={mi}><small>Question {mi + 1}</small><p className="q">{q[0]}</p>
-          <div className="q-tools"><button type="button" className="ans-btn ghost" aria-expanded={!!doc.mrev[mi]} onClick={() => patch((d) => ({ mrev: { ...d.mrev, [mi]: !d.mrev[mi] } }))}><Ms n={doc.mrev[mi] ? "visibility_off" : "visibility"} />{doc.mrev[mi] ? "Hide follow-up" : "Show follow-up"}</button></div></div></div>
+      <div className="part" key={`m${mi}`}>
+        <div className="stack"><div className="icard pop"><small>More questions</small><p className="q">{q[0]}</p></div></div>
+        <button type="button" className="phr-btn" aria-expanded={!!doc.mrev[mi]} onClick={() => patch((d) => ({ mrev: { ...d.mrev, [mi]: !d.mrev[mi] } }))}><Ms n={doc.mrev[mi] ? "visibility_off" : "visibility"} />{doc.mrev[mi] ? "Hide follow-up" : "Show follow-up"}</button>
         {doc.mrev[mi] && <div className="fu-wrap"><div className="stack fu pop"><div className="icard"><small>Follow-up</small><p className="q">{q[1]}</p></div></div></div>}
-        <StepNav i={mi} n={list.length} onGo={(i) => patch({ mi: i })} noun="question" />
       </div>
     );
   }
 
-  const VIEWS = { hook: Hook, facts: Facts, words: Words, grammar: Grammar, discuss: Discuss, challenge: Challenge, wrap: Wrap, recap: Recap, wordquiz: WordQuiz, gmix: GMix, talk: Talk };
+  const VIEWS = { title: Title, practice: Practice, sum: Sum, hook: Hook, facts: Facts, words: Words, grammar: Grammar, discuss: Discuss, challenge: Challenge, wrap: Wrap, recap: Recap, wordquiz: WordQuiz, gmix: GMix, talk: Talk };
   const View = VIEWS[stepKey];
   const fixes = doc.fixes || [];
 
   return (
     <div className="jt1">
       <style>{CSS}</style>
-      <div className="bar"><div className="bar-in">
+      <div className="frame" style={{ transform: `translate(-50%, -50%) scale(${fitK})` }}>
+      <header className="bar">
         <div className="mark-t"><b>Just Talk · {L.lv}</b><span>{kicker}</span></div>
         <div className="right">
           <nav className="pages" aria-label="Pages">
-            <button type="button" className={`pg ${page === "lesson" ? "on" : ""}`} onClick={() => setPage("lesson")}>{isCheck ? "Check-in" : "Lesson"}</button>
-            {!isCheck && <button type="button" className={`pg ${page === "more" ? "on" : ""}`} onClick={() => setPage("more")}>More questions</button>}
+            <button type="button" className={`pg ${page === "lesson" ? "on" : ""}`} onClick={() => { setPage("lesson"); setPhrOpen(false); }}>{isCheck ? "Check-in" : "Lesson"}</button>
+            {!isCheck && <button type="button" className={`pg ${page === "more" ? "on" : ""}`} onClick={() => { setPage("more"); setPhrOpen(false); }}>More questions</button>}
             {scratch.pages.map((id, i) => (
               <button type="button" key={id} className={`pg ${page === id ? "on" : ""}`} onClick={() => setPage(id)}>Page {i + 1}
                 <span className="pg-x" role="button" aria-label={`Close page ${i + 1}`} onClick={(e) => { e.stopPropagation(); closePage(id); }}><Ms n="close" /></span>
@@ -507,9 +495,8 @@ function Board() {
           <label className="pill-sel teal"><Ms n="translate" /><select value={lang} onChange={(e) => { setLang(e.target.value); lsSet("jt1-lang", e.target.value); }} aria-label="Backup language">{LANGS.map((l) => <option key={l}>{l}</option>)}</select></label>
           <button type="button" className="tool fix" onClick={() => { setFixOpen(true); setTimeout(() => saidRef.current?.focus(), 200); }}><Ms n="edit_note" />Fix it <span className="badge">{fixes.length}</span></button>
         </div>
-      </div></div>
+      </header>
 
-      <div className="stage">
         <div className="rail" role="toolbar" aria-label="Board tools">
           {[["move", "arrow_selector_tool", "Select"], ["pen", "stylus", "Pen"], ["text", "text_fields", "Text"], ["eraser", "ink_eraser", "Eraser"]].map(([id, ic, label]) => (
             <button type="button" key={id} className={`tl${tool === id ? " on" : ""}`} onClick={() => pickTool(id)}><Ms n={ic} />{label}</button>
@@ -523,27 +510,35 @@ function Board() {
           <button type="button" className="tl" onClick={() => setLayer((d) => ({ strokes: { ...(d.strokes || {}), [ak]: [] }, items: { ...(d.items || {}), [ak]: [] } }))}><Ms n="mop" />Clear</button>
         </div>
 
-        <div className="sheet-wrap">
           <section ref={sheetRef} className={`sheet${free ? " free" : ""}`} onClick={onSheetClick} style={{ cursor: tool === "text" ? "text" : tool === "stamp" ? "copy" : tool === "spot" ? "zoom-in" : undefined }}>
-            <div className="lesson anim" key={`${page}-${animKey}`}>
-              {page === "lesson" ? (<>
-                {stepKey !== "hook" && stepKey !== "recap" && <div className="head"><h1>{L.title}</h1><span className="tag"><Ms n="schedule" />{steps[step][2]}</span></div>}
-                {View()}
-              </>) : page === "more" ? MorePage() : <div className="free-hint"><b>A blank page</b><span>Write, draw or add stamps and pictures here. It stays while you switch pages and is cleared when you close the board.</span></div>}
-            </div>
+            {free
+              ? <div className="free-hint"><b>Page {scratch.pages.indexOf(page) + 1}</b></div>
+              : <FitBox key={ak}><div className="lesson anim">{page === "more" ? MorePage() : View()}</div></FitBox>}
             <Ink strokes={pageStrokes} tool={tool} color={color} height={height} onStroke={(st) => setLayer((d) => ({ strokes: { ...(d.strokes || {}), [ak]: [...((d.strokes || {})[ak] || []), st] } }))} />
             <Items items={pageItems} tool={tool} onChange={setItems} />
           </section>
-        </div>
-      </div>
 
+      {phrOpen && popup.length > 0 && page === "lesson" && (
+        <div className="phr-pop" role="dialog" aria-label="Useful phrases">
+          <div className="phr-h"><b>Useful phrases</b><button type="button" onClick={() => setPhrOpen(false)} aria-label="Close"><Ms n="close" /></button></div>
+          {popup.map((p) => <div className="phr-l" key={p}>{p}</div>)}
+        </div>
+      )}
+      {page === "more" && moreN > 0 && (
+        <div className="present" aria-label="More questions">
+          <button type="button" disabled={mi === 0} onClick={() => patch({ mi: mi - 1 })}><Ms n="chevron_left" />Back</button>
+          <span className="st-name">{mi + 1} / {moreN}</span>
+          <button type="button" className="next" disabled={mi >= moreN - 1} onClick={() => patch({ mi: mi + 1 })}>Next<Ms n="chevron_right" /></button>
+        </div>
+      )}
       {page === "lesson" && (
         <div className="present" aria-label="Lesson steps">
           <button type="button" disabled={step === 0} onClick={() => goStep(step - 1)}><Ms n="chevron_left" />Back</button>
-          <span className="dots">{steps.map(([k, t, time], i) => <button key={k} type="button" className={i === step ? "cur" : i < step ? "on" : ""} title={`${t} · ${time}`} aria-label={`${t}, ${time}`} onClick={() => goStep(i)}>{i === step && <b>{t}</b>}</button>)}</span>
-          <button type="button" className="next" disabled={step >= steps.length - 1} onClick={() => goStep(step + 1)}>{step >= steps.length - 1 ? "Last step" : <>Next: {steps[step + 1][1]}<Ms n="chevron_right" /></>}</button>
+          <span className="dots">{steps.map(([k, t], i) => <button key={k} type="button" className={i === step ? "cur" : i < step ? "on" : ""} title={t} aria-label={t} onClick={() => goStep(i)}>{i === step && <b>{t}</b>}</button>)}</span>
+          <button type="button" className="next" disabled={step >= steps.length - 1} onClick={() => goStep(step + 1)}>{step >= steps.length - 1 ? "Done" : <>Next<Ms n="chevron_right" /></>}</button>
         </div>
       )}
+      </div>
 
       {fixOpen && <div className="scrim" onClick={() => setFixOpen(false)} />}
       <aside className={`fixd ${fixOpen ? "open" : ""}`} aria-label="Fix it" aria-hidden={!fixOpen}>
