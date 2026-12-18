@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import { useAuth } from "./AuthContext";
-import { useBoardSave } from "./justTalkSave.js";
 import { B1_LESSONS } from "./justTalkB1Data";
 import { B1_BOARDS, B1_PHRASES, B1_REACT } from "./justTalkB1Boards";
 import { Ink, Items } from "./JustTalkInk.jsx";
@@ -11,7 +10,7 @@ import { ONAIR_CSS as CSS } from "./justTalkOnAirCss.js";
 
 // Just Talk Board for B1-B2: a lighter board for students who can talk without a translator.
 // One step at a time (hook, facts, words, grammar, discuss, challenge, wrap-up), a "Fix it" drawer
-// for live corrections. Saved per lesson in just_talk_boards (student "B1-B2", key "b1/<lesson>"); no student picker.
+// for live corrections. Never saved: every time it opens it is fresh, from the first step; no student picker.
 // Look: "On Air" in the B1-B2 banner colors (deep teal, mint, bulb yellow). One slim centered top bar; steps live in a floating bar at the bottom (a talk-show studio: ON AIR light, rundown of steps, cue cards, prompter, caption bars; Bricolage Grotesque + Outfit), 25-minute lessons,
 // with the A1-A2 annotation rail on the left (pen, text, eraser, spotlight, stamps, picture). Drawings are kept per step.
 
@@ -25,7 +24,6 @@ const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JS
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const EMPTY = () => ({ step: 0, hookGuess: null, hookShown: false, fi: 0, wi: null, seen: {}, wtr: {}, ws: {}, gi: 0, gAns: {}, qi: 0, rev: {}, ci: 0, cg: {}, cr: {}, gs: {}, rk: [], rkShow: false, side: null, ideas: {}, sum: ["", "", ""], fixes: [], fixRev: {}, used: {}, mi: 0, mrev: {}, ri: 0, recRev: {}, qz: 0, qzRev: {}, topic: null, ticks: {}, strokes: {}, items: {} });
-const BOARD_STUDENT = "B1-B2";
 const STAMPS = [["Great point!", "#2C7A6E"], ["Nice phrase!", "#E0A21F"], ["Wow!", "#1F5E55"]];
 const INKS = ["#15302A", "#2C7A6E", "#E0A21F"];
 
@@ -79,16 +77,14 @@ function Editable({ value, onChange, className, ph }) {
   return <span ref={ref} className={className} contentEditable suppressContentEditableWarning data-ph={ph} onInput={(e) => onChange(e.currentTarget.textContent)} />;
 }
 
-export default function JustTalkB1Board() {
+function Board() {
   const { user, loading } = useAuth();
   const { lesson } = useParams();
   const L = useMemo(() => B1_LESSONS.find((x) => x.key === lesson), [lesson]);
   const B = B1_BOARDS[lesson];
   const isCheck = !!B?.check;
   const steps = isCheck ? CHECK_STEPS : LESSON_STEPS;
-  const docKey = `b1/${lesson}`;
 
-  const student = BOARD_STUDENT;
   const [lang, setLang] = useState(() => lsGet("jt1-lang", "Hebrew"));
   const [doc, setDoc] = useState(EMPTY);
   const [page, setPage] = useState("lesson");
@@ -109,8 +105,7 @@ export default function JustTalkB1Board() {
   const patch = useCallback((p) => setDoc((d) => ({ ...d, ...(typeof p === "function" ? p(d) : p) })), []);
 
 
-  // Load and save this lesson's board (newest copy wins; saves a second after changes and when the window closes).
-  const { status: saveStatus } = useBoardSave({ enabled: !!user && !!B, student, docKey, doc, onLoad: (data) => { setDoc({ ...EMPTY(), ...(data || {}) }); setAnimKey((k) => k + 1); } });
+  // The board is never saved: every time it opens it is fresh, from the first step and first question.
 
   const goStep = useCallback((i) => { patch({ step: Math.max(0, Math.min(steps.length - 1, i)) }); setAnimKey((k) => k + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }, [patch, steps.length]);
   useEffect(() => {
@@ -511,7 +506,6 @@ export default function JustTalkB1Board() {
           </nav>
           <label className="pill-sel teal"><Ms n="translate" /><select value={lang} onChange={(e) => { setLang(e.target.value); lsSet("jt1-lang", e.target.value); }} aria-label="Backup language">{LANGS.map((l) => <option key={l}>{l}</option>)}</select></label>
           <button type="button" className="tool fix" onClick={() => { setFixOpen(true); setTimeout(() => saidRef.current?.focus(), 200); }}><Ms n="edit_note" />Fix it <span className="badge">{fixes.length}</span></button>
-          {saveStatus.state !== "idle" && <span className="saved" title={saveStatus.msg} style={saveStatus.state === "local" ? { color: "#E5484D" } : undefined}><Ms n={saveStatus.state === "local" ? "cloud_off" : "cloud_done"} /></span>}
         </div>
       </div></div>
 
@@ -577,4 +571,10 @@ export default function JustTalkB1Board() {
       </aside>
     </div>
   );
+}
+
+// Keyed by address, so each lesson always gets its own fresh board.
+export default function JustTalkB1Board() {
+  const { pathname } = useLocation();
+  return <Board key={pathname} />;
 }

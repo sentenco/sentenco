@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import { useAuth } from "./AuthContext";
-import { supabase } from "./supabaseClient";
-import { useBoardSave } from "./justTalkSave.js";
+import { loadSpeechScore, saveSpeechScore } from "./justTalkSave.js";
 import { C1_LESSONS, C1_BLOCKS, C1_WHEEL, C1_FORMATS } from "./justTalkC1Data";
 import { C1_S1, C1_PHRASES_S1 } from "./justTalkC1S1";
 import { C1_S2, C1_PHRASES_S2 } from "./justTalkC1S2";
@@ -20,7 +19,8 @@ import { ONAIR_CSS } from "./justTalkOnAirCss.js";
 // sound focus, 6 module phrases) > Main task (Debate, Dilemma, Solve it or Read the data) > Hot seat (questions
 // against the side the student took, 30 s answers) > Wrap-up. The block's last lesson is a checkpoint:
 // its impromptu speech is compared with the block's first lesson (saved board).
-// Saved per lesson in just_talk_boards (student "C1-C2", key "c1/<lesson>"). Blank pages are never saved.
+// Never saved: every time it opens it is fresh, from the first step. One exception: the impromptu speech score
+// (fillers, seconds, trick) of a block's first lesson, which the checkpoint lesson shows as "Before".
 
 const OWNER_EMAIL = "caldrin1999@gmail.com";
 const BOARD_STUDENT = "C1-C2";
@@ -33,7 +33,6 @@ const MODES = { topic: ["Topic", "chat", "Think for 30 seconds, then talk for 2-
 const SUMS = { Debate: ["My strongest argument", "A trick or phrase I used well", "Something I'd say better next time"], Dilemma: ["What I decided and why", "Did the twist change my mind?", "Something I'd say better next time"], Solve: ["My plan in one sentence", "The weakest part of my plan", "Something I'd say better next time"], Data: ["The most surprising number", "My best explanation", "Something I'd say better next time"], Summarize: ["The writer's main point in one sentence", "Where I agree, and where I don't", "Something I'd say better next time"], Steelman: ["The other side's best argument", "My answer to it", "Something I'd say better next time"] };
 const STAMPS = [["Great point!", "#5B3F8C"], ["Nice phrase!", "#E0A21F"], ["Wow!", "#3E2A63"]];
 const INKS = ["#241B33", "#5B3F8C", "#E0A21F"];
-const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 const mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
@@ -88,14 +87,13 @@ function Editable({ value, onChange, className, ph }) {
   return <span ref={ref} className={className} contentEditable suppressContentEditableWarning data-ph={ph} onInput={(e) => onChange(e.currentTarget.textContent)} />;
 }
 
-export default function JustTalkC1Board() {
+function Board() {
   const { user, loading } = useAuth();
   const { lesson } = useParams();
   const L = useMemo(() => C1_LESSONS.find((x) => x.key === lesson), [lesson]);
   const C = CONTENT[lesson];
   const isCheck = !!L?.check;
   const steps = isCheck ? CHECK_STEPS.map((s) => (s[0] === "main" ? [s[0], C1_FORMATS[C?.format || "Debate"], s[2]] : s)) : LESSON_STEPS.map((s) => (s[0] === "main" && L ? [s[0], C1_FORMATS[C?.format || L.format], s[2]] : s));
-  const docKey = `c1/${lesson}`;
 
   const [doc, setDoc] = useState(EMPTY);
   const [page, setPage] = useState("lesson");
@@ -116,16 +114,20 @@ export default function JustTalkC1Board() {
 
   const patch = useCallback((p) => setDoc((d) => ({ ...d, ...(typeof p === "function" ? p(d) : p) })), []);
 
-  // Load and save this lesson's board (newest copy wins; saves a second after changes and when the window closes).
-  const { status: saveStatus } = useBoardSave({ enabled: !!user && !!C, student: BOARD_STUDENT, docKey, doc, onLoad: (data) => { setDoc({ ...EMPTY(), ...(data || {}) }); setAnimKey((k) => k + 1); } });
+  // The board is never saved: every time it opens it is fresh, from the first step and first question.
 
   // Checkpoint: the impromptu speech from the block's first lesson.
   useEffect(() => {
     if (!user || !L?.checkpoint || !L.firstOfBlock) return;
-    const key = `c1/${L.firstOfBlock}`;
-    const local = lsGet(`jt-board|${BOARD_STUDENT}|${key}`, null);
-    supabase.from("just_talk_boards").select("data").eq("student", BOARD_STUDENT).eq("lesson_key", key).maybeSingle().then(({ data }) => setBefore(data?.data || local || {}));
+    loadSpeechScore(BOARD_STUDENT, L.firstOfBlock).then(setBefore);
   }, [user, L]);
+  const isBlockStart = !!L && C1_LESSONS.some((x) => x.firstOfBlock === L.key);
+  const { fill1, talked, trickUsed } = doc;
+  useEffect(() => {
+    if (!user || !isBlockStart || (!talked && !fill1)) return undefined;
+    const t = setTimeout(() => saveSpeechScore(BOARD_STUDENT, L.key, { fill1, talked, trickUsed }), 800);
+    return () => clearTimeout(t);
+  }, [user, isBlockStart, L, fill1, talked, trickUsed]);
 
   const goStep = useCallback((i) => { patch({ step: Math.max(0, Math.min(steps.length - 1, i)) }); setAnimKey((k) => k + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }, [patch, steps.length]);
   useEffect(() => {
@@ -535,7 +537,6 @@ export default function JustTalkC1Board() {
             <button type="button" className="pg add" onClick={addPage} aria-label="Add a blank page" title="Add a blank page"><Ms n="add" /></button>
           </nav>
           <button type="button" className="tool fix" onClick={() => { setFixOpen(true); setTimeout(() => saidRef.current?.focus(), 200); }}><Ms n="edit_note" />Fix it <span className="badge">{fixes.length}</span></button>
-          {saveStatus.state !== "idle" && <span className="saved" title={saveStatus.msg} style={saveStatus.state === "local" ? { color: "#E5484D" } : undefined}><Ms n={saveStatus.state === "local" ? "cloud_off" : "cloud_done"} /></span>}
         </div>
       </div></div>
 
@@ -682,3 +683,9 @@ const CSS = ONAIR_CSS + `
 @media (max-width: 560px) { .jt1 .compare { grid-template-columns: 1fr; } .jt1 .bar-row { grid-template-columns: 80px minmax(0, 1fr) auto; } }
 @media (prefers-reduced-motion: reduce) { .jt1 .wheel.spinning { transition: none; } }
 `;
+
+// Keyed by address, so each lesson always gets its own fresh board.
+export default function JustTalkC1Board() {
+  const { pathname } = useLocation();
+  return <Board key={pathname} />;
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { STAGES, NAMES } from "./justTalkData";
 import { BOARDS, WARM } from "./justTalkBoards";
@@ -9,7 +9,6 @@ import { SoarPic, ZoomContext, ZoomOverlay, zoomStyles } from "./SoarPic.jsx";
 import { Ink, Items } from "./JustTalkInk.jsx";
 import { readPhoto } from "./justTalkPhoto.js";
 import { fitBoardWindow } from "./justTalkWindow.js";
-import { useBoardSave } from "./justTalkSave.js";
 
 // The board is laid out at the size of a MacBook half screen (735 x 860) and scaled to fit the window, so it never scrolls.
 const FRAME_W = 735, FRAME_H = 860;
@@ -36,8 +35,8 @@ function FitBox({ children }) {
 // Look: "Flashcards" (questions on index cards from a stack, answers on sticky notes, soft green desk).
 // Translations are free: Hebrew and Polish are written in advance (justTalkTranslations.js); other
 // languages get a Google Translate link that opens in a new tab. Look: "On Air" in the A1-A2 banner colors
-// (coral, navy, peach, sparkle yellow), one slim centered top bar, no student picker. Boards save per lesson (student "A1-A2"),
-// to Supabase (sql/just_talk_boards.sql); without that table they save in this browser only.
+// (coral, navy, peach, sparkle yellow), one slim centered top bar, no student picker. Boards are never saved:
+// every time one opens it is fresh and starts at the beginning (only the language and the teacher card are remembered).
 //
 // ACTIVITY TYPES (justTalkBoards.js): wheel, dice, cards (+pic), sort, draw, showtell, truthlie, flipgrid, spotdiff, timer,
 // order (tap in order), survey (yes/no per question), clues (reveal clues, then answer), rate (1-5 stars), plan (time slots).
@@ -48,7 +47,6 @@ const STEPS_ALL = ["Title", "Words", "Question", "Sentence guide", "Activity", "
 const LANGS = ["Hebrew", "Polish", "Spanish", "Portuguese", "French", "German", "Italian", "Russian", "Ukrainian", "Turkish", "Arabic", "Chinese", "Japanese", "Korean", "Vietnamese", "Thai"];
 const RTL = new Set(["Hebrew", "Arabic"]);
 const STAMPS = [["Great sentence!", "#FF6B4A"], ["Perfect ★", "#E0A21F"], ["Wow!", "#1B2A4A"]];
-const BOARD_STUDENT = "A1-A2";
 const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -323,14 +321,13 @@ function Editable({ value, onChange, className, ph }) {
 
 const EMPTY_DOC = () => ({ step: 0, word: null, seen: [], qi: 0, gi: 0, yi: 0, built: {}, mine: [], fixBad: "", fixGood: "", fixes: [], act: {}, wi: 0, mi: 0, ans: {}, mode: "regular", pages: [], strokes: {}, items: {} });
 
-export default function JustTalkBoard({ check = false }) {
+function Board({ check = false }) {
   const { user, loading } = useAuth();
   const { topic, n, stage } = useParams();
   const L = useMemo(() => findLesson(topic, n, check ? stage : null), [topic, n, stage, check]);
   const B = L ? BOARDS[L.key] : null;
   const steps = useMemo(() => (B && B.words.length ? STEPS_ALL : STEPS_ALL.filter((s) => s !== "Words")), [B]);
 
-  const student = BOARD_STUDENT;
   const [lang, setLang] = useState(() => lsGet("jt-lang", "Hebrew"));
   const [teacher, setTeacher] = useState(() => lsGet("jt-teacher", { name: "Paul", facts: ["I'm your English teacher.", "", ""] }));
   const [doc, setDoc] = useState(EMPTY_DOC);
@@ -350,10 +347,8 @@ export default function JustTalkBoard({ check = false }) {
   const sheetRef = useRef(null);
 
   const patch = useCallback((p) => setDoc((d) => ({ ...d, ...(typeof p === "function" ? p(d) : p) })), []);
-  const docKey = L ? `${L.key}` : "";
 
-  // Load and save this lesson's board (newest copy wins; saves a second after changes and when the window closes).
-  const { status: saveStatus } = useBoardSave({ enabled: !!user && !!L, student, docKey, doc, onLoad: (data) => setDoc({ ...EMPTY_DOC(), ...(data || {}) }) });
+  // The board is never saved: every time it opens it is fresh, from the first step and first question.
 
   // Always sit in half the screen.
   useEffect(() => { fitBoardWindow(); }, []);
@@ -649,7 +644,6 @@ export default function JustTalkBoard({ check = false }) {
                 <select value={lang} onChange={(ev) => { setLang(ev.target.value); lsSet("jt-lang", ev.target.value); }} aria-label="Student's language">{LANGS.map((l) => <option key={l}>{l}</option>)}</select>
               </label>
               <button type="button" className="fixbtn" onClick={openFix}><Ms n="edit_note" />Fix it <span className="badge">{fixes.length}</span></button>
-              {saveStatus.state !== "idle" && <span className={`savest ${saveStatus.state}`} title={saveStatus.msg} aria-label={saveStatus.msg}><Ms n={saveStatus.state === "local" ? "cloud_off" : "cloud_done"} /></span>}
             </div>
           </header>
 
@@ -1223,7 +1217,11 @@ const CSS = `
 .jtb .free-hint { place-content: start; justify-content: start; padding: 22px 26px; }
 .jtb .free-hint b { font-size: 22px; color: var(--ink); }
 .jtb .present { position: absolute; left: 404px; bottom: 16px; transform: translateX(-50%); max-width: none; }
-.jtb .savest { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #2C7A6E; }
-.jtb .savest.local { color: #fff; background: var(--red); }
 .jtb .st-name { font-weight: 700; font-size: 13px; padding: 0 6px; white-space: nowrap; }
 `;
+
+// Keyed by address, so each lesson always gets its own fresh board.
+export default function JustTalkBoard(props) {
+  const { pathname } = useLocation();
+  return <Board key={pathname} {...props} />;
+}
