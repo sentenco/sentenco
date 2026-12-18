@@ -11,6 +11,26 @@ import { Ink, Items } from "./JustTalkInk.jsx";
 import { readPhoto } from "./justTalkPhoto.js";
 import { fitBoardWindow } from "./justTalkWindow.js";
 
+// The board is laid out at the size of a MacBook half screen (735 x 860) and scaled to fit the window, so it never scrolls.
+const FRAME_W = 735, FRAME_H = 860;
+
+// Shrinks its content (only when needed) so a step always fits the sheet without scrolling.
+function FitBox({ children }) {
+  const outer = useRef(null);
+  const inner = useRef(null);
+  const [k, setK] = useState(1);
+  useEffect(() => {
+    const o = outer.current, i = inner.current;
+    if (!o || !i) return undefined;
+    const measure = () => { const h = i.scrollHeight, H = o.clientHeight; setK(h > H + 1 ? Math.max(0.5, H / h) : 1); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(o); ro.observe(i);
+    return () => ro.disconnect();
+  }, []);
+  return <div ref={outer} className="fitbox"><div ref={inner} className="fit-in" style={{ transform: k < 1 ? `scale(${k})` : undefined }}>{children}</div></div>;
+}
+
 // Just Talk Board: the owner's one-window lesson board for A1 speaking classes.
 // Pages: Warm-up (new or regular student) > Lesson (parts revealed one at a time) > More questions > free pages.
 // Look: "Flashcards" (questions on index cards from a stack, answers on sticky notes, soft green desk).
@@ -96,14 +116,7 @@ function Pic({ label, size }) {
     </div>
   );
 }
-function Part({ n, title, children, extra }) {
-  return (
-    <section className="part" data-part={n}>
-      <div className="ph"><span className="n">{String(n).padStart(2, "0")}</span><h2>{title}</h2>{extra}</div>
-      {children}
-    </section>
-  );
-}
+
 function QCard({ label = "Question", text, lang, children, fu }) {
   return (
     <div className={`stack${fu ? " fu" : ""}`}>
@@ -326,10 +339,12 @@ export default function JustTalkBoard({ check = false }) {
   const [color, setColor] = useState("#1B2A4A");
   const [stamp, setStamp] = useState(null);
   const [zoom, setZoom] = useState(null);
-  const [saveMsg, setSaveMsg] = useState("");
+  const [, setSaveMsg] = useState("");
   const [online, setOnline] = useState(true);
   const [height, setHeight] = useState(1200);
   const [fixOpen, setFixOpen] = useState(false);
+  const [phrases, setPhrases] = useState(false);
+  const [fitK, setFitK] = useState(1);
   const [fSaid, setFSaid] = useState("");
   const [fBetter, setFBetter] = useState("");
   const [fKind, setFKind] = useState("fix");
@@ -375,20 +390,31 @@ export default function JustTalkBoard({ check = false }) {
   // Always sit in half the screen.
   useEffect(() => { fitBoardWindow(); }, []);
 
-  // Keep the drawing layer as tall as the page.
+  // Scale the whole board to the window (735 x 860 base), never scrolling.
+  useEffect(() => {
+    const f = () => setFitK(Math.min(window.innerWidth / FRAME_W, window.innerHeight / FRAME_H));
+    f();
+    window.addEventListener("resize", f);
+    return () => window.removeEventListener("resize", f);
+  }, []);
+
+  // Keep the drawing layer as tall as the page (More questions can be taller than the sheet and scrolls).
   useEffect(() => {
     const el = sheetRef.current;
     if (!el) return undefined;
-    const ro = new ResizeObserver(() => setHeight(el.offsetHeight));
+    const measure = () => { const c = el.querySelector(":scope > .lesson"); setHeight(Math.max(el.clientHeight, c ? c.offsetHeight : 0)); };
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
+    [...el.children].forEach((c) => { if (c.tagName !== "CANVAS") ro.observe(c); });
+    measure();
     return () => ro.disconnect();
-  }, [page]);
+  }, [page, loading, user]);
 
   // Keyboard: arrows move the lesson, Esc drops the current tool.
   const go = useCallback((d) => patch((x) => ({ step: Math.max(0, Math.min(steps.length - 1, x.step + d)) })), [patch, steps.length]);
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape") setFixOpen(false);
+      if (e.key === "Escape") { setFixOpen(false); setPhrases(false); }
       if (e.target.closest?.("[contenteditable], input, select, textarea")) return;
       if (e.key === "Escape") { setTool("move"); setStamp(null); clearSpot(); }
       if (page !== "lesson") return;
@@ -404,8 +430,6 @@ export default function JustTalkBoard({ check = false }) {
   if (!L || !B) return <div className="jtb"><style>{CSS}</style><p className="denied">This lesson doesn't have a board yet.</p></div>;
 
   const step = Math.min(doc.step, steps.length - 1);
-  const has = (name) => steps.indexOf(name) <= step && steps.indexOf(name) >= 0;
-  const numOf = (name) => steps.indexOf(name);
   const Q = B.questions[Math.min(doc.qi, B.questions.length - 1)];
   const W = doc.word && B.words.find((w) => w.w === doc.word);
   const freePages = doc.pages || [];
@@ -432,8 +456,10 @@ export default function JustTalkBoard({ check = false }) {
   function clearSpot() { sheetRef.current?.classList.remove("spot"); sheetRef.current?.querySelectorAll(".lit").forEach((x) => x.classList.remove("lit")); }
   function onSheetClick(e) {
     if (e.target.closest(".item")) return;
-    const r = sheetRef.current.getBoundingClientRect();
-    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const el = sheetRef.current;
+    const r = el.getBoundingClientRect();
+    const k = el.offsetWidth ? r.width / el.offsetWidth : 1;
+    const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k + el.scrollTop;
     if (tool === "text") { setItems([...pageItems, { id: uid(), type: "txt", x: x - 10, y: y - 18, text: "", focus: true }]); setTool("move"); }
     else if (tool === "stamp" && stamp) { setItems([...pageItems, { id: uid(), type: "stamp", x: x - 60, y: y - 18, text: stamp[0], bg: stamp[1] }]); setTool("move"); setStamp(null); }
     else if (tool === "spot") {
@@ -449,57 +475,55 @@ export default function JustTalkBoard({ check = false }) {
     setPage(id);
   }
   function addPicture(file) {
-    readPhoto(file, (src) => { setItems([...pageItems, { id: uid(), type: "img", x: 60, y: 120 + window.scrollY, w: 300, src }]); setTool("move"); });
+    readPhoto(file, (src) => { setItems([...pageItems, { id: uid(), type: "img", x: 60, y: 120 + (sheetRef.current?.scrollTop || 0), w: 300, src }]); setTool("move"); });
   }
   const setTeacherField = (p) => setTeacher((t) => { const nt = { ...t, ...p }; lsSet("jt-teacher", nt); return nt; });
 
   /* ----- pages ----- */
+  const warmList = doc.mode === "new" ? [{ meet: true }, ...WARM.meet] : WARM.regular;
+  const wiNow = Math.min(doc.wi, warmList.length - 1);
+  const goWarm = (d) => {
+    if (d > 0 && wiNow >= warmList.length - 1) { setPage("lesson"); setPhrases(false); return; }
+    patch({ wi: Math.max(0, Math.min(warmList.length - 1, wiNow + d)) });
+  };
+
   function WarmPage() {
     const isNew = doc.mode === "new";
-    const list = isNew ? WARM.meet : WARM.regular;
-    const wi = Math.min(doc.wi, list.length - 1);
-    const x = list[wi];
-    const ansKey = `${doc.mode}${wi}`;
+    const x = warmList[wiNow];
+    const ansKey = `${doc.mode}${wiNow}`;
+    const qTotal = isNew ? warmList.length - 1 : warmList.length;
     return (
       <div className="lesson">
-        <div className="head"><h1>Warm-up</h1><span className="tag"><Ms n="waving_hand" />Before the lesson</span></div>
         <div className="mode" role="tablist">
           <button type="button" className={isNew ? "on" : ""} onClick={() => patch({ mode: "new", wi: 0 })}><Ms n="person_add" />New student</button>
           <button type="button" className={!isNew ? "on" : ""} onClick={() => patch({ mode: "regular", wi: 0 })}><Ms n="person" />Regular student</button>
         </div>
-        {isNew && (
-          <Part n={1} title="Meet your teacher">
+        <div className="feature" key={`w${doc.mode}${wiNow}`}>
+          {x.meet ? (
             <div className="meet">
               <div className="avatar" aria-hidden="true">{(teacher.name.trim()[0] || "T").toUpperCase()}</div>
               <div className="meet-t"><small>Your English teacher</small>
-                <h3>Hi! I'm <span className="ed" contentEditable suppressContentEditableWarning onBlur={(e) => setTeacherField({ name: e.currentTarget.textContent.trim() || "Paul" })}>{teacher.name}</span>.</h3>
+                <h3>Hi! I'm <span className="ed" contentEditable suppressContentEditableWarning onBlur={(ev) => setTeacherField({ name: ev.currentTarget.textContent.trim() || "Paul" })}>{teacher.name}</span>.</h3>
               </div>
               <div className="facts">{["school", "public", "favorite"].map((ic, i) => (
-                <div className="fact" key={ic}><Ms n={ic} /><span className="ed" contentEditable suppressContentEditableWarning data-ph={["I'm your English teacher.", "I'm from ___.", "I like ___."][i]} onBlur={(e) => { const f = [...teacher.facts]; f[i] = e.currentTarget.textContent; setTeacherField({ facts: f }); }}>{teacher.facts[i]}</span></div>
+                <div className="fact" key={ic}><Ms n={ic} /><span className="ed" contentEditable suppressContentEditableWarning data-ph={["I'm your English teacher.", "I'm from ___.", "I like ___."][i]} onBlur={(ev) => { const f = [...teacher.facts]; f[i] = ev.currentTarget.textContent; setTeacherField({ facts: f }); }}>{teacher.facts[i]}</span></div>
               ))}</div>
             </div>
-            <div className="sticky-wrap"><Sticky>Hi! I'm <span className="blank" />.</Sticky></div>
-          </Part>
-        )}
-        <Part n={isNew ? 2 : 1} title={isNew ? "Getting to know you" : "Small talk"}>
-          <div className="feature" key={`w${doc.mode}${wi}`}>
-            <QCard text={x.q} lang={lang} />
-            <div className="sticky-wrap">{doc.ans[ansKey] ? <Sticky className="pop"><Blanks text={x.a} /></Sticky> : <button type="button" className="ans-btn" onClick={() => patch((d) => ({ ans: { ...d.ans, [ansKey]: true } }))}><Ms n="visibility" />Show answer</button>}</div>
-          </div>
-          <StepNav i={wi} n={list.length} onGo={(dd) => patch({ wi: Math.max(0, Math.min(list.length - 1, wi + dd)) })} />
-        </Part>
-        <Part n={isNew ? 3 : 2} title="Useful phrases">
-          <div className="phrases">{WARM.phrases.map((p) => (
-            <div className="phrase" key={p}><span className="p"><span><Blanks text={p} /></span><Spk text={p} sm /></span><Tr text={p} lang={lang} small /></div>
-          ))}</div>
-        </Part>
-        <button type="button" className="go" onClick={() => { setPage("lesson"); window.scrollTo(0, 0); }}>Start the lesson<Ms n="arrow_forward" /></button>
+          ) : (
+            <>
+              <QCard label={`Question ${isNew ? wiNow : wiNow + 1} of ${qTotal}`} text={x.q} lang={lang} />
+              <div className="sticky-wrap">{doc.ans[ansKey] ? <Sticky className="pop"><Blanks text={x.a} /></Sticky> : <button type="button" className="ans-btn" onClick={() => patch((d) => ({ ans: { ...d.ans, [ansKey]: true } }))}><Ms n="visibility" />Show answer</button>}</div>
+            </>
+          )}
+        </div>
+        <button type="button" className="phr-btn" onClick={() => setPhrases((o) => !o)}><Ms n="chat" />Useful phrases</button>
       </div>
     );
   }
 
   function LessonPage() {
-    if (step === 0) {
+    const cur = steps[step];
+    if (cur === "Title") {
       return (
         <div className="lesson">
           <div className="cover">
@@ -530,146 +554,133 @@ export default function JustTalkBoard({ check = false }) {
       return { built: { ...d.built, [d.qi]: f } };
     });
     const clearFrame = () => patch((d) => { const f = [...(d.built[d.qi] || [])]; for (let i = start; i < start + parts.length - 1; i++) f[i] = ""; return { built: { ...d.built, [d.qi]: f } }; });
+    const picSize = Q.pics.length > 2 ? 160 : Q.pics.length > 1 ? 210 : 270;
     return (
-      <div className="lesson">
-        <div className="head"><h1>{L.name}</h1><span className="tag"><Ms n="forum" />{L.n ? `Module ${String(L.modNum).padStart(2, "0")} · Lesson ${L.n}` : "Check-in"}</span></div>
-
-        {has("Words") && (
-          <Part n={numOf("Words")} title="Words">
+      <div className="lesson" key={cur}>
+        {cur === "Words" && (
+          <>
             <div className="words">{B.words.map((w) => (
               <button type="button" key={w.w} className={`word${doc.word === w.w ? " on" : doc.seen.includes(w.w) ? " seen" : ""}`} onClick={() => patch((d) => ({ word: w.w, seen: d.seen.includes(w.w) ? d.seen : [...d.seen, w.w] }))}>{w.w}</button>
             ))}</div>
-            {W && (W.pic === false
-              ? <div className="nopic" key={W.w}><span className="w">{W.w}</span><span>No picture for this word. Explain it, use it in a sentence or act it out.</span></div>
-              : <div className="showcase" key={W.w}><Pic folder={L.folder} label={W.w} size={340} /></div>)}
-            <div className="explain">{W ? (
-              <>
-                <span className="w"><b>{W.w}</b><span className="stress">{W.s.map((x, i) => <span key={i}>{i > 0 && " · "}{x === x.toUpperCase() && /[A-Z]/.test(x) ? <em>{x}</em> : x}</span>)}</span></span>
-                <Spk text={W.w} /><Spk text={W.w} slow />
-                <span className="eq">=</span><span className="m">{W.m}</span>
+            {W && W.pic !== false && <div className="showcase" key={W.w}><Pic folder={L.folder} label={W.w} size={270} /></div>}
+            {W ? (
+              <div className="explain" key={`e${W.w}`}>
+                <span className="ew-row"><b className="ew">{W.w}</b><Spk text={W.w} /></span>
+                <span className="m">{W.m}</span>
                 <Tr key={W.w} text={W.w} lang={lang} small />
-              </>
-            ) : <span className="muted">Click a word to show its picture and explain it.</span>}</div>
-          </Part>
+              </div>
+            ) : <span className="muted">Click a word to show it.</span>}
+          </>
         )}
 
-        {has("Question") && (
-          <Part n={numOf("Question")} title="Question">
+        {cur === "Question" && (
+          <>
             <div className="feature" key={`q${doc.qi}`}>
               <QCard label={`Question ${doc.qi + 1} of ${B.questions.length}`} text={Q.q} lang={lang} />
-              {Q.pics.length > 0 && <div className="pics">{Q.pics.map((p) => <Pic key={p} folder={L.folder} label={p} size={Q.pics.length > 1 ? 210 : 280} />)}</div>}
+              {Q.pics.length > 0 && <div className="pics">{Q.pics.map((p) => <Pic key={p} folder={L.folder} label={p} size={picSize} />)}</div>}
             </div>
             <StepNav i={doc.qi} n={B.questions.length} onGo={(dd) => patch((d) => { const q = Math.max(0, Math.min(B.questions.length - 1, d.qi + dd)); return q === d.qi ? {} : { qi: q, gi: 0 }; })} />
-            {doc.qi === B.questions.length - 1 && <button type="button" className="mini more-link" onClick={() => setPage("more")}><Ms n="quiz" />More questions on the next page</button>}
-          </Part>
+          </>
         )}
 
-        {has("Sentence guide") && (
-          <Part n={numOf("Sentence guide")} title="Sentence guide">
-            {B.words.length > 0 && <div className="words small">{B.words.map((w) => <button type="button" key={w.w} className="word" onClick={() => fillBlank(w.w)}>{w.w}</button>)}</div>}
-            <p className="muted center">Tap a word to fill the next blank. Tap the note to clear it.</p>
+        {cur === "Sentence guide" && (
+          <>
+            <p className="ask-small">{Q.q}</p>
             <div className="sticky-wrap feature" key={`g${doc.qi}-${gi}`}>
               <button type="button" className="sticky big" onClick={clearFrame}>
                 {parts.map((p, i) => <span key={i}>{p}{i < parts.length - 1 && (fills[start + i] ? <span className="filled">{fills[start + i]}</span> : <span className="blank" />)}</span>)}
               </button>
             </div>
             {Q.guide.length > 1 && <StepNav i={gi} n={Q.guide.length} noun="sentence" onGo={(dd) => patch({ gi: Math.max(0, Math.min(Q.guide.length - 1, gi + dd)) })} />}
-          </Part>
+            {B.words.length > 0 && <div className="words small">{B.words.map((w) => <button type="button" key={w.w} className="word" onClick={() => fillBlank(w.w)}>{w.w}</button>)}</div>}
+          </>
         )}
 
-        {has("Activity") && (
-          <Part n={numOf("Activity")} title={B.activity.title}>
-            <div className="act-box">
-              <p className="how">{B.activity.how}</p>
-              <Activity a={B.activity} folder={L.folder} act={doc.act || {}} setAct={(p) => patch((d) => ({ act: { ...d.act, ...p } }))} addPage={addPage} />
-            </div>
-          </Part>
+        {cur === "Activity" && (
+          <>
+            <h2 className="act-t">{B.activity.title}</h2>
+            <p className="how">{B.activity.how}</p>
+            <Activity a={B.activity} folder={L.folder} act={doc.act || {}} setAct={(p) => patch((d) => ({ act: { ...d.act, ...p } }))} addPage={addPage} />
+          </>
         )}
 
-        {has("Your sentences") && (
-          <Part n={numOf("Your sentences")} title="Your sentences">
-            <QCard label="Your turn" text={B.yours.ask} lang={lang} />
+        {cur === "Your sentences" && (
+          <>
+            <QCard label={`Your turn · ${yi + 1} of ${B.yours.frames.length}`} text={B.yours.ask} lang={lang} />
             <div className="sticky-wrap feature" key={`y${yi}`}>
-              <span className="muted">Sentence {yi + 1} of {B.yours.frames.length}</span>
               <div className="sticky big">
-                {ya}<span className="fill" contentEditable suppressContentEditableWarning data-ph="type" onBlur={(e) => { const t = e.currentTarget.textContent; patch((d) => { const m = [...d.mine]; m[yi] = t; return { mine: m }; }); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); if (yi < B.yours.frames.length - 1) patch({ yi: yi + 1 }); } }}>{doc.mine[yi] || ""}</span>{yrest.join("...")}
+                {ya}<span className="fill" contentEditable suppressContentEditableWarning data-ph="type" onBlur={(ev) => { const tx = ev.currentTarget.textContent; patch((d) => { const m = [...d.mine]; m[yi] = tx; return { mine: m }; }); }} onKeyDown={(ev) => { if (ev.key === "Enter") { ev.preventDefault(); ev.currentTarget.blur(); if (yi < B.yours.frames.length - 1) patch({ yi: yi + 1 }); } }}>{doc.mine[yi] || ""}</span>{yrest.join("...")}
               </div>
             </div>
             <StepNav i={yi} n={B.yours.frames.length} noun="sentence" onGo={(dd) => patch({ yi: Math.max(0, Math.min(B.yours.frames.length - 1, yi + dd)) })} />
-            <div className="fix">
-              <div className="cb-k"><Ms n="edit_note" />Today's fixes</div>
-              {fixes.length ? FixList() : legacyFix ? <div className="lc-fix">{doc.fixBad.trim() && <s>{doc.fixBad}</s>}<Ms n="arrow_forward" /><b>{doc.fixGood}</b></div> : <span className="muted">Mistakes you note in Fix it show here.</span>}
-              <button type="button" className="mini fx-add" onClick={openFix}><Ms n="add" />Add a fix</button>
-            </div>
-          </Part>
+          </>
         )}
 
-        {has("Lesson card") && (
-          <Part n={numOf("Lesson card")} title="Lesson card">
-            <div className="lcard">
-              <div className="lc-top"><div><small>{kicker}</small><h3>{L.name}</h3></div><span className="date">{new Date().toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" })}{stamps > 0 && <span className="stars">★ {stamps} stamp{stamps > 1 ? "s" : ""}</span>}</span></div>
-              <div className="lc-body">
-                {B.words.length > 0 && <div><div className="cb-k"><Ms n="style" />Today's words</div><div className="lc-words">{(doc.seen.length ? doc.seen : B.words.map((w) => w.w)).map((w) => <span key={w}>{w}</span>)}</div></div>}
-                <div><div className="cb-k"><Ms n="record_voice_over" />You said</div><div className="lc-said">{said.length ? said.map((x) => <p key={x}>{x}</p>) : <p className="none">Your sentences show here.</p>}</div></div>
-                {fixes.length > 0 && <div><div className="cb-k"><Ms n="edit_note" />Today's fixes</div>{FixList()}</div>}
-                {legacyFix && <div><div className="cb-k"><Ms n="auto_fix_high" />Today's fix</div><div className="lc-fix">{doc.fixBad.trim() && <s>{doc.fixBad}</s>}<Ms n="arrow_forward" /><b>{doc.fixGood}</b></div></div>}
-                <div className="lc-two">
-                  <div className="lc-box"><div className="cb-k"><Ms n="home" />Practice at home</div>{B.home}</div>
-                  {L.next && <div className="lc-box next"><div className="cb-k"><Ms n="east" />Next lesson</div><b>{L.next}</b></div>}
-                </div>
+        {cur === "Lesson card" && (
+          <div className="lcard">
+            <div className="lc-top"><div><small>{kicker}</small><h3>{L.name}</h3></div><span className="date">{new Date().toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" })}{stamps > 0 && <span className="stars">★ {stamps} stamp{stamps > 1 ? "s" : ""}</span>}</span></div>
+            <div className="lc-body">
+              {B.words.length > 0 && <div><div className="cb-k"><Ms n="style" />Today's words</div><div className="lc-words">{(doc.seen.length ? doc.seen : B.words.map((w) => w.w)).map((w) => <span key={w}>{w}</span>)}</div></div>}
+              <div><div className="cb-k"><Ms n="record_voice_over" />You said</div><div className="lc-said">{said.length ? said.map((x) => <p key={x}>{x}</p>) : <p className="none">Your sentences show here.</p>}</div></div>
+              {fixes.length > 0 && <div><div className="cb-k"><Ms n="edit_note" />Today's fixes</div>{FixList()}</div>}
+              {legacyFix && <div><div className="cb-k"><Ms n="auto_fix_high" />Today's fix</div><div className="lc-fix">{doc.fixBad.trim() && <s>{doc.fixBad}</s>}<Ms n="arrow_forward" /><b>{doc.fixGood}</b></div></div>}
+              <div className="lc-two">
+                <div className="lc-box"><div className="cb-k"><Ms n="home" />Practice at home</div>{B.home}</div>
+                {L.next && <div className="lc-box next"><div className="cb-k"><Ms n="east" />Next lesson</div><b>{L.next}</b></div>}
               </div>
             </div>
-            <div className="center"><button type="button" className="big-btn" onClick={() => save(false)}><Ms n="bookmark" />Save the lesson card</button></div>
-          </Part>
+          </div>
         )}
       </div>
     );
   }
 
+  // The one page that scrolls: every extra question with its follow-up.
   function MorePage() {
-    const mi = Math.min(doc.mi, B.more.length - 1);
-    const m = B.more[mi];
     return (
-      <div className="lesson">
-        <div className="head"><h1>More questions</h1><span className="tag"><Ms n="forum" />{L.name}</span></div>
-        <Part n={mi + 1} title="Question">
-          <div className="feature" key={`m${mi}`}>
-            <QCard text={m.q} lang={lang} />
-            <div className="fu-wrap"><QCard label="Follow-up" text={m.f} lang={lang} fu /></div>
+      <div className="lesson more">
+        <h1 className="more-h">More questions</h1>
+        {B.more.map((m, i) => (
+          <div className="mq" key={m.q}>
+            <span className="mq-n">{i + 1}</span>
+            <div className="mq-b">
+              <div className="mq-q"><b>{m.q}</b><Spk text={m.q} sm /><Tr text={m.q} lang={lang} small /></div>
+              {m.f && <div className="mq-f"><em>{m.f}</em><Tr text={m.f} lang={lang} small /></div>}
+            </div>
           </div>
-          <StepNav i={mi} n={B.more.length} onGo={(dd) => patch({ mi: Math.max(0, Math.min(B.more.length - 1, mi + dd)) })} />
-        </Part>
+        ))}
       </div>
     );
   }
 
   const free = freePages.find((p) => p.id === page);
+  const lv = STAGES.find((st) => st.n === L.stage)?.lv || "A1";
   return (
     <ZoomContext.Provider value={setZoom}>
       <div className="jtb">
         <style>{CSS + teensGameStyles + zoomStyles}</style>
-        <header className="bar"><div className="bar-in">
-          <div className="mark-t"><b>Just Talk · {STAGES.find((st) => st.n === L.stage)?.lv || "A1"}</b><span>{kicker}</span></div>
-          <div className="right">
-            <nav className="pages" aria-label="Pages">
-              {[["warm", "Warm-up"], ["lesson", "Lesson"], ["more", "More questions"]].map(([id, label]) => (
-                <button type="button" key={id} className={`pg${page === id ? " on" : ""}`} onClick={() => { setPage(id); window.scrollTo(0, 0); }}>{label}</button>
-              ))}
-              {freePages.map((p, i) => (
-                <button type="button" key={p.id} className={`pg${page === p.id ? " on" : ""}`} onClick={() => setPage(p.id)}>{p.title || `Page ${i + 4}`}
-                  <span className="ms x" role="button" aria-label="Remove page" onClick={(e) => { e.stopPropagation(); patch((d) => ({ pages: d.pages.filter((x) => x.id !== p.id) })); if (page === p.id) setPage("lesson"); }}>close</span>
-                </button>
-              ))}
-              <button type="button" className="pg add" onClick={() => addPage("")} aria-label="Add a page"><Ms n="add" /></button>
-            </nav>
-            <label className="pill-sel teal"><Ms n="translate" />
-              <select value={lang} onChange={(e) => { setLang(e.target.value); lsSet("jt-lang", e.target.value); }} aria-label="Student's language">{LANGS.map((l) => <option key={l}>{l}</option>)}</select>
-            </label>
-            <button type="button" className="fixbtn" onClick={openFix}><Ms n="edit_note" />Fix it <span className="badge">{fixes.length}</span></button>
-          </div>
-        </div></header>
+        <div className="frame" style={{ transform: `translate(-50%, -50%) scale(${fitK})` }}>
+          <header className="bar">
+            <div className="mark-t"><b>Just Talk · {lv}</b><span>{L.n ? `Module ${String(L.modNum).padStart(2, "0")} · ${L.module} · Lesson ${L.n}` : `Stage ${L.stage} · Check-in`}</span></div>
+            <div className="right">
+              <nav className="pages" aria-label="Pages">
+                {[["warm", "Warm-up"], ["lesson", "Lesson"], ["more", "More questions"]].map(([id, label]) => (
+                  <button type="button" key={id} className={`pg${page === id ? " on" : ""}`} onClick={() => { setPage(id); setPhrases(false); }}>{label}</button>
+                ))}
+                {freePages.map((p, i) => (
+                  <button type="button" key={p.id} className={`pg${page === p.id ? " on" : ""}`} onClick={() => setPage(p.id)}>{p.title || `Page ${i + 4}`}
+                    <span className="ms x" role="button" aria-label="Remove page" onClick={(ev) => { ev.stopPropagation(); patch((d) => ({ pages: d.pages.filter((x) => x.id !== p.id) })); if (page === p.id) setPage("lesson"); }}>close</span>
+                  </button>
+                ))}
+                <button type="button" className="pg add" onClick={() => addPage("")} aria-label="Add a blank page" title="Add a blank page"><Ms n="add" /></button>
+              </nav>
+              <label className="pill-sel teal"><Ms n="translate" />
+                <select value={lang} onChange={(ev) => { setLang(ev.target.value); lsSet("jt-lang", ev.target.value); }} aria-label="Student's language">{LANGS.map((l) => <option key={l}>{l}</option>)}</select>
+              </label>
+              <button type="button" className="fixbtn" onClick={openFix}><Ms n="edit_note" />Fix it <span className="badge">{fixes.length}</span></button>
+            </div>
+          </header>
 
-        <div className="stage">
           <div className="rail" role="toolbar" aria-label="Board tools">
             {[["move", "arrow_selector_tool", "Select"], ["pen", "stylus", "Pen"], ["text", "text_fields", "Text"], ["eraser", "ink_eraser", "Eraser"]].map(([id, ic, label]) => (
               <button type="button" key={id} className={`tl${tool === id ? " on" : ""}`} onClick={() => { setTool(tool === id && id !== "move" ? "move" : id); setStamp(null); if (id !== "spot") clearSpot(); }}><Ms n={ic} />{label}</button>
@@ -679,46 +690,60 @@ export default function JustTalkBoard({ check = false }) {
             <button type="button" className={`tl${tool === "spot" ? " on" : ""}`} onClick={() => { if (tool === "spot") { setTool("move"); clearSpot(); } else setTool("spot"); }}><Ms n="highlight" />Spotlight</button>
             <div className="stamps">{STAMPS.map((s) => <button type="button" key={s[0]} className={`stp${stamp?.[0] === s[0] ? " on" : ""}`} style={{ background: s[1] }} onClick={() => { setStamp(s); setTool("stamp"); }}>{s[0].replace(" sentence!", "!").replace(" ★", "")}</button>)}</div>
             <hr />
-            <label className="tl"><Ms n="add_photo_alternate" />Picture<input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>
+            <label className="tl"><Ms n="add_photo_alternate" />Picture<input type="file" accept="image/*" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (f) addPicture(f); }} /></label>
             <button type="button" className="tl" onClick={() => patch((d) => ({ strokes: { ...d.strokes, [page]: [] } }))}><Ms n="mop" />Clear</button>
           </div>
 
-          <div className="sheet-wrap">
-            <section ref={sheetRef} className={`sheet${free ? " free" : ""}`} onClick={onSheetClick} style={{ cursor: tool === "text" ? "text" : tool === "stamp" ? "copy" : tool === "spot" ? "zoom-in" : undefined }}>
-              {page === "warm" && WarmPage()}
-              {page === "lesson" && LessonPage()}
-              {page === "more" && MorePage()}
-              {free && <div className="free-hint"><b>{free.title || "A fresh page"}</b><span>Write, draw or add pictures here.</span></div>}
-              <Ink strokes={pageStrokes} tool={tool} color={color} height={height} onStroke={(s) => patch((d) => ({ strokes: { ...d.strokes, [page]: [...(d.strokes[page] || []), s] } }))} />
-              <Items items={pageItems} tool={tool} onChange={setItems} />
-            </section>
-          </div>
-        </div>
-        <p className="foot">{saveMsg || "Changes save automatically."}{!online && " Saving in this browser only until sql/just_talk_boards.sql is run."} Pictures show a label until they're added.</p>
+          <section ref={sheetRef} className={`sheet${free ? " free" : ""}${page === "more" ? " scroll" : ""}`} onClick={onSheetClick} style={{ cursor: tool === "text" ? "text" : tool === "stamp" ? "copy" : tool === "spot" ? "zoom-in" : undefined }}>
+            {page === "warm" && <FitBox>{WarmPage()}</FitBox>}
+            {page === "lesson" && <FitBox key={`s${step}`}>{LessonPage()}</FitBox>}
+            {page === "more" && MorePage()}
+            {free && <div className="free-hint"><b>{free.title || `Page ${freePages.indexOf(free) + 4}`}</b></div>}
+            <Ink strokes={pageStrokes} tool={tool} color={color} height={height} onStroke={(s) => patch((d) => ({ strokes: { ...d.strokes, [page]: [...(d.strokes[page] || []), s] } }))} />
+            <Items items={pageItems} tool={tool} onChange={setItems} />
+          </section>
 
-        {page === "lesson" && (
-          <div className="present">
-            <button type="button" onClick={() => go(-1)} disabled={step === 0}><Ms n="chevron_left" />Back</button>
-            <span className="steps">{steps.map((s, i) => <i key={s} className={i === step ? "cur" : i < step ? "on" : ""} />)}</span>
-            <button type="button" className="next" onClick={() => go(1)} disabled={step >= steps.length - 1}>{step >= steps.length - 1 ? "Lesson done" : <>Next: {steps[step + 1]}<Ms n="chevron_right" /></>}</button>
-          </div>
-        )}
+          {page === "warm" && phrases && (
+            <div className="phr-pop" role="dialog" aria-label="Useful phrases">
+              <div className="phr-h"><b>Useful phrases</b><button type="button" onClick={() => setPhrases(false)} aria-label="Close"><Ms n="close" /></button></div>
+              {WARM.phrases.map((ph) => (
+                <div className="phr" key={ph}><span className="p"><Blanks text={ph} /></span><Spk text={ph} sm /><Tr text={ph} lang={lang} small /></div>
+              ))}
+            </div>
+          )}
+
+          {page === "warm" && (
+            <div className="present">
+              <button type="button" onClick={() => goWarm(-1)} disabled={wiNow === 0}><Ms n="chevron_left" />Back</button>
+              <span className="st-name">{wiNow + 1} / {warmList.length}</span>
+              <button type="button" className="next" onClick={() => goWarm(1)}>{wiNow >= warmList.length - 1 ? <>Start the lesson<Ms n="arrow_forward" /></> : <>Next<Ms n="chevron_right" /></>}</button>
+            </div>
+          )}
+          {page === "lesson" && (
+            <div className="present">
+              <button type="button" onClick={() => go(-1)} disabled={step === 0}><Ms n="chevron_left" />Back</button>
+              <span className="steps">{steps.map((s, i) => <i key={s} className={i === step ? "cur" : i < step ? "on" : ""} />)}</span>
+              <span className="st-name">{steps[step]}</span>
+              <button type="button" className="next" onClick={() => go(1)} disabled={step >= steps.length - 1}>{step >= steps.length - 1 ? "Done" : <>Next<Ms n="chevron_right" /></>}</button>
+            </div>
+          )}
+        </div>
 
         {fixOpen && <div className="scrim" onClick={() => setFixOpen(false)} />}
         <aside className={`fixd ${fixOpen ? "open" : ""}`} aria-label="Fix it" aria-hidden={!fixOpen}>
           <div className="fixd-h"><h2>Fix it</h2><button type="button" onClick={() => setFixOpen(false)} aria-label="Close"><Ms n="close" /></button></div>
           <div className="fform">
             <label htmlFor="jt-said">What they said</label>
-            <textarea id="jt-said" ref={saidRef} rows={2} value={fSaid} onChange={(e) => setFSaid(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); document.getElementById("jt-better")?.focus(); } }} placeholder="I am go to work." />
+            <textarea id="jt-said" ref={saidRef} rows={2} value={fSaid} onChange={(ev) => setFSaid(ev.target.value)} onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); document.getElementById("jt-better")?.focus(); } }} placeholder="I am go to work." />
             <label htmlFor="jt-better">The right way (you can add it later)</label>
-            <input id="jt-better" value={fBetter} onChange={(e) => setFBetter(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addFix()} placeholder="I go to work." />
+            <input id="jt-better" value={fBetter} onChange={(ev) => setFBetter(ev.target.value)} onKeyDown={(ev) => ev.key === "Enter" && addFix()} placeholder="I go to work." />
             <div className="fadd">
               <div className="fseg"><button type="button" className={fKind === "fix" ? "on" : ""} onClick={() => setFKind("fix")}>Fix</button><button type="button" className={`up ${fKind === "up" ? "on" : ""}`} onClick={() => setFKind("up")}>Upgrade</button></div>
               <button type="button" className="add" onClick={addFix}><Ms n="add" />Add</button>
             </div>
           </div>
           <div className="flist">
-            {fixes.length === 0 && <p className="flist-empty">Notes you add here show up in Your sentences and on the lesson card.</p>}
+            {fixes.length === 0 && <p className="flist-empty">Notes you add here show up on the lesson card.</p>}
             {[...fixes].reverse().map((f) => (
               <div key={f.id} className={`fl ${f.kind === "up" ? "up" : "fx0"}`}>
                 <b>{f.said}</b>
@@ -1069,20 +1094,6 @@ const CSS = `
 .jtb .steps i.cur { background: #FFE07A; width: 18px; border-radius: 4px; }
 .jtb .foot { max-width: 900px; margin: 12px auto 0; text-align: center; font-size: 12.5px; color: var(--muted); }
 
-@media (max-width: 720px) {
-  .jtb .bar { grid-template-columns: minmax(0, 1fr); }
-  .jtb .right { justify-content: flex-start; }
-  .jtb .stage { grid-template-columns: minmax(0, 1fr); }
-  .jtb .rail { position: static; display: flex; flex-wrap: wrap; justify-content: center; }
-  .jtb .rail hr { width: 1px; height: auto; margin: 6px 2px; }
-  .jtb .inks, .jtb .stamps { display: flex; padding: 0 8px; align-items: center; }
-  .jtb .stp { padding: 5px 8px; }
-  .jtb .phrases, .jtb .lc-two, .jtb .sort-cols { grid-template-columns: minmax(0, 1fr); }
-  .jtb .fg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .jtb .meet { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
-  .jtb .steps { display: none; }
-  .jtb .sticky.big { font-size: 22px; }
-}
 
 /* ===== On Air (A1-A2 banner colors): overrides on top of the board styles above ===== */
 .jtb { font-family: var(--body); background: radial-gradient(ellipse 60% 40% at 55% 12%, #FFFFFF 0%, rgba(255,255,255,0) 70%), radial-gradient(ellipse 40% 40% at 100% 100%, #FFD9C9 0%, rgba(255,217,201,0) 70%), var(--stage); background-attachment: fixed; }
@@ -1092,7 +1103,6 @@ const CSS = `
 .jtb .bar-in { grid-column: 2; width: 100%; max-width: 780px; justify-self: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .jtb .bar-in .mark-t { text-align: center; }
 .jtb .bar-in .right { justify-content: center; }
-@media (max-width: 720px) { .jtb .bar { grid-template-columns: minmax(0, 1fr); } .jtb .bar-in { grid-column: 1; justify-content: center; } }
 .jtb .bar .mark-t { display: grid; min-width: 0; max-width: 100%; line-height: 1.15; }
 .jtb .bar .mark-t b { font-family: var(--disp); font-weight: 800; font-size: 18px; letter-spacing: -.01em; color: var(--ink); white-space: nowrap; }
 .jtb .bar .mark-t span { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1170,8 +1180,69 @@ const CSS = `
 .jtb .fixd-h h2 { color: var(--ink); font-weight: 800; }
 .jtb .fform textarea, .jtb .fform input { font-family: var(--body); font-weight: 500; font-size: 17px; }
 .jtb .present { background: var(--green); box-shadow: 0 12px 28px rgba(27,42,74,.3); left: calc(50% + 40px); }
-@media (max-width: 720px) { .jtb .present { left: 50%; } }
 .jtb .present .next { background: var(--red); }
 .jtb .steps i.cur { background: var(--gold); }
 .jtb .cap, .jtb .sv-q, .jtb .plan-ed, .jtb .tl-ed, .jtb .ord, .jtb .lc-words span, .jtb .lc-fix, .jtb .fl b, .jtb .fl-better, .jtb .fix-row { font-family: var(--body); font-weight: 600; }
+
+/* ===== Fixed frame (2026-12-19): the board is laid out at a MacBook half screen (735 x 860) and scaled to fit the window.
+   One part per step, nothing scrolls except More questions. ===== */
+.jtb { position: fixed; inset: 0; min-height: 0; height: 100vh; padding: 0; overflow: hidden; }
+.jtb .frame { position: absolute; left: 50%; top: 50%; width: 735px; height: 860px; transform-origin: center; }
+.jtb .bar { position: absolute; left: 76px; right: 12px; top: 10px; margin: 0; max-width: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.jtb .bar .mark-t { text-align: center; }
+.jtb .bar .right { display: flex; flex-wrap: nowrap; gap: 8px; justify-content: center; align-items: center; }
+.jtb .pages { flex-wrap: nowrap; max-width: 430px; overflow-x: auto; scrollbar-width: none; }
+.jtb .pg { white-space: nowrap; }
+.jtb .pill-sel select { max-width: 92px; }
+.jtb .rail { position: absolute; left: 10px; top: 100px; width: 60px; padding: 5px; gap: 1px; }
+.jtb .tl { padding: 7px 2px 5px; font-size: 10px; }
+.jtb .inks { gap: 7px; padding: 5px 0; }
+.jtb .stamps { gap: 3px; }
+.jtb .stp { padding: 4px 0; font-size: 10px; }
+.jtb .sheet { position: absolute; left: 82px; right: 14px; top: 100px; bottom: 78px; min-height: 0; overflow: hidden; border-radius: 22px; }
+.jtb .sheet.scroll { overflow-y: auto; overscroll-behavior: contain; }
+.jtb .fitbox { position: absolute; inset: 0; overflow: hidden; }
+.jtb .fit-in { min-height: 100%; display: flex; flex-direction: column; transform-origin: top center; }
+.jtb .fit-in > .lesson { flex: 1; }
+.jtb .lesson { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px 28px; text-align: center; }
+.jtb .lesson > * { max-width: 100%; }
+.jtb .lesson .feature, .jtb .lesson .words, .jtb .lesson .stepnav { width: 100%; }
+.jtb .lesson .feature { justify-items: center; }
+.jtb .lesson .stack { width: min(100%, 560px); }
+.jtb .lesson .sticky-wrap { justify-items: center; }
+.jtb .lesson .stepnav { max-width: 440px; }
+.jtb .cover { min-height: 0; }
+.jtb .ask-small { margin: 0; font-size: 18px; font-weight: 600; color: var(--muted); }
+.jtb .act-t { margin: 0; font-family: var(--disp); font-weight: 800; font-size: 34px; color: var(--ink); line-height: 1.05; }
+.jtb .lesson .how { margin-top: -8px; }
+.jtb .explain { flex-direction: column; gap: 6px; background: none; border: 0; padding: 0; }
+.jtb .ew-row { display: inline-flex; align-items: center; gap: 12px; }
+.jtb .ew { font-family: var(--disp); font-weight: 800; font-size: 50px; line-height: 1; color: var(--ink); letter-spacing: -.02em; }
+.jtb .explain .m { font-size: 21px; color: var(--muted); }
+.jtb .sticky.big { font-size: 34px; padding: 22px 30px 22px 26px; }
+.jtb .phr-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--soft); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 13.5px; }
+.jtb .phr-btn .ms { font-size: 18px; color: var(--red); }
+.jtb .phr-pop { position: absolute; right: 30px; top: 150px; width: 380px; z-index: 30; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 18px 40px rgba(27,42,74,.22); padding: 12px; display: grid; gap: 6px; }
+.jtb .phr-h { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 4px; }
+.jtb .phr-h b { font-family: var(--disp); font-size: 20px; }
+.jtb .phr-h button { width: 30px; height: 30px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; }
+.jtb .phr { display: flex; align-items: center; gap: 8px; background: var(--soft); border-radius: 12px; padding: 8px 10px; flex-wrap: wrap; }
+.jtb .phr .p { flex: 1; min-width: 0; text-align: left; font-weight: 600; font-size: 16.5px; }
+.jtb .phr .blank { min-width: 50px; }
+.jtb .lesson.more { justify-content: flex-start; align-items: stretch; text-align: left; gap: 12px; padding: 24px 26px 30px; }
+.jtb .more-h { margin: 0 0 4px; text-align: center; font-family: var(--disp); font-weight: 800; font-size: 32px; color: var(--ink); }
+.jtb .mq { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+.jtb .mq-n { width: 32px; height: 32px; border-radius: 50%; background: var(--red-wash); color: var(--red); display: grid; place-items: center; font-weight: 800; }
+.jtb .mq-b { display: grid; gap: 8px; }
+.jtb .mq-q { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.jtb .mq-q b { flex-basis: 100%; font-family: var(--disp); font-weight: 700; font-size: 22px; line-height: 1.2; }
+.jtb .showcase .cap { display: none; }
+.jtb .mq-f { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.jtb .mq-f em { font-style: normal; font-weight: 600; font-size: 17px; color: #6B4FD1; }
+.jtb .mq-f em::before { content: "↳ "; }
+.jtb .lcard { width: min(100%, 600px); text-align: left; }
+.jtb .free-hint { place-content: start; justify-content: start; padding: 22px 26px; }
+.jtb .free-hint b { font-size: 22px; color: var(--ink); }
+.jtb .present { position: absolute; left: 404px; bottom: 16px; transform: translateX(-50%); max-width: none; }
+.jtb .st-name { font-weight: 700; font-size: 13px; padding: 0 6px; white-space: nowrap; }
 `;

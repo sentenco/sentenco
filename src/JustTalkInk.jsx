@@ -33,7 +33,8 @@ export function Ink({ strokes, tool, color, onStroke, height }) {
   }, [strokes, height]);
   useEffect(() => { draw(); }, [draw]);
   useEffect(() => { const r = () => draw(); window.addEventListener("resize", r); return () => window.removeEventListener("resize", r); }, [draw]);
-  const pt = (e) => { const r = ref.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  // The board may be scaled to fit the window (CSS transform), so convert screen pixels back to board pixels.
+  const pt = (e) => { const el = ref.current; const r = el.getBoundingClientRect(); const k = el.offsetWidth ? r.width / el.offsetWidth : 1; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; };
   const drawing = tool === "pen" || tool === "eraser";
   return (
     <canvas
@@ -54,13 +55,15 @@ export function Items({ items, tool, onChange }) {
     if (tool !== "move") return;
     if (mode === "move" && it.type === "txt" && document.activeElement === e.currentTarget) return;
     e.stopPropagation();
+    const host = e.currentTarget.closest(".items");
+    const k = host && host.offsetWidth ? host.getBoundingClientRect().width / host.offsetWidth : 1;
     const sx = e.clientX, sy = e.clientY, ox = it.x, oy = it.y, ow = it.w;
     let moved = false;
     const mv = (ev) => {
       if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 4) moved = true;
       if (!moved) return;
-      if (mode === "move") set(it.id, { x: ox + ev.clientX - sx, y: oy + ev.clientY - sy });
-      else set(it.id, { w: Math.max(80, ow + ev.clientX - sx) });
+      if (mode === "move") set(it.id, { x: ox + (ev.clientX - sx) / k, y: oy + (ev.clientY - sy) / k });
+      else set(it.id, { w: Math.max(80, ow + (ev.clientX - sx) / k) });
     };
     const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
     window.addEventListener("pointermove", mv);
