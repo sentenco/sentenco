@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useAuth } from "./AuthContext";
-import { supabase } from "./supabaseClient";
+import { useBoardSave } from "./justTalkSave.js";
 import { B1_LESSONS } from "./justTalkB1Data";
 import { B1_BOARDS, B1_PHRASES, B1_REACT } from "./justTalkB1Boards";
 import { Ink, Items } from "./JustTalkInk.jsx";
@@ -94,8 +94,6 @@ export default function JustTalkB1Board() {
   const [page, setPage] = useState("lesson");
   // Blank pages live only in this window: they keep their writing while you switch pages and are gone when the board is closed.
   const [scratch, setScratch] = useState({ pages: [], strokes: {}, items: {} });
-  const [saveMsg, setSaveMsg] = useState("");
-  const [online, setOnline] = useState(true);
   const [fixOpen, setFixOpen] = useState(false);
   const [fSaid, setFSaid] = useState("");
   const [fBetter, setFBetter] = useState("");
@@ -105,42 +103,14 @@ export default function JustTalkB1Board() {
   const [color, setColor] = useState(INKS[0]);
   const [stamp, setStamp] = useState(null);
   const [height, setHeight] = useState(1000);
-  const loadedFor = useRef(null);
   const saidRef = useRef(null);
   const sheetRef = useRef(null);
 
   const patch = useCallback((p) => setDoc((d) => ({ ...d, ...(typeof p === "function" ? p(d) : p) })), []);
 
 
-  useEffect(() => {
-    if (!user || !B) return;
-    const forKey = `${student}|${docKey}`;
-    const apply = (data) => { loadedFor.current = forKey; setDoc({ ...EMPTY(), ...(data || {}) }); setSaveMsg(data ? "Opened saved board" : ""); setAnimKey((k) => k + 1); };
-    if (!student) { apply(null); return; }
-    const local = lsGet(`jt-board|${forKey}`, null);
-    supabase.from("just_talk_boards").select("data").eq("student", student).eq("lesson_key", docKey).maybeSingle().then(({ data, error }) => {
-      if (error) { setOnline(false); apply(local); return; }
-      apply(data?.data || local);
-    });
-  }, [user, B, student, docKey]);
-
-  const save = useCallback(async () => {
-    if (!student) return;
-    const forKey = `${student}|${docKey}`;
-    if (loadedFor.current !== forKey) return;
-    lsSet(`jt-board|${forKey}`, doc);
-    if (online) {
-      const { error } = await supabase.from("just_talk_boards").upsert({ student, lesson_key: docKey, data: doc, updated_at: new Date().toISOString() }, { onConflict: "owner_id,student,lesson_key" });
-      if (error) { setOnline(false); setSaveMsg("Saved in this browser only"); return; }
-    }
-    setSaveMsg(`Saved ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${online ? "" : " in this browser"}`);
-  }, [student, docKey, doc, online]);
-
-  useEffect(() => {
-    if (!student) return undefined;
-    const t = setTimeout(save, 2500);
-    return () => clearTimeout(t);
-  }, [doc, student, save]);
+  // Load and save this lesson's board (newest copy wins; saves a second after changes and when the window closes).
+  const { status: saveStatus } = useBoardSave({ enabled: !!user && !!B, student, docKey, doc, onLoad: (data) => { setDoc({ ...EMPTY(), ...(data || {}) }); setAnimKey((k) => k + 1); } });
 
   const goStep = useCallback((i) => { patch({ step: Math.max(0, Math.min(steps.length - 1, i)) }); setAnimKey((k) => k + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }, [patch, steps.length]);
   useEffect(() => {
@@ -541,7 +511,7 @@ export default function JustTalkB1Board() {
           </nav>
           <label className="pill-sel teal"><Ms n="translate" /><select value={lang} onChange={(e) => { setLang(e.target.value); lsSet("jt1-lang", e.target.value); }} aria-label="Backup language">{LANGS.map((l) => <option key={l}>{l}</option>)}</select></label>
           <button type="button" className="tool fix" onClick={() => { setFixOpen(true); setTimeout(() => saidRef.current?.focus(), 200); }}><Ms n="edit_note" />Fix it <span className="badge">{fixes.length}</span></button>
-          {saveMsg && <span className="saved" title={saveMsg}><Ms n="cloud_done" /></span>}
+          {saveStatus.state !== "idle" && <span className="saved" title={saveStatus.msg} style={saveStatus.state === "local" ? { color: "#E5484D" } : undefined}><Ms n={saveStatus.state === "local" ? "cloud_off" : "cloud_done"} /></span>}
         </div>
       </div></div>
 

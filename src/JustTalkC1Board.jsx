@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { supabase } from "./supabaseClient";
+import { useBoardSave } from "./justTalkSave.js";
 import { C1_LESSONS, C1_BLOCKS, C1_WHEEL, C1_FORMATS } from "./justTalkC1Data";
 import { C1_S1, C1_PHRASES_S1 } from "./justTalkC1S1";
 import { C1_S2, C1_PHRASES_S2 } from "./justTalkC1S2";
@@ -33,7 +34,6 @@ const SUMS = { Debate: ["My strongest argument", "A trick or phrase I used well"
 const STAMPS = [["Great point!", "#5B3F8C"], ["Nice phrase!", "#E0A21F"], ["Wow!", "#3E2A63"]];
 const INKS = ["#241B33", "#5B3F8C", "#E0A21F"];
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
 const mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
@@ -100,8 +100,6 @@ export default function JustTalkC1Board() {
   const [doc, setDoc] = useState(EMPTY);
   const [page, setPage] = useState("lesson");
   const [scratch, setScratch] = useState({ pages: [], strokes: {}, items: {} });
-  const [saveMsg, setSaveMsg] = useState("");
-  const [online, setOnline] = useState(true);
   const [fixOpen, setFixOpen] = useState(false);
   const [fSaid, setFSaid] = useState("");
   const [fBetter, setFBetter] = useState("");
@@ -113,22 +111,13 @@ export default function JustTalkC1Board() {
   const [height, setHeight] = useState(1000);
   const [spinRot, setSpinRot] = useState(null);
   const [before, setBefore] = useState(null);
-  const loadedFor = useRef(null);
   const saidRef = useRef(null);
   const sheetRef = useRef(null);
 
   const patch = useCallback((p) => setDoc((d) => ({ ...d, ...(typeof p === "function" ? p(d) : p) })), []);
 
-  useEffect(() => {
-    if (!user || !C) return;
-    const forKey = `${BOARD_STUDENT}|${docKey}`;
-    const apply = (data) => { loadedFor.current = forKey; setDoc({ ...EMPTY(), ...(data || {}) }); setSaveMsg(data ? "Opened saved board" : ""); setAnimKey((k) => k + 1); };
-    const local = lsGet(`jt-board|${forKey}`, null);
-    supabase.from("just_talk_boards").select("data").eq("student", BOARD_STUDENT).eq("lesson_key", docKey).maybeSingle().then(({ data, error }) => {
-      if (error) { setOnline(false); apply(local); return; }
-      apply(data?.data || local);
-    });
-  }, [user, C, docKey]);
+  // Load and save this lesson's board (newest copy wins; saves a second after changes and when the window closes).
+  const { status: saveStatus } = useBoardSave({ enabled: !!user && !!C, student: BOARD_STUDENT, docKey, doc, onLoad: (data) => { setDoc({ ...EMPTY(), ...(data || {}) }); setAnimKey((k) => k + 1); } });
 
   // Checkpoint: the impromptu speech from the block's first lesson.
   useEffect(() => {
@@ -137,19 +126,6 @@ export default function JustTalkC1Board() {
     const local = lsGet(`jt-board|${BOARD_STUDENT}|${key}`, null);
     supabase.from("just_talk_boards").select("data").eq("student", BOARD_STUDENT).eq("lesson_key", key).maybeSingle().then(({ data }) => setBefore(data?.data || local || {}));
   }, [user, L]);
-
-  const save = useCallback(async () => {
-    const forKey = `${BOARD_STUDENT}|${docKey}`;
-    if (loadedFor.current !== forKey) return;
-    lsSet(`jt-board|${forKey}`, doc);
-    if (online) {
-      const { error } = await supabase.from("just_talk_boards").upsert({ student: BOARD_STUDENT, lesson_key: docKey, data: doc, updated_at: new Date().toISOString() }, { onConflict: "owner_id,student,lesson_key" });
-      if (error) { setOnline(false); setSaveMsg("Saved in this browser only"); return; }
-    }
-    setSaveMsg(`Saved ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${online ? "" : " in this browser"}`);
-  }, [docKey, doc, online]);
-
-  useEffect(() => { const t = setTimeout(save, 2500); return () => clearTimeout(t); }, [doc, save]);
 
   const goStep = useCallback((i) => { patch({ step: Math.max(0, Math.min(steps.length - 1, i)) }); setAnimKey((k) => k + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }, [patch, steps.length]);
   useEffect(() => {
@@ -559,7 +535,7 @@ export default function JustTalkC1Board() {
             <button type="button" className="pg add" onClick={addPage} aria-label="Add a blank page" title="Add a blank page"><Ms n="add" /></button>
           </nav>
           <button type="button" className="tool fix" onClick={() => { setFixOpen(true); setTimeout(() => saidRef.current?.focus(), 200); }}><Ms n="edit_note" />Fix it <span className="badge">{fixes.length}</span></button>
-          {saveMsg && <span className="saved" title={saveMsg}><Ms n="cloud_done" /></span>}
+          {saveStatus.state !== "idle" && <span className="saved" title={saveStatus.msg} style={saveStatus.state === "local" ? { color: "#E5484D" } : undefined}><Ms n={saveStatus.state === "local" ? "cloud_off" : "cloud_done"} /></span>}
         </div>
       </div></div>
 

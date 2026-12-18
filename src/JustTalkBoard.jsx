@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useAuth } from "./AuthContext";
-import { supabase } from "./supabaseClient";
 import { STAGES, NAMES } from "./justTalkData";
 import { BOARDS, WARM } from "./justTalkBoards";
 import { writtenTranslation } from "./justTalkTranslations";
@@ -10,6 +9,7 @@ import { SoarPic, ZoomContext, ZoomOverlay, zoomStyles } from "./SoarPic.jsx";
 import { Ink, Items } from "./JustTalkInk.jsx";
 import { readPhoto } from "./justTalkPhoto.js";
 import { fitBoardWindow } from "./justTalkWindow.js";
+import { useBoardSave } from "./justTalkSave.js";
 
 // The board is laid out at the size of a MacBook half screen (735 x 860) and scaled to fit the window, so it never scrolls.
 const FRAME_W = 735, FRAME_H = 860;
@@ -339,8 +339,6 @@ export default function JustTalkBoard({ check = false }) {
   const [color, setColor] = useState("#1B2A4A");
   const [stamp, setStamp] = useState(null);
   const [zoom, setZoom] = useState(null);
-  const [, setSaveMsg] = useState("");
-  const [online, setOnline] = useState(true);
   const [height, setHeight] = useState(1200);
   const [fixOpen, setFixOpen] = useState(false);
   const [phrases, setPhrases] = useState(false);
@@ -350,42 +348,12 @@ export default function JustTalkBoard({ check = false }) {
   const [fKind, setFKind] = useState("fix");
   const saidRef = useRef(null);
   const sheetRef = useRef(null);
-  const loadedFor = useRef(null);
 
   const patch = useCallback((p) => setDoc((d) => ({ ...d, ...(typeof p === "function" ? p(d) : p) })), []);
   const docKey = L ? `${L.key}` : "";
 
-  // Load this student's board for this lesson.
-  useEffect(() => {
-    if (!user || !L) return;
-    const forKey = `${student}|${docKey}`;
-    const apply = (data) => { loadedFor.current = forKey; setDoc({ ...EMPTY_DOC(), ...(data || {}) }); setSaveMsg(data ? "Opened saved board" : ""); };
-    if (!student) { apply(null); return; }
-    const local = lsGet(`jt-board|${forKey}`, null);
-    supabase.from("just_talk_boards").select("data").eq("student", student).eq("lesson_key", docKey).maybeSingle().then(({ data, error }) => {
-      if (error) { setOnline(false); apply(local); return; }
-      apply(data?.data || local);
-    });
-  }, [user, L, student, docKey]);
-
-  const save = useCallback(async (quiet) => {
-    if (!student) { if (!quiet) setSaveMsg("Pick a student first"); return; }
-    const forKey = `${student}|${docKey}`;
-    if (loadedFor.current !== forKey) return;
-    lsSet(`jt-board|${forKey}`, doc);
-    if (online) {
-      const { error } = await supabase.from("just_talk_boards").upsert({ student, lesson_key: docKey, data: doc, updated_at: new Date().toISOString() }, { onConflict: "owner_id,student,lesson_key" });
-      if (error) { setOnline(false); setSaveMsg("Saved in this browser only (run sql/just_talk_boards.sql)"); return; }
-    }
-    setSaveMsg(`Saved ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${online ? "" : " in this browser"}`);
-  }, [student, docKey, doc, online]);
-
-  // Autosave a few seconds after changes.
-  useEffect(() => {
-    if (!student) return undefined;
-    const t = setTimeout(() => { save(true); }, 2500);
-    return () => clearTimeout(t);
-  }, [doc, student, save]);
+  // Load and save this lesson's board (newest copy wins; saves a second after changes and when the window closes).
+  const { status: saveStatus } = useBoardSave({ enabled: !!user && !!L, student, docKey, doc, onLoad: (data) => setDoc({ ...EMPTY_DOC(), ...(data || {}) }) });
 
   // Always sit in half the screen.
   useEffect(() => { fitBoardWindow(); }, []);
@@ -417,13 +385,18 @@ export default function JustTalkBoard({ check = false }) {
       if (e.key === "Escape") { setFixOpen(false); setPhrases(false); }
       if (e.target.closest?.("[contenteditable], input, select, textarea")) return;
       if (e.key === "Escape") { setTool("move"); setStamp(null); clearSpot(); }
+      if (page === "more" && B) {
+        if (e.key === "ArrowRight") patch((d) => ({ mi: Math.min(B.more.length - 1, d.mi + 1) }));
+        if (e.key === "ArrowLeft") patch((d) => ({ mi: Math.max(0, d.mi - 1) }));
+        return;
+      }
       if (page !== "lesson") return;
       if (e.key === "ArrowRight") go(1);
       if (e.key === "ArrowLeft") go(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [page, go]);
+  }, [page, go, B, patch]);
 
   if (loading) return null;
   if (user?.email?.toLowerCase() !== OWNER_EMAIL) return <div className="jtb"><style>{CSS}</style><p className="denied">Not available.</p></div>;
@@ -433,9 +406,12 @@ export default function JustTalkBoard({ check = false }) {
   const Q = B.questions[Math.min(doc.qi, B.questions.length - 1)];
   const W = doc.word && B.words.find((w) => w.w === doc.word);
   const freePages = doc.pages || [];
-  const pageItems = doc.items[page] || [];
-  const pageStrokes = doc.strokes[page] || [];
-  const setItems = (list) => patch((d) => ({ items: { ...d.items, [page]: list } }));
+  // Drawings, text and stamps belong to the part on screen: each lesson step, warm-up question and extra question has its own.
+  const mi = Math.min(doc.mi, B.more.length - 1);
+  const drawKey = page === "lesson" ? `lesson:${step}` : page === "more" ? `more:${mi}` : page === "warm" ? `warm:${doc.mode}:${Math.min(doc.wi, 9)}` : page;
+  const pageItems = doc.items[drawKey] || [];
+  const pageStrokes = doc.strokes[drawKey] || [];
+  const setItems = (list) => patch((d) => ({ items: { ...d.items, [drawKey]: list } }));
   const kicker = L.n ? `Module ${String(L.modNum).padStart(2, "0")} · ${L.module} · Lesson ${L.n}` : `Stage ${L.stage} · Check-in`;
 
   const fixes = doc.fixes || [];
@@ -546,7 +522,7 @@ export default function JustTalkBoard({ check = false }) {
     const yi = Math.min(doc.yi, B.yours.frames.length - 1);
     const [ya, ...yrest] = B.yours.frames[yi].split("___");
     const said = B.yours.frames.map((f, i) => (doc.mine[i] || "").trim() ? f.replace("___", doc.mine[i].trim()).replace(/___/g, "...") : "").filter(Boolean);
-    const stamps = (doc.items.lesson || []).filter((x) => x.type === "stamp").length;
+    const stamps = Object.entries(doc.items).filter(([k]) => k === "lesson" || k.startsWith("lesson:")).flatMap(([, v]) => v).filter((x) => x.type === "stamp").length;
     const fillBlank = (w) => patch((d) => {
       const f = [...(d.built[d.qi] || [])];
       const to = start + parts.length - 1;
@@ -635,20 +611,15 @@ export default function JustTalkBoard({ check = false }) {
     );
   }
 
-  // The one page that scrolls: every extra question with its follow-up.
+  // More questions: one question per page, moved with Back / Next at the bottom.
   function MorePage() {
+    const m = B.more[mi];
     return (
-      <div className="lesson more">
-        <h1 className="more-h">More questions</h1>
-        {B.more.map((m, i) => (
-          <div className="mq" key={m.q}>
-            <span className="mq-n">{i + 1}</span>
-            <div className="mq-b">
-              <div className="mq-q"><b>{m.q}</b><Spk text={m.q} sm /><Tr text={m.q} lang={lang} small /></div>
-              {m.f && <div className="mq-f"><em>{m.f}</em><Tr text={m.f} lang={lang} small /></div>}
-            </div>
-          </div>
-        ))}
+      <div className="lesson">
+        <div className="feature" key={`m${mi}`}>
+          <QCard label={`More questions · ${mi + 1} of ${B.more.length}`} text={m.q} lang={lang} />
+          {m.f && <div className="fu-wrap"><QCard label="Follow-up" text={m.f} lang={lang} fu /></div>}
+        </div>
       </div>
     );
   }
@@ -678,6 +649,7 @@ export default function JustTalkBoard({ check = false }) {
                 <select value={lang} onChange={(ev) => { setLang(ev.target.value); lsSet("jt-lang", ev.target.value); }} aria-label="Student's language">{LANGS.map((l) => <option key={l}>{l}</option>)}</select>
               </label>
               <button type="button" className="fixbtn" onClick={openFix}><Ms n="edit_note" />Fix it <span className="badge">{fixes.length}</span></button>
+              {saveStatus.state !== "idle" && <span className={`savest ${saveStatus.state}`} title={saveStatus.msg} aria-label={saveStatus.msg}><Ms n={saveStatus.state === "local" ? "cloud_off" : "cloud_done"} /></span>}
             </div>
           </header>
 
@@ -691,15 +663,15 @@ export default function JustTalkBoard({ check = false }) {
             <div className="stamps">{STAMPS.map((s) => <button type="button" key={s[0]} className={`stp${stamp?.[0] === s[0] ? " on" : ""}`} style={{ background: s[1] }} onClick={() => { setStamp(s); setTool("stamp"); }}>{s[0].replace(" sentence!", "!").replace(" ★", "")}</button>)}</div>
             <hr />
             <label className="tl"><Ms n="add_photo_alternate" />Picture<input type="file" accept="image/*" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (f) addPicture(f); }} /></label>
-            <button type="button" className="tl" onClick={() => patch((d) => ({ strokes: { ...d.strokes, [page]: [] } }))}><Ms n="mop" />Clear</button>
+            <button type="button" className="tl" onClick={() => patch((d) => ({ strokes: { ...d.strokes, [drawKey]: [] } }))}><Ms n="mop" />Clear</button>
           </div>
 
-          <section ref={sheetRef} className={`sheet${free ? " free" : ""}${page === "more" ? " scroll" : ""}`} onClick={onSheetClick} style={{ cursor: tool === "text" ? "text" : tool === "stamp" ? "copy" : tool === "spot" ? "zoom-in" : undefined }}>
+          <section ref={sheetRef} className={`sheet${free ? " free" : ""}`} onClick={onSheetClick} style={{ cursor: tool === "text" ? "text" : tool === "stamp" ? "copy" : tool === "spot" ? "zoom-in" : undefined }}>
             {page === "warm" && <FitBox>{WarmPage()}</FitBox>}
             {page === "lesson" && <FitBox key={`s${step}`}>{LessonPage()}</FitBox>}
-            {page === "more" && MorePage()}
+            {page === "more" && <FitBox key={`m${mi}`}>{MorePage()}</FitBox>}
             {free && <div className="free-hint"><b>{free.title || `Page ${freePages.indexOf(free) + 4}`}</b></div>}
-            <Ink strokes={pageStrokes} tool={tool} color={color} height={height} onStroke={(s) => patch((d) => ({ strokes: { ...d.strokes, [page]: [...(d.strokes[page] || []), s] } }))} />
+            <Ink strokes={pageStrokes} tool={tool} color={color} height={height} onStroke={(s) => patch((d) => ({ strokes: { ...d.strokes, [drawKey]: [...(d.strokes[drawKey] || []), s] } }))} />
             <Items items={pageItems} tool={tool} onChange={setItems} />
           </section>
 
@@ -717,6 +689,13 @@ export default function JustTalkBoard({ check = false }) {
               <button type="button" onClick={() => goWarm(-1)} disabled={wiNow === 0}><Ms n="chevron_left" />Back</button>
               <span className="st-name">{wiNow + 1} / {warmList.length}</span>
               <button type="button" className="next" onClick={() => goWarm(1)}>{wiNow >= warmList.length - 1 ? <>Start the lesson<Ms n="arrow_forward" /></> : <>Next<Ms n="chevron_right" /></>}</button>
+            </div>
+          )}
+          {page === "more" && (
+            <div className="present">
+              <button type="button" onClick={() => patch({ mi: Math.max(0, mi - 1) })} disabled={mi === 0}><Ms n="chevron_left" />Back</button>
+              <span className="st-name">{mi + 1} / {B.more.length}</span>
+              <button type="button" className="next" onClick={() => patch({ mi: Math.min(B.more.length - 1, mi + 1) })} disabled={mi >= B.more.length - 1}>Next<Ms n="chevron_right" /></button>
             </div>
           )}
           {page === "lesson" && (
@@ -1244,5 +1223,7 @@ const CSS = `
 .jtb .free-hint { place-content: start; justify-content: start; padding: 22px 26px; }
 .jtb .free-hint b { font-size: 22px; color: var(--ink); }
 .jtb .present { position: absolute; left: 404px; bottom: 16px; transform: translateX(-50%); max-width: none; }
+.jtb .savest { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #2C7A6E; }
+.jtb .savest.local { color: #fff; background: var(--red); }
 .jtb .st-name { font-weight: 700; font-size: 13px; padding: 0 6px; white-space: nowrap; }
 `;
