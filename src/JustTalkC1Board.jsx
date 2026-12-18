@@ -266,7 +266,7 @@ function Board() {
         <div className="modes">{Object.entries(MODES).map(([k, m]) => <button key={k} type="button" className={`mode ${mode === k ? "on" : ""}`} onClick={() => patch({ mode: k, pick: null, picks3: [] })}><Ms n={m[1]} />{m[0]}</button>)}</div>
         <div className="wheel-zone">
           <div className="wheel-box"><div className="pointer" /><div className={`wheel ${spinRot !== null ? "spinning" : ""}`} style={{ background: `conic-gradient(${grad})`, transform: `rotate(${spinRot ?? doc.rot}deg)` }}>
-            {items.map((_, i) => { const a = (i * seg + seg / 2) * Math.PI / 180; return <span key={i}><b className={mode === "three" && doc.picks3.includes(i) ? "used" : ""} style={{ left: `${(Math.sin(a) * 37).toFixed(1)}cqw`, top: `${(-Math.cos(a) * 37).toFixed(1)}cqw` }}>{i + 1}</b></span>; })}
+            {items.map((_, i) => { const a = (i * seg + seg / 2) * Math.PI / 180; return <span key={i}><b className={mode === "three" && doc.picks3.includes(i) ? "used" : ""} style={{ left: `${(Math.sin(a) * 37).toFixed(1)}cqw`, top: `${(-Math.cos(a) * 37).toFixed(1)}cqw`, transform: `translate(-50%, -50%) rotate(${-(spinRot ?? doc.rot)}deg)` }}>{i + 1}</b></span>; })}
           </div><div className="hub">SPIN</div></div>
           <button type="button" className="spin-btn" disabled={spinRot !== null || done3} onClick={() => { if (mode !== "three") patch({ pick: null }); spin(); }}><Ms n="cyclone" />{mode === "three" ? (done3 ? "Three words ready" : `Spin for word ${doc.picks3.length + 1}`) : doc.pick !== null ? "Spin again" : "Spin"}</button>
         </div>
@@ -668,7 +668,8 @@ const CSS = ONAIR_CSS + `
 .jt1 .wheel-zone { display: grid; justify-items: center; gap: 14px; }
 .jt1 .wheel-box { position: relative; width: 300px; aspect-ratio: 1; max-width: 100%; container-type: inline-size; }
 .jt1 .wheel { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 10px 26px rgba(50,30,80,.22), inset 0 0 0 6px #fff; }
-.jt1 .wheel.spinning { transition: transform 3s cubic-bezier(.12,.75,.1,1); }
+/* each number turns back as much as the wheel turns, so it stays upright during and after a spin */
+.jt1 .wheel.spinning, .jt1 .wheel.spinning span b { transition: transform 3s cubic-bezier(.12,.75,.1,1); }
 .jt1 .wheel span { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .jt1 .wheel span b { position: absolute; transform: translate(-50%, -50%); font-family: var(--disp); font-weight: 800; font-size: 24px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.25); }
 .jt1 .wheel span b.used { opacity: .35; }
