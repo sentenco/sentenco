@@ -319,7 +319,7 @@ function Editable({ value, onChange, className, ph }) {
   return <span ref={ref} className={className} contentEditable suppressContentEditableWarning data-ph={ph} onInput={(e) => onChange(e.currentTarget.textContent)} />;
 }
 
-const EMPTY_DOC = () => ({ step: 0, word: null, seen: [], qi: 0, gi: 0, yi: 0, built: {}, mine: [], fixBad: "", fixGood: "", fixes: [], act: {}, wi: 0, mi: 0, ans: {}, mode: "regular", pages: [], strokes: {}, items: {} });
+const EMPTY_DOC = () => ({ step: 0, word: null, seen: [], qi: 0, gi: 0, yi: 0, built: {}, mine: [], fixBad: "", fixGood: "", fixes: [], act: {}, wi: 0, mi: 0, mrev: {}, ans: {}, mode: "regular", pages: [], strokes: {}, items: {} });
 
 function Board({ check = false }) {
   const { user, loading } = useAuth();
@@ -613,7 +613,8 @@ function Board({ check = false }) {
       <div className="lesson">
         <div className="feature" key={`m${mi}`}>
           <QCard label={`More questions · ${mi + 1} of ${B.more.length}`} text={m.q} lang={lang} />
-          {m.f && <div className="fu-wrap"><QCard label="Follow-up" text={m.f} lang={lang} fu /></div>}
+          {m.f && <button type="button" className="phr-btn fu-btn" aria-expanded={!!doc.mrev[mi]} onClick={() => patch((d) => ({ mrev: { ...d.mrev, [mi]: !d.mrev[mi] } }))}><Ms n={doc.mrev[mi] ? "visibility_off" : "visibility"} />{doc.mrev[mi] ? "Hide follow-up" : "Show follow-up"}</button>}
+          {m.f && doc.mrev[mi] && <div className="fu-wrap"><QCard label="Follow-up" text={m.f} lang={lang} fu /></div>}
         </div>
       </div>
     );
@@ -1194,6 +1195,7 @@ const CSS = `
 .jtb .explain .m { font-size: 21px; color: var(--muted); }
 .jtb .sticky.big { font-size: 34px; padding: 22px 30px 22px 26px; }
 .jtb .phr-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--soft); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 13.5px; }
+.jtb .fu-btn { align-self: center; justify-self: center; }
 .jtb .phr-btn .ms { font-size: 18px; color: var(--red); }
 .jtb .phr-pop { position: absolute; right: 30px; top: 150px; width: 380px; z-index: 30; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 18px 40px rgba(27,42,74,.22); padding: 12px; display: grid; gap: 6px; }
 .jtb .phr-h { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 4px; }

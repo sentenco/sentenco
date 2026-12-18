@@ -477,7 +477,7 @@ function Board() {
       <div className="part">
         <Ph n={`${mi + 1}/${list.length}`} title="More questions" />
         <div className="stack"><div className="icard pop" key={mi}><small>Question {mi + 1}</small><p className="q">{q[0]}</p>
-          <div className="q-tools">{!doc.mrev[mi] && <button type="button" className="ans-btn ghost" onClick={() => patch((d) => ({ mrev: { ...d.mrev, [mi]: true } }))}><Ms n="help" />Follow-up</button>}</div></div></div>
+          <div className="q-tools"><button type="button" className="ans-btn ghost" aria-expanded={!!doc.mrev[mi]} onClick={() => patch((d) => ({ mrev: { ...d.mrev, [mi]: !d.mrev[mi] } }))}><Ms n={doc.mrev[mi] ? "visibility_off" : "visibility"} />{doc.mrev[mi] ? "Hide follow-up" : "Show follow-up"}</button></div></div></div>
         {doc.mrev[mi] && <div className="fu-wrap"><div className="stack fu pop"><div className="icard"><small>Follow-up</small><p className="q">{q[1]}</p></div></div></div>}
         <StepNav i={mi} n={list.length} onGo={(i) => patch({ mi: i })} noun="question" />
       </div>
