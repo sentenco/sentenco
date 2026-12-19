@@ -7,16 +7,16 @@ export const BEFORE = "Before class: read the student's profile, check your soun
 
 const T = {
   en: {
-    well: "What you did well", words: "New words and corrections",
+    fb: "Your feedback", well: "What you did well",
     rate: "On a scale of 1 to 10, how would you rate our class?", top: "10 is the highest",
-    better: "What could be better? Please share any suggestions.",
+    better: "What could be better?", any: "Please share any suggestions.",
     about: "About I-Fal",
     info: [["Flexible time", "Choose your class times with our booking system."], ["25 minutes", "Each regular class lasts 25 minutes."],
       ["A report every time", "You get a session report after every class."], ["Lessons you choose", "Pick what you like. Most lessons are open conversations."]],
     bye: "Thank you!", see: "It was great to meet you. See you soon!",
   },
   he: {
-    well: "מה הלך מצוין", words: "מילים חדשות ותיקונים",
+    fb: "המשוב שלך", well: "מה הלך מצוין",
     rate: "בסולם מ-1 עד 10, איזה ציון תתנו לשיעור שלנו?", top: "10 הוא הציון הגבוה ביותר",
     better: "מה אפשר לשפר? נשמח לשמוע כל הצעה.",
     about: "על I-Fal",
@@ -25,7 +25,7 @@ const T = {
     bye: "תודה רבה!", see: "היה נעים מאוד להכיר. להתראות בקרוב!",
   },
   pl: {
-    well: "Co poszło Ci świetnie", words: "Nowe słowa i poprawki",
+    fb: "Twoja informacja zwrotna", well: "Co poszło Ci świetnie",
     rate: "W skali od 1 do 10, jak oceniasz naszą lekcję?", top: "10 to najwyższa ocena",
     better: "Co możemy poprawić? Chętnie poznamy każdą sugestię.",
     about: "O I-Fal",
@@ -36,18 +36,21 @@ const T = {
 };
 const ICONS = ["calendar_month", "schedule", "assignment", "forum"];
 
-// One Feedback slide as HTML, with the translation when lang is given. On the slides with writing boxes the translation has
-// its own space, so showing or hiding it never moves a box away from the writing.
+// One Feedback slide as HTML: a panel in the theme's color on the left, the student's part on the right. With lang, the
+// translation shows too. It never changes the height of anything above a writing box, so the writing stays in its place.
 export const SLIDES = 5;
 export function slide(n, lang, rated) {
-  const t = T.en, o = T[lang], tr = (x, cls = "") => (o ? `${cls === "dot" ? `<u aria-hidden="true">·</u>` : ""}<em class="tr ${cls}" lang="${lang}" dir="${lang === "he" ? "rtl" : "ltr"}">${x(o)}</em>` : "");
+  const t = T.en, o = T[lang], tr = (x) => (o ? `<em class="tr" lang="${lang}" dir="${lang === "he" ? "rtl" : "ltr"}">${x(o)}</em>` : "");
+  const pic = (name) => `<div class="arch"><img src="/trial/${name}.jpg" alt="" draggable="false" decoding="sync"></div>`;
+  const page = (title, under, foot, body) => `<aside>${title ? `<h2>${title}</h2>` : ""}${under}${foot}</aside><div class="body">${body}</div>`;
+  const box = (title, under) => `<div class="box"><h3>${title}${under}</h3></div>`;
   return [
-    () => `<h2 class="row">${t.well}${tr((x) => x.well)}</h2><div class="room"></div><h2 class="row">${t.words}${tr((x) => x.words)}</h2><div class="room big"></div>`,
-    () => `<h2 class="mid">${t.rate}</h2>${tr((x) => x.rate, "under")}<div class="rate">${Array.from({ length: 10 }, (_, i) => `<button data-rate="${i + 1}" aria-pressed="${rated === i + 1}">${i + 1}</button>`).join("")}</div><p>${t.top}${tr((x) => x.top, "dot")}</p>`,
-    () => `<h2>${t.better}</h2><div class="line">${tr((x) => x.better)}</div><div class="room big"></div>`,
-    () => `<h2 class="mid">${t.about}${tr((x) => x.about, "dot")}</h2><div class="info">${t.info.map(([a, b], i) => `<div><i aria-hidden="true">${ICONS[i]}</i><section><b>${a}</b><span>${b}</span>${tr((x) => `<b>${x.info[i][0]}</b><span>${x.info[i][1]}</span>`, "block")}</section></div>`).join("")}</div>`,
-    () => `<h1>${t.bye}</h1><p>${t.see}</p>${tr((x) => `<b>${x.bye}</b> ${x.see}`, "under")}`,
+    () => page(t.fb, tr((x) => x.fb), pic("happy"), box(t.well, tr((x) => x.well))),
+    () => page(t.rate, tr((x) => x.rate), `<div class="arch score" data-score>${rated || "?"}</div>`,
+      `<div class="rate">${Array.from({ length: 10 }, (_, i) => `<button data-rate="${i + 1}" aria-label="${i + 1} out of 10" aria-pressed="${rated === i + 1}"></button>`).join("")}</div><p>${t.top}</p>${tr((x) => x.top)}`),
+    () => page(t.better, tr((x) => x.better), pic("message"), box(t.any, "")),
+    () => page(t.about, tr((x) => x.about), pic("teacher"),
+      `<div class="info">${t.info.map(([a, b], i) => `<div><i aria-hidden="true">${ICONS[i]}</i><section><b>${a}</b><span>${b}</span></section>${tr((x) => `<b>${x.info[i][0]}</b><span>${x.info[i][1]}</span>`)}</div>`).join("")}</div>`),
+    () => page("", "", pic("hi"), `<h1>${t.bye}</h1><p>${t.see}</p>${tr((x) => `${x.bye} ${x.see}`)}`),
   ][n]();
 }
-// Only these slides are centered from top to bottom.
-export const CENTERED = [1, 3, 4];
