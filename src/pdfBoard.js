@@ -1,4 +1,4 @@
-// PDFs, Sentenco lessons and a whiteboard in one window, so a class never needs a second window.
+// The Sentenco player: lessons, PDFs and a whiteboard in one window, as tabs with one + button.
 // Plain JavaScript on purpose: it draws on canvases and keeps lesson frames alive between tabs. PdfBoard.jsx mounts it.
 // PDFs and writing are saved only in this browser (IndexedDB "sentenco-board"); nothing is uploaded.
 
@@ -19,32 +19,33 @@ function pdfLib() {
 
 const HTML = `<header>
   <button id="home" title="Back to Homeroom" aria-label="Back to Homeroom"><i aria-hidden="true">home</i></button>
-  <button id="open" title="Open a PDF"><i aria-hidden="true">folder_open</i><span>Open PDF</span></button>
-  <button id="lessons" title="Open a Sentenco lesson"><i aria-hidden="true">school</i><span>Lessons</span></button>
   <div id="tabs"></div>
-  <div class="seg" role="group" aria-label="View">
-    <button data-v="pdf">Slides</button><button data-v="both">Both</button><button data-v="board" title="Press B to switch">Board</button>
+  <button id="plus" title="Add a lesson or a PDF" aria-label="Add a lesson or a PDF" aria-haspopup="menu" aria-expanded="false"><i aria-hidden="true">add</i><span>Add</span></button>
+  <div id="views" role="group" aria-label="What to show">
+    <button data-v="pdf" title="Only the page" aria-label="Only the page"><b class="lay"></b><span>Page</span></button>
+    <button data-v="side" title="Board beside the page" aria-label="Board beside the page"><b class="lay side"></b><span>Beside</span></button>
+    <button data-v="down" title="Board below the page" aria-label="Board below the page"><b class="lay down"></b><span>Below</span></button>
+    <button data-v="board" title="Only the board" aria-label="Only the board"><b class="lay board"></b><span>Board</span></button>
   </div>
-  <button id="turn"><i aria-hidden="true">splitscreen</i></button>
-  <button id="look" title="Change the design" aria-label="Change the design"><i aria-hidden="true">palette</i></button>
-  <button id="full" title="Full screen" aria-label="Full screen"><i aria-hidden="true">fullscreen</i></button>
+  <button id="look" title="Themes" aria-label="Themes" aria-haspopup="true" aria-expanded="false"><i aria-hidden="true">palette</i></button>
   <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
 </header>
-<nav id="rail" aria-label="Tools">
+<div id="dock" role="toolbar" aria-label="Writing tools">
   <button data-t="hand" title="Move (V)" aria-label="Move"><i aria-hidden="true">pan_tool</i></button>
   <button data-t="pen" title="Pen (P)" aria-label="Pen"><i aria-hidden="true">edit</i></button>
   <button data-t="mark" title="Highlighter (H)" aria-label="Highlighter"><i aria-hidden="true">ink_highlighter</i></button>
   <button data-t="text" title="Text (T)" aria-label="Text"><i aria-hidden="true">title</i></button>
   <button data-t="erase" title="Eraser (E)" aria-label="Eraser"><i aria-hidden="true">ink_eraser</i></button>
-  <hr><div id="cols" role="group" aria-label="Color"></div><hr><div id="sizes" role="group" aria-label="Size"></div><hr>
+  <hr><span id="cols" role="group" aria-label="Color"></span>
+  <button id="size"></button><hr>
   <button id="undo" title="Undo" aria-label="Undo"><i aria-hidden="true">undo</i></button>
   <button id="redo" title="Redo" aria-label="Redo"><i aria-hidden="true">redo</i></button>
-</nav>
+</div>
 <main id="stage">
-  <section class="pane" id="pd" aria-label="PDF">
+  <section class="pane" id="pd" aria-label="Page">
     <div class="scroll" id="ps"><div id="pages"></div></div>
     <div class="scroll off" id="ls"></div>
-    <div id="empty"><h1>What are you teaching?</h1><p>Open a Sentenco lesson or your own PDF. You can also drop a PDF here. It stays on this computer.</p><div><button class="big" id="lessons2">Sentenco lesson</button><button class="big alt" id="open2">PDF</button></div></div>
+    <div id="empty"><h1>What are you teaching?</h1><p>You can also drop a PDF here. It stays on this computer.</p><div><button class="big" id="lessons2"><i aria-hidden="true">school</i>Sentenco lesson</button><button class="big alt" id="open2"><i aria-hidden="true">description</i>PDF</button></div></div>
     <div class="bar" id="lbar" hidden>
       <button id="back" title="Choose another lesson" aria-label="Choose another lesson"><i aria-hidden="true">apps</i><span>Lessons</span></button>
       <button id="lout" title="Zoom out" aria-label="Zoom out"><i aria-hidden="true">remove</i></button>
@@ -70,13 +71,19 @@ const HTML = `<header>
       <button id="sprev" title="Previous board" aria-label="Previous board"><i aria-hidden="true">chevron_left</i></button>
       <span id="snum"></span>
       <button id="snext" title="Next board" aria-label="Next board"><i aria-hidden="true">chevron_right</i></button>
-      <button id="snew" title="New page" aria-label="New page"><i aria-hidden="true">add</i><span>New page</span></button>
+      <button id="snew" title="New board" aria-label="New board"><i aria-hidden="true">note_add</i></button>
       <button id="paper" title="Plain, lines or dots" aria-label="Change paper"><i aria-hidden="true">grid_on</i></button>
-      <button id="sclear" title="Clear this board" aria-label="Clear this board"><i aria-hidden="true">ink_eraser</i><span>Clear</span></button>
+      <button id="sclear" title="Clear this board" aria-label="Clear this board"><i aria-hidden="true">delete_sweep</i></button>
       <button id="sdel" title="Delete this board" aria-label="Delete this board"><i aria-hidden="true">delete</i></button>
     </div>
   </section>
 </main>
+<div id="menu" class="pop" role="menu" aria-label="Add" hidden>
+  <button role="menuitem" id="addLesson"><i aria-hidden="true">school</i><span><b>Sentenco lesson</b><small>Pick from your lessons</small></span></button>
+  <button role="menuitem" id="addPdf"><i aria-hidden="true">description</i><span><b>PDF</b><small>Open a file from this computer</small></span></button>
+  <button role="menuitem" id="addTr"><i aria-hidden="true">translate</i><span><b>Google Translate</b><small>Opens in a small window</small></span></button>
+</div>
+<section id="themes" class="pop" aria-label="Themes" hidden><h2>Choose your theme</h2><div role="radiogroup" aria-label="Themes" id="cards"></div></section>
 <div id="toast" role="status" hidden><span></span><button></button></div>`;
 
 export function mountPdfBoard(root, { onHome }) {
@@ -87,7 +94,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), DPR=()=>Math.min(2.5,window.devi
 const COLORS=[["Navy","#1B2A4A"],["Red","#E0362C"],["Blue","#2563EB"],["Green","#16803C"],["Yellow","#FFD400"]];
 const SIZES={pen:[2.5,5,10],mark:[16,26,42],text:[24,34,52]}, PAPERS=["","lines","dots"];
 // Everything that is saved. Drawings are measured in thousandths of the page width, so they fit any window size.
-let S={view:"both",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},look:"soft",docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",split:.5};
+let S={view:"both",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},look:"brand",docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",split:.5};
 
 /* ---- saving in this browser ----
    Opening the board always starts clean. Only a refresh brings the work back, so an accident in class loses nothing.
@@ -285,7 +292,7 @@ function closeLesson(id){endText();const i=S.docs.findIndex(d=>d.id===id),d=S.do
 /* ---- board ---- */
 function board(){S.sheet=clamp(S.sheet,0,S.sheets.length-1);const s=$("bs"),el=$("sheet"),W=s.clientWidth;if(!W)return;
   el.style.height=Math.max(s.clientHeight,W*1.4)+"px";el.style.setProperty("--w",W+"px");el.className="sf "+S.paper;
-  $("snum").textContent=`${S.sheet+1} of ${S.sheets.length}`;$("sprev").disabled=!S.sheet;$("snext").disabled=S.sheet===S.sheets.length-1;$("sdel").disabled=S.sheets.length<2;paint(sheetSf)}
+  $("snum").textContent=`${S.sheet+1} of ${S.sheets.length}`;$("sprev").disabled=!S.sheet;$("snext").disabled=S.sheet===S.sheets.length-1;$("sdel").hidden=S.sheets.length<2;paint(sheetSf)}
 function goSheet(i){endText();S.sheet=clamp(i,0,S.sheets.length-1);$("bs").scrollTop=0;act="board";board();save()}
 function newSheet(){endText();const s={id:uid(),items:[]},i=S.sheet+1;S.sheets.splice(i,0,s);goSheet(i);did({undo(){S.sheets=S.sheets.filter(x=>x!==s);S.sheet=i-1},redo(){S.sheets.splice(i,0,s);S.sheet=i}})}
 function delSheet(){endText();const i=S.sheet,s=S.sheets[i];S.sheets.splice(i,1);goSheet(Math.min(i,S.sheets.length-1));did({w:{sheet:s.id},undo(){S.sheets.splice(i,0,s)},redo(){S.sheets=S.sheets.filter(x=>x!==s);S.sheet=Math.max(0,i-1)}});toast("Board deleted","Undo",undo)}
@@ -299,8 +306,8 @@ function layout(){const st=$("stage"),W=st.clientWidth,H=st.clientHeight,cd=doc(
   else if(stack){set($("pd"),0,0,W,a-g/2);set($("bd"),0,a+g/2,W,H-a-g/2);set($("grip"),0,a-g/2,W,g)}
   else{set($("pd"),0,0,a-g/2,H);set($("bd"),a+g/2,0,W-a-g/2,H);set($("grip"),a-g/2,0,g,H)}
   $("pd").classList.toggle("off",S.view==="board");$("bd").classList.toggle("off",!both&&S.view!=="board");$("grip").hidden=!both;
-  const t=$("turn"),say=stack?"Put the board beside the slides":"Put the board below the slides";t.hidden=!both||W<520;t.title=say;t.setAttribute("aria-label",say);t.classList.toggle("side",stack);
-  for(const b of all("[data-v]"))b.setAttribute("aria-pressed",b.dataset.v===S.view)}
+  for(const b of all("[data-v]"))b.setAttribute("aria-pressed",b.dataset.v===(S.view==="both"?(stack?"down":"side"):S.view));
+  all("[data-v=side]")[0].hidden=W<520}
 function setView(v){endText();S.view=v;if(v!=="both")act=v;layout();save()}
 const flip=()=>setView(S.view==="board"||(S.view==="both"&&act==="board")?"pdf":"board");
 const ro=new ResizeObserver(l=>{for(const e of l)if(e.target===$("stage"))layout();else if(e.target===$("pd"))fitPdf();else{if(editing?.sf===sheetSf)endText();board()}});
@@ -310,44 +317,56 @@ $("grip").onpointerdown=e=>{const g=$("grip");e.preventDefault();root.classList.
 function tools(){const k=S.tool,o=SIZES[k]?k:"pen",off=!SIZES[k];
   root.classList.remove("hand","draw","type","erase");root.classList.add(...(k==="hand"?["hand"]:k==="text"?["draw","type"]:k==="erase"?["draw","erase"]:["draw"]));
   for(const b of all("[data-t]"))b.setAttribute("aria-pressed",b.dataset.t===k);
-  [...$("cols").children].forEach((b,i)=>{b.disabled=off;b.setAttribute("aria-pressed",!off&&S.color[o]===COLORS[i][1])});
-  [...$("sizes").children].forEach((b,i)=>{b.disabled=off;b.setAttribute("aria-pressed",!off&&S.size[o]===i)});
+  [...$("cols").children].forEach((b,i)=>b.setAttribute("aria-pressed",!off&&S.color[o]===COLORS[i][1]));
+  const n=["thin","medium","thick"][S.size[o]],z=$("size");z.disabled=off;z.title="Thickness: "+n;z.setAttribute("aria-label",z.title);z.style.setProperty("--w",[3,6,11][S.size[o]]+"px");
   $("undo").disabled=!past.length;$("redo").disabled=!future.length}
 function tabs(){$("tabs").replaceChildren(...S.docs.map(d=>{const t=document.createElement("div"),a=document.createElement("button"),n=document.createElement("span"),x=document.createElement("button"),i=document.createElement("i");
   t.className="tab"+(d.id===S.cur?" on":"");n.textContent=d.name;a.title=d.name;const q=document.createElement("i");q.textContent=d.lesson?"school":"description";q.ariaHidden="true";a.append(q,n);a.onclick=async()=>{if(S.view==="board")setView("pdf");if(S.cur!==d.id)await openDoc(d.id)};
-  i.textContent="close";i.ariaHidden="true";x.append(i);x.title="Close this PDF";x.setAttribute("aria-label","Close "+d.name);x.onclick=()=>closeDoc(d.id);t.append(a,x);return t}));
+  i.textContent="close";i.ariaHidden="true";x.append(i);x.title="Close";x.setAttribute("aria-label","Close "+d.name);x.onclick=()=>closeDoc(d.id);t.append(a,x);return t}));
   $("tabs").querySelector(".on")?.scrollIntoView({block:"nearest",inline:"nearest"})}
 const tool=t=>{endText();S.tool=t;tools();save()};
-$("cols").innerHTML=COLORS.map(([n,c])=>`<button class="c" style="--c:${c}" title="${n}" aria-label="${n}"><b></b></button>`).join("");
-$("sizes").innerHTML=["Thin","Medium","Thick"].map((n,i)=>`<button class="z" style="--s:${[2,5,10][i]}px" title="${n}" aria-label="${n}"><b></b></button>`).join("");
-[...$("cols").children].forEach((b,i)=>b.onclick=()=>{S.color[S.tool]=COLORS[i][1];tools();save()});
-[...$("sizes").children].forEach((b,i)=>b.onclick=()=>{S.size[S.tool]=i;tools();save()});
+$("cols").innerHTML=COLORS.map(([n,c])=>`<button class="c" style="--c:${c}" title="${n}" aria-label="${n}"></button>`).join("");
+[...$("cols").children].forEach((b,i)=>b.onclick=()=>{endText();if(!SIZES[S.tool])S.tool="pen";S.color[S.tool]=COLORS[i][1];tools();save()});
 for(const b of all("[data-t]"))b.onclick=()=>tool(b.dataset.t);
-for(const b of all("[data-v]"))b.onclick=()=>setView(b.dataset.v);
+for(const b of all("[data-v]"))b.onclick=()=>{const v=b.dataset.v;if(v==="side"||v==="down"){S.stack=v==="down";setView("both")}else setView(v)};
 const clear=w=>{endText();if(items(w).length){change(w,[]);paintAll();toast("Cleared","Undo",undo)}};
 const zoomL=k=>{const d=doc();d.zoom=k?clamp(Math.round(d.zoom*k*100)/100,.5,4):1;fitLesson();save()};
+/* ---- the + menu and the themes ---- */
+const shut=()=>{for(const[p,b]of[["menu","plus"],["themes","look"]]){$(p).hidden=true;$(b).setAttribute("aria-expanded","false")}};
+function toggle(p,b){const open=$(p).hidden;shut();if(!open)return false;$(p).hidden=false;$(b).setAttribute("aria-expanded","true");$(p).style.top=$(b).getBoundingClientRect().bottom+8+"px";return true}
+window.addEventListener("pointerdown",e=>{if(!e.target.closest?.("#menu,#themes,#plus,#look"))shut()},{signal});
+// A click inside a lesson never reaches this page, but the lesson taking the focus does.
+window.addEventListener("blur",shut,{signal});
+// Google doesn't let other sites show Translate inside them, so it gets a small window at the player's right edge.
+function translate(){const w=480,h=Math.min(680,screen.availHeight-80),left=Math.max(0,Math.min(window.screenX+window.outerWidth-w-24,screen.availLeft+screen.availWidth-w));
+  const t=window.open("https://translate.google.com/","sentencoTranslate",`width=${w},height=${h},left=${left},top=${window.screenY+90}`);if(t)t.focus();else toast("Your browser blocked the Google Translate window. Allow pop-ups for Sentenco, then try again.")}
 const on={undo,redo,pprev:()=>goPage(pg()-1),pnext:()=>goPage(pg()+1),zin:()=>zoom(doc().zoom*1.2),zout:()=>zoom(doc().zoom/1.2),zfit:()=>zoom(1),pclear:()=>clear({doc:S.cur,page:pg()}),
   sprev:()=>goSheet(S.sheet-1),snext:()=>goSheet(S.sheet+1),snew:newSheet,sdel:delSheet,sclear:()=>clear(sheetSf.where()),paper(){S.paper=PAPERS[(PAPERS.indexOf(S.paper)+1)%3];board();save()},
-  open:()=>$("file").click(),open2:()=>$("file").click(),lessons:newLesson,lessons2:newLesson,home:onHome,
+  open2:()=>$("file").click(),lessons2:newLesson,addPdf(){shut();$("file").click()},addLesson(){shut();newLesson()},addTr(){shut();translate()},home:onHome,size(){S.size[S.tool]=(S.size[S.tool]+1)%3;tools();save()},
   back:()=>pickLesson(doc()),lin:()=>zoomL(1.2),lout:()=>zoomL(1/1.2),lfit:()=>zoomL(0),lclear:()=>clear(frameOf(doc()).where()),
   write(){endText();const f=frameOf(doc());f.write=!f.write;if(f.write&&S.tool==="hand")tool("pen");root.classList.toggle("write",f.write);$("write").setAttribute("aria-pressed",f.write)},
-  turn(){endText();S.stack=!$("stage").classList.contains("stack");layout();save()},
-  look(){S.look=LOOKS[(LOOKS.indexOf(S.look)+1)%LOOKS.length];look();layout();save();toast("Design: "+{gingham:"Gingham",soft:"Soft light",rooms:"Color rooms",pin:"Blue stripe"}[S.look])},full(){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())?.catch(()=>toast("Full screen isn't available here."))}};
+  plus(){if(toggle("menu","plus")){const m=$("menu");m.style.left=clamp($("plus").getBoundingClientRect().left,12,Math.max(12,root.clientWidth-m.offsetWidth-12))+"px";m.querySelector("button").focus({preventScroll:true})}},
+  look(){toggle("themes","look")}};
 for(const k in on)$(k).onclick=on[k];
-$("full").hidden=!document.fullscreenEnabled;
+// The player has its own window. The home button is only for when it opened as a normal page.
+$("home").hidden=window.name==="sentencoPlayer";
 $("file").onchange=e=>{const f=[...e.target.files];e.target.value="";add(f)};
 $("pnum").onchange=e=>{const n=parseInt(e.target.value,10);e.target.blur();if(n)goPage(n-1);where()};$("pnum").onfocus=e=>e.target.select();
 window.addEventListener("dragover",e=>{e.preventDefault();root.classList.add("drop")},{signal});
 window.addEventListener("dragleave",e=>{if(!e.relatedTarget)root.classList.remove("drop")},{signal});
 window.addEventListener("drop",e=>{e.preventDefault();root.classList.remove("drop");add([...e.dataTransfer.files])},{signal});
-window.addEventListener("keydown",e=>{const cmd=e.metaKey||e.ctrlKey;if(/INPUT|TEXTAREA/.test(e.target.tagName))return;
+window.addEventListener("keydown",e=>{if(e.key==="Escape"){const b=!$("menu").hidden?"plus":!$("themes").hidden?"look":"";if(b){shut();$(b).focus();return}}
+  const cmd=e.metaKey||e.ctrlKey;if(/INPUT|TEXTAREA/.test(e.target.tagName))return;
   if(cmd&&e.key.toLowerCase()==="z"){e.preventDefault();return e.shiftKey?redo():undo()}
   if(cmd||e.altKey)return;const k=e.key.toLowerCase(),t={v:"hand",p:"pen",h:"mark",t:"text",e:"erase"}[k];
   if(t){e.preventDefault();return tool(t)}if(k==="b")return flip();
   const m={arrowright:1,pagedown:1,arrowleft:-1,pageup:-1}[k];if(m){e.preventDefault();if(S.view==="board"||(S.view==="both"&&act==="board"))goSheet(S.sheet+m);else if(pages.length)goPage(pg()+m)}},{signal});
 listen(sheetSf);
-const LOOKS=["gingham","soft","rooms","pin"];
-function look(){if(!LOOKS.includes(S.look))S.look="soft";root.dataset.look=S.look}
+// name, where the tools sit, and the three colors of its little preview
+const LOOKS={brand:["Sentenco","left","#E4E8F2","#1B2A4A","#F4623E"],pistachio:["Pistachio","foot","#CFE0B4","#2B5138","#F08C86"],lilac:["Lilac and lemon","left","#CDC9F4","#2C2560","#F5EE76"],cherry:["Cherry and sky","foot","#BFDDF5","#C81E45","#FCE4E9"],olive:["Rose and olive","left","repeating-linear-gradient(90deg,#F4B9C1 0 11px,#FDF4F1 11px 22px)","#59672B","#59672B"],butter:["Butter and cobalt","foot","conic-gradient(#FFDD70 25%,#FFECAB 0 50%,#FFDD70 0 75%,#FFECAB 0) 0 0/22px 22px","#2447C4","#F2552C"]};
+$("cards").innerHTML=Object.entries(LOOKS).map(([k,[n,,a,b,c]])=>`<button role="radio" data-k="${k}"><b class="mini" style="--a:${a};--b:${b};--c:${c}"><u></u><u></u><u></u><u></u></b>${n}</button>`).join("");
+for(const b of $("cards").children)b.onclick=()=>{S.look=b.dataset.k;look();layout();save();$("themes").style.top=$("look").getBoundingClientRect().bottom+8+"px"};
+function look(){if(!LOOKS[S.look])S.look="brand";root.dataset.look=S.look;root.dataset.dock=LOOKS[S.look][1];for(const b of $("cards").children)b.setAttribute("aria-checked",b.dataset.k===S.look)}
 
 (async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,...setup};if(old?.sheets?.length)S={...S,...old};tidy().catch(()=>{})}catch{oops()}
   if(dead)return;look();
