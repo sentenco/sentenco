@@ -96,7 +96,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), DPR=()=>Math.min(2.5,window.devi
 const COLORS=[["Navy","#1B2A4A"],["Red","#E0362C"],["Blue","#2563EB"],["Green","#16803C"],["Yellow","#FFD400"]];
 const SIZES={pen:[2.5,5,10],mark:[16,26,42],text:[24,34,52]}, PAPERS=["","lines","dots"];
 // Everything that is saved. Drawings are measured in thousandths of the page width, so they fit any window size.
-let S={view:"both",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",split:.5};
+let S={view:"pdf",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",split:.5};
 
 /* ---- saving in this browser ----
    Opening the board always starts clean. Only a refresh brings the work back, so an accident in class loses nothing.
