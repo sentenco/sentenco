@@ -118,6 +118,25 @@ function StepNav({ i, n, onGo, noun = "question" }) {
 }
 function Sticky({ children, className = "", ...rest }) { return <div className={`sticky ${className}`} {...rest}>{children}</div>; }
 
+// Word pictures are optional. This looks for each one in advance, so a word without a picture never shows an empty box.
+const picExists = new Map();
+const NO_WORDS = [];
+function useWordPics(words) {
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    let off = false;
+    words.filter((w) => w.pic !== false && !picExists.has(slug(w.w))).forEach((w) => {
+      const img = new Image();
+      const done = (ok) => { picExists.set(slug(w.w), ok); if (!off) refresh((n) => n + 1); };
+      img.onload = () => done(true);
+      img.onerror = () => done(false);
+      img.src = `/curriculum/just-talk/pics/${slug(w.w)}.jpeg`;
+    });
+    return () => { off = true; };
+  }, [words]);
+  return (w) => w.pic !== false && picExists.get(slug(w.w)) === true;
+}
+
 /* ---------- activities ---------- */
 function Activity({ a, folder, act, setAct, addPage }) {
   if (!a) return null;
@@ -169,9 +188,9 @@ function Activity({ a, folder, act, setAct, addPage }) {
     return (
       <div className="flipgrid">
         <div className="fg-grid">{a.people.map((p) => (
-          <button type="button" key={p} className={`fg-card${down[p] ? " down" : ""}`} onClick={() => setAct({ down: { ...down, [p]: !down[p] } })}>
-            <SoarPic src={`/curriculum/just-talk/pics/guess-${slug(p)}.jpeg`} label={p} size={96} zoom="off" />
-            <b>{p}</b>
+          <button type="button" key={p.n} className={`fg-card${down[p.n] ? " down" : ""}`} onClick={() => setAct({ down: { ...down, [p.n]: !down[p.n] } })}>
+            <b>{p.n}</b>
+            {p.d.map((x) => <span key={x}>{x}</span>)}
           </button>
         ))}</div>
         <button type="button" className="mini" onClick={() => setAct({ down: {} })}>Stand everyone up again</button>
@@ -307,6 +326,7 @@ function Board({ check = false }) {
   const { topic, n, stage } = useParams();
   const L = useMemo(() => findLesson(topic, n, check ? stage : null), [topic, n, stage, check]);
   const B = L ? BOARDS[L.key] : null;
+  const hasPic = useWordPics(B?.words || NO_WORDS);
   const steps = useMemo(() => (B && B.words.length ? STEPS_ALL : STEPS_ALL.filter((s) => s !== "Words")), [B]);
 
   const [lang, setLang] = useState(() => lsGet("jt-lang", "Hebrew"));
@@ -498,7 +518,6 @@ function Board({ check = false }) {
       return { built: { ...d.built, [d.qi]: f } };
     });
     const clearFrame = () => patch((d) => { const f = [...(d.built[d.qi] || [])]; for (let i = start; i < start + parts.length - 1; i++) f[i] = ""; return { built: { ...d.built, [d.qi]: f } }; });
-    const picSize = Q.pics.length > 2 ? 160 : Q.pics.length > 1 ? 210 : 270;
     return (
       <div className="lesson" key={cur}>
         {cur === "Words" && (
@@ -506,9 +525,9 @@ function Board({ check = false }) {
             <div className="words">{B.words.map((w) => (
               <button type="button" key={w.w} className={`word${doc.word === w.w ? " on" : doc.seen.includes(w.w) ? " seen" : ""}`} onClick={() => patch((d) => ({ word: w.w, seen: d.seen.includes(w.w) ? d.seen : [...d.seen, w.w] }))}>{w.w}</button>
             ))}</div>
-            {W && W.pic !== false && <div className="showcase" key={W.w}><Pic folder={L.folder} label={W.w} size={270} /></div>}
+            {W && hasPic(W) && <div className="showcase" key={W.w}><Pic folder={L.folder} label={W.w} size={270} /></div>}
             {W ? (
-              <div className="explain" key={`e${W.w}`}>
+              <div className={`explain${hasPic(W) ? "" : " big"}${W.w.length > 11 ? " long" : ""}`} key={`e${W.w}`}>
                 <span className="ew-row"><b className="ew">{W.w}</b><Spk text={W.w} /></span>
                 <span className="m">{W.m}</span>
                 <Tr key={W.w} text={W.w} lang={lang} small />
@@ -521,7 +540,6 @@ function Board({ check = false }) {
           <>
             <div className="feature" key={`q${doc.qi}`}>
               <QCard label={`Question ${doc.qi + 1} of ${B.questions.length}`} text={Q.q} lang={lang} />
-              {Q.pics.length > 0 && <div className="pics">{Q.pics.map((p) => <Pic key={p} folder={L.folder} label={p} size={picSize} />)}</div>}
             </div>
             <StepNav i={doc.qi} n={B.questions.length} onGo={(dd) => patch((d) => { const q = Math.max(0, Math.min(B.questions.length - 1, d.qi + dd)); return q === d.qi ? {} : { qi: q, gi: 0 }; })} />
           </>
@@ -834,8 +852,6 @@ const CSS = `
 .jtb .word.on { background: var(--green); color: #fff; border-top-color: var(--green); }
 .jtb .words.small .word { font-size: 17px; padding: 6px 12px; }
 .jtb .showcase { display: flex; justify-content: center; animation: jtbPop .35s cubic-bezier(.2,.7,.2,1) both; }
-.jtb .nopic { justify-self: center; display: grid; justify-items: center; gap: 6px; padding: 22px 30px; background: #fff; border-radius: 12px; color: var(--muted); font-size: 14px; text-align: center; max-width: 480px; box-shadow: 0 6px 14px rgba(120,60,40,.12); }
-.jtb .nopic .w { font-family: var(--disp); font-size: 44px; font-weight: 700; color: var(--ink); }
 .jtb .explain { justify-self: center; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 10px 16px; border-radius: 12px; background: #fff; box-shadow: 0 3px 8px rgba(120,60,40,.10); max-width: 100%; }
 .jtb .explain .w { display: grid; line-height: 1.05; }
 .jtb .explain .w b { font-family: var(--disp); font-weight: 700; font-size: 28px; color: var(--ink); }
@@ -934,8 +950,9 @@ const CSS = `
 .jtb .tl-btn { font-size: 12.5px; font-weight: 700; color: var(--muted); background: var(--desk); border-radius: 8px; padding: 6px 10px; white-space: nowrap; }
 .jtb .tl-card.lie .tl-btn { background: var(--red); color: #fff; }
 .jtb .fg-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; }
-.jtb .fg-card { display: grid; justify-items: center; gap: 4px; background: #fff; border-radius: 10px; padding: 8px 6px; box-shadow: 0 3px 8px rgba(120,60,40,.12); transition: transform .25s, opacity .25s, filter .25s; }
-.jtb .fg-card b { font-family: var(--disp); font-size: 18px; }
+.jtb .fg-card { display: grid; justify-items: center; align-content: start; gap: 3px; background: #fff; border-radius: 14px; padding: 14px 8px; box-shadow: 0 3px 8px rgba(120,60,40,.12); transition: transform .25s, opacity .25s, filter .25s; }
+.jtb .fg-card b { font-family: var(--disp); font-size: 22px; margin-bottom: 2px; }
+.jtb .fg-card span { font-size: 15.5px; line-height: 1.3; color: var(--ink); }
 .jtb .fg-card.down { opacity: .3; filter: grayscale(1); transform: scale(.94) rotateX(30deg); }
 .jtb .sd-count { display: inline-flex; align-items: center; gap: 10px; background: var(--desk); border-radius: 12px; padding: 6px 10px; }
 .jtb .sd-count b { font-family: var(--disp); font-size: 28px; color: var(--green); min-width: 70px; text-align: center; }
@@ -1113,7 +1130,7 @@ const CSS = `
 .jtb .word.on { background: var(--red); border-color: var(--red); color: #fff; }
 .jtb .chip { border: 1px solid var(--line); border-top: 1px solid var(--line); border-radius: 999px; box-shadow: none; font-family: var(--body); font-weight: 600; font-size: 16px; }
 .jtb .chip.on { background: var(--green); border-color: var(--green); color: #fff; }
-.jtb .explain, .jtb .nopic, .jtb .act-box, .jtb .fix, .jtb .meet { border: 1px solid var(--line); box-shadow: none; }
+.jtb .explain, .jtb .act-box, .jtb .fix, .jtb .meet { border: 1px solid var(--line); box-shadow: none; }
 .jtb .meet { border-top: 8px solid var(--red); }
 .jtb .photo { border-radius: 6px; transform: none !important; }
 .jtb .go { background: var(--green); box-shadow: 0 10px 22px rgba(27,42,74,.2); font-family: var(--disp); }
@@ -1166,6 +1183,10 @@ const CSS = `
 .jtb .ew-row { display: inline-flex; align-items: center; gap: 12px; }
 .jtb .ew { font-family: var(--disp); font-weight: 800; font-size: 50px; line-height: 1; color: var(--ink); letter-spacing: -.02em; }
 .jtb .explain .m { font-size: 21px; color: var(--muted); }
+.jtb .explain.big { gap: 14px; padding: 34px 0; }
+.jtb .explain.big .ew { font-size: 88px; }
+.jtb .explain.big.long .ew { font-size: 62px; }
+.jtb .explain.big .m { font-size: 27px; }
 .jtb .sticky.big { font-size: 34px; padding: 22px 30px 22px 26px; }
 .jtb .phr-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--soft); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 13.5px; }
 .jtb .fu-btn { align-self: center; justify-self: center; }

@@ -8,13 +8,14 @@ import { BOARDS_S5 } from "./justTalkBoardsS5.js";
 // Translations are NOT stored here: the board translates live with Sentenco's translator.
 //
 //   words:     [{ w, m (simple meaning), s (syllables, STRESSED part in capitals), pic (false = no picture, explain it) }]
-//   questions: 5 board questions, one at a time: { q, guide: [sentence frames], pics: [picture labels] }
+//   questions: 5 board questions, one at a time: { q, guide: [sentence frames] }
 //   activity:  the lesson's game, tailored to its speaking task (see ACTIVITY TYPES in JustTalkBoard.jsx)
 //   more:      More questions page: { q, f (follow-up) }
 //   yours:     Your sentences: { ask, frames }
 //   home:      practice at home: easy, 2-3 minutes, nothing to send, sets up the next lesson
-// Picture files live at /curriculum/just-talk/pics/<label-slug>.jpeg (one shared folder) and show a labelled
-// placeholder until they exist.
+// Pictures are optional. A word shows one only if /curriculum/just-talk/pics/<word-slug>.jpeg exists; otherwise the word
+// itself shows big. Questions have no pictures, so a question must make sense without one. Only 5 activity pictures are
+// needed: room-a, room-b, town-a, town-b and a-simple-town-map (they show a labelled placeholder until they exist).
 
 export const WARM = {
   meet: [
@@ -56,11 +57,11 @@ export const BOARDS = {
       { w: "your", m: "it is yours (point to them)", s: ["YOUR"], pic: false },
     ],
     questions: [
-      { q: "Hello! What's your name?", guide: ["Hello, I'm ___.", "My name is ___."], pics: ["two people shaking hands"] },
-      { q: "Nice to meet you!", guide: ["Nice to meet you too."], pics: [] },
-      { q: "How are you?", guide: ["I'm fine, thank you.", "I'm good. And you?"], pics: [] },
-      { q: "Who is this?", guide: ["He's ___.", "She's ___."], pics: ["a famous person"] },
-      { q: "Goodbye!", guide: ["Goodbye! See you!", "See you next time!"], pics: ["a person waving goodbye"] },
+      { q: "Hello! What's your name?", guide: ["Hello, I'm ___.", "My name is ___."] },
+      { q: "Nice to meet you!", guide: ["Nice to meet you too."] },
+      { q: "How are you?", guide: ["I'm fine, thank you.", "I'm good. And you?"] },
+      { q: "What's my name?", guide: ["Your name is ___.", "You're ___."] },
+      { q: "Goodbye!", guide: ["Goodbye! See you!", "See you next time!"] },
     ],
     activity: { type: "wheel", title: "Who do you meet?", how: "Spin. The teacher becomes that person. Say hello, your name, and goodbye.", items: ["a businessman", "a student", "a grandmother", "a famous singer", "a new neighbor", "a doctor"] },
     more: [
@@ -86,11 +87,11 @@ export const BOARDS = {
       { w: "there", m: "that place, far from me", s: ["THERE"], pic: false },
     ],
     questions: [
-      { q: "Where are you from?", guide: ["I'm from ___."], pics: ["a world map"] },
-      { q: "Where do you live?", guide: ["I live in ___."], pics: ["a city street"] },
-      { q: "Is it a big city?", guide: ["Yes, it is. It's big.", "No, it isn't. It's small."], pics: ["a big city", "a small town"] },
-      { q: "Where is your mother from?", guide: ["My mother is from ___.", "She's from ___."], pics: [] },
-      { q: "Where is this?", guide: ["It's in ___.", "It's here!"], pics: ["the Eiffel Tower", "Mount Fuji"] },
+      { q: "Where are you from?", guide: ["I'm from ___."] },
+      { q: "Where do you live?", guide: ["I live in ___."] },
+      { q: "Is it a big city?", guide: ["Yes, it is. It's big.", "No, it isn't. It's small."] },
+      { q: "Where is your mother from?", guide: ["My mother is from ___.", "She's from ___."] },
+      { q: "Where are you now?", guide: ["I'm in ___.", "I'm here, at home."] },
     ],
     activity: { type: "cards", title: "Who are you?", how: "Turn a card. You are that person! The teacher asks: \"What's your name? Where are you from? Where do you live?\"", items: ["You are Messi.", "You are Taylor Swift.", "You are a pizza chef from Rome.", "You are a doctor from New York.", "You are a student from Tokyo.", "You are the Queen of England."] },
     more: [
@@ -118,11 +119,11 @@ export const BOARDS = {
       { w: "old", m: "many years old", s: ["OLD"] },
     ],
     questions: [
-      { q: "How old are you?", guide: ["I'm ___ years old.", "I'm ___."], pics: ["a birthday cake with candles"] },
-      { q: "How old is your mother?", guide: ["She's ___.", "She's ___ years old."], pics: [] },
-      { q: "How old is your father?", guide: ["He's ___.", "He's ___ years old."], pics: [] },
-      { q: "Is he young or old?", guide: ["He's young.", "He's old."], pics: ["a young man", "an old man"] },
-      { q: "What's your lucky number?", guide: ["My lucky number is ___."], pics: [] },
+      { q: "How old are you?", guide: ["I'm ___ years old.", "I'm ___."] },
+      { q: "How old is your mother?", guide: ["She's ___.", "She's ___ years old."] },
+      { q: "How old is your father?", guide: ["He's ___.", "He's ___ years old."] },
+      { q: "Are you young or old?", guide: ["I'm young.", "I'm not old!"] },
+      { q: "What's your lucky number?", guide: ["My lucky number is ___."] },
     ],
     activity: { type: "wheel", title: "How old is...?", how: "Spin. Guess the age: \"He's 50!\" The other person says \"Older!\" or \"Younger!\" until it's right.", items: ["your mother", "your father", "your best friend", "your boss", "your teacher", "a famous singer"] },
     more: [
@@ -149,11 +150,11 @@ export const BOARDS = {
       { w: "smart", m: "learns fast", s: ["SMART"] },
     ],
     questions: [
-      { q: "What are you like?", guide: ["I am very ___.", "I am a little ___.", "I'm not ___."], pics: [] },
-      { q: "Are you shy or talkative?", guide: ["I am ___.", "I'm not ___."], pics: ["shy", "talkative"] },
-      { q: "Who is funny in your family?", guide: ["My ___ is funny."], pics: ["a family laughing"] },
-      { q: "What are you like at home? And at work?", guide: ["At home I am ___.", "At work I am ___."], pics: ["at home", "at work"] },
-      { q: "Describe your best friend in 3 words.", guide: ["She is ___, ___ and ___.", "He is ___, ___ and ___."], pics: ["two best friends"] },
+      { q: "What are you like?", guide: ["I am very ___.", "I am a little ___.", "I'm not ___."] },
+      { q: "Are you shy or talkative?", guide: ["I am ___.", "I'm not ___."] },
+      { q: "Who is funny in your family?", guide: ["My ___ is funny."] },
+      { q: "What are you like at home? And at work?", guide: ["At home I am ___.", "At work I am ___."] },
+      { q: "Describe your best friend in 3 words.", guide: ["She is ___, ___ and ___.", "He is ___, ___ and ___."] },
     ],
     activity: { type: "sort", title: "Me or not me?", how: "Tap a word to move it. Then say each one: \"I am talkative. I'm not lazy.\"", cols: ["Me", "Not me"], items: ["friendly", "funny", "shy", "kind", "quiet", "talkative", "lazy", "smart"] },
     more: [
@@ -179,11 +180,11 @@ export const BOARDS = {
       { w: "interesting", m: "people like to listen to them", s: ["IN", "ter", "est", "ing"] },
     ],
     questions: [
-      { q: "Who is in your photo?", guide: ["This is my ___.", "He is ___.", "She is ___."], pics: [] },
-      { q: "Is your mom careful?", guide: ["Yes, she is.", "No, she isn't. She is ___."], pics: ["a careful driver"] },
-      { q: "Who is loud in your family?", guide: ["My ___ is loud."], pics: ["a loud man"] },
-      { q: "Who is interesting in your family?", guide: ["My ___ is very interesting."], pics: ["a grandfather telling a story"] },
-      { q: "Are you like your mom or your dad?", guide: ["My ___ is ___, but I am ___."], pics: [] },
+      { q: "Who is in your photo?", guide: ["This is my ___.", "He is ___.", "She is ___."] },
+      { q: "Is your mom careful?", guide: ["Yes, she is.", "No, she isn't. She is ___."] },
+      { q: "Who is loud in your family?", guide: ["My ___ is loud."] },
+      { q: "Who is interesting in your family?", guide: ["My ___ is very interesting."] },
+      { q: "Are you like your mom or your dad?", guide: ["My ___ is ___, but I am ___."] },
     ],
     activity: { type: "dice", title: "Roll and say", how: "Roll. Say a true sentence: \"My boss is very serious.\" or \"My boss isn't serious.\"", dice: [{ name: "Who", items: ["my mom", "my dad", "my boss", "my friend", "my teacher", "my brother"] }, { name: "Word", items: ["nice", "calm", "loud", "careful", "helpful", "serious"] }] },
     more: [
@@ -208,11 +209,11 @@ export const BOARDS = {
       { w: "relaxed", m: "calm, no stress", s: ["re", "LAXED"] },
     ],
     questions: [
-      { q: "Are you tidy?", guide: ["Yes, I am.", "No, I'm not."], pics: ["a tidy bedroom"] },
-      { q: "Are you nervous before a test?", guide: ["Yes, I am. I'm very nervous.", "No, I'm not."], pics: ["a nervous student"] },
-      { q: "Is your best friend busy?", guide: ["Yes, he is.", "No, she isn't."], pics: [] },
-      { q: "Are you relaxed on the weekend?", guide: ["Yes, I am.", "No, I'm not. I'm ___."], pics: ["a relaxed person on a sofa"] },
-      { q: "Now you ask me!", guide: ["Are you ___?", "Is your mom ___?"], pics: [] },
+      { q: "Are you tidy?", guide: ["Yes, I am.", "No, I'm not."] },
+      { q: "Are you nervous before a test?", guide: ["Yes, I am. I'm very nervous.", "No, I'm not."] },
+      { q: "Is your best friend busy?", guide: ["Yes, he is.", "No, she isn't."] },
+      { q: "Are you relaxed on the weekend?", guide: ["Yes, I am.", "No, I'm not. I'm ___."] },
+      { q: "Now you ask me!", guide: ["Are you ___?", "Is your mom ___?"] },
     ],
     activity: { type: "wheel", title: "Ask me!", how: "Spin. Ask your teacher: \"Are you ___?\" Count the yes answers. 5 or more: you are a party person!", items: ["tidy", "busy", "polite", "nervous", "relaxed", "shy", "funny", "talkative"] },
     more: [
@@ -239,11 +240,11 @@ export const BOARDS = {
       { w: "wife", m: "the woman you are married to", s: ["WIFE"] },
     ],
     questions: [
-      { q: "Is your family big or small?", guide: ["My family is big.", "My family is small."], pics: ["a big family", "a small family"] },
-      { q: "Do you have brothers or sisters?", guide: ["I have ___.", "I don't have ___."], pics: [] },
-      { q: "Do you have children?", guide: ["I have a son.", "I have 2 daughters.", "I don't have children."], pics: [] },
-      { q: "Who do you live with?", guide: ["I live with my ___.", "I live alone."], pics: [] },
-      { q: "How many people are in your family?", guide: ["We are ___ people."], pics: [] },
+      { q: "Is your family big or small?", guide: ["My family is big.", "My family is small."] },
+      { q: "Do you have brothers or sisters?", guide: ["I have ___.", "I don't have ___."] },
+      { q: "Do you have children?", guide: ["I have a son.", "I have 2 daughters.", "I don't have children."] },
+      { q: "Who do you live with?", guide: ["I live with my ___.", "I live alone."] },
+      { q: "How many people are in your family?", guide: ["We are ___ people."] },
     ],
     activity: { type: "draw", title: "My family tree", how: "Draw your family tree on a new page. Then point and say: \"This is my ___.\"", page: "Family tree" },
     more: [
@@ -270,11 +271,11 @@ export const BOARDS = {
       { w: "her", m: "for a woman: her name", s: ["HER"], pic: false },
     ],
     questions: [
-      { q: "Who is this?", guide: ["This is my ___.", "His name is ___.", "Her name is ___."], pics: ["a family photo"] },
-      { q: "Who is your favorite person in your family?", guide: ["My favorite person is my ___."], pics: [] },
-      { q: "How old is your grandfather?", guide: ["He's ___ years old.", "My grandfather is ___."], pics: ["a grandfather"] },
-      { q: "Do you have cousins? How many?", guide: ["I have ___ cousins.", "I don't have cousins."], pics: [] },
-      { q: "Where do your parents live?", guide: ["My parents live in ___."], pics: [] },
+      { q: "What are your parents' names?", guide: ["His name is ___.", "Her name is ___."] },
+      { q: "Who is your favorite person in your family?", guide: ["My favorite person is my ___."] },
+      { q: "How old is your grandfather?", guide: ["He's ___ years old.", "My grandfather is ___."] },
+      { q: "Do you have cousins? How many?", guide: ["I have ___ cousins.", "I don't have cousins."] },
+      { q: "Where do your parents live?", guide: ["My parents live in ___."] },
     ],
     activity: { type: "showtell", title: "Photo show and tell", how: "Add 1 or 2 family photos. Introduce each person.", frames: ["This is my ___.", "His name is ___.", "Her name is ___."], slots: 2 },
     more: [
@@ -301,11 +302,11 @@ export const BOARDS = {
       { w: "retired", m: "older and doesn't work now", s: ["re", "TIRED"] },
     ],
     questions: [
-      { q: "What does your mother do?", guide: ["She's a ___.", "She works at ___.", "She's retired."], pics: [] },
-      { q: "Who works in your family?", guide: ["My ___ works.", "My ___ is a ___."], pics: [] },
-      { q: "Is anyone in your family a teacher?", guide: ["Yes, my ___ is a teacher.", "No, nobody."], pics: ["a teacher"] },
-      { q: "How old is your father?", guide: ["He's ___ years old."], pics: [] },
-      { q: "Where does your brother live?", guide: ["He lives in ___."], pics: [] },
+      { q: "What does your mother do?", guide: ["She's a ___.", "She works at ___.", "She's retired."] },
+      { q: "Who works in your family?", guide: ["My ___ works.", "My ___ is a ___."] },
+      { q: "Is anyone in your family a teacher?", guide: ["Yes, my ___ is a teacher.", "No, nobody."] },
+      { q: "How old is your father?", guide: ["He's ___ years old."] },
+      { q: "Where does your brother live?", guide: ["He lives in ___."] },
     ],
     activity: { type: "truthlie", title: "Two truths and one lie", how: "Type 3 facts about your family. One is a lie! The other person asks questions, then taps the lie." },
     more: [
@@ -332,11 +333,11 @@ export const BOARDS = {
       { w: "short", m: "not long", s: ["SHORT"] },
     ],
     questions: [
-      { q: "What color are your eyes?", guide: ["I have ___ eyes.", "My eyes are ___."], pics: ["brown eyes", "blue eyes"] },
-      { q: "Is your hair long or short?", guide: ["My hair is ___.", "I have ___ hair."], pics: ["long hair", "short hair"] },
-      { q: "Who has blue eyes in your family?", guide: ["My ___ has blue eyes.", "Nobody."], pics: [] },
-      { q: "What color is your mom's hair?", guide: ["She has ___ hair."], pics: [] },
-      { q: "Long hair or short hair: which is nice?", guide: ["Long hair is nice.", "Short hair is nice."], pics: [] },
+      { q: "What color are your eyes?", guide: ["I have ___ eyes.", "My eyes are ___."] },
+      { q: "Is your hair long or short?", guide: ["My hair is ___.", "I have ___ hair."] },
+      { q: "Who has blue eyes in your family?", guide: ["My ___ has blue eyes.", "Nobody."] },
+      { q: "What color is your mom's hair?", guide: ["She has ___ hair."] },
+      { q: "Long hair or short hair: which is nice?", guide: ["Long hair is nice.", "Short hair is nice."] },
     ],
     activity: { type: "dice", title: "Roll a face", how: "Roll. Draw the face on a new page and say: \"She has blue eyes and long hair.\"", dice: [{ name: "Eyes", items: ["blue", "brown", "green", "black"] }, { name: "Hair", items: ["long", "short", "black", "brown", "blonde", "red"] }] },
     more: [
@@ -363,13 +364,22 @@ export const BOARDS = {
       { w: "old", m: "many years old", s: ["OLD"] },
     ],
     questions: [
-      { q: "Is he tall or short?", guide: ["He's tall.", "He's short."], pics: ["a tall man", "a short man"] },
-      { q: "Who is tall in your family?", guide: ["My ___ is tall."], pics: [] },
-      { q: "Who has glasses in your family?", guide: ["My ___ has glasses.", "Nobody."], pics: ["a woman with glasses"] },
-      { q: "Does he have a beard?", guide: ["Yes, he does.", "No, he doesn't."], pics: ["a man with a beard"] },
-      { q: "Describe your best friend.", guide: ["She is ___.", "She has ___."], pics: [] },
+      { q: "Are you tall or short?", guide: ["I'm tall.", "I'm short."] },
+      { q: "Who is tall in your family?", guide: ["My ___ is tall."] },
+      { q: "Who has glasses in your family?", guide: ["My ___ has glasses.", "Nobody."] },
+      { q: "Does your father have a beard?", guide: ["Yes, he does.", "No, he doesn't."] },
+      { q: "Describe your best friend.", guide: ["She is ___.", "She has ___."] },
     ],
-    activity: { type: "flipgrid", title: "Guess who", how: "Pick one person secretly. The other person asks: \"Does he have glasses? Is she tall?\" Tap a card to put it down.", people: ["Anna", "Ben", "Carlos", "Dana", "Eli", "Fatima", "Greg", "Hana"] },
+    activity: { type: "flipgrid", title: "Guess who", how: "Pick one person secretly. The other person asks: \"Does he have glasses? Is she tall?\" Tap a card to put it down.", people: [
+      { n: "Anna", d: ["young, tall", "long, curly hair", "glasses"] },
+      { n: "Ben", d: ["old, short", "straight hair", "glasses, a beard"] },
+      { n: "Carlos", d: ["young, tall", "short, curly hair", "a beard"] },
+      { n: "Dana", d: ["old, short", "long, straight hair", "no glasses"] },
+      { n: "Eli", d: ["old, tall", "short, straight hair", "a beard"] },
+      { n: "Fatima", d: ["young, short", "long, curly hair", "no glasses"] },
+      { n: "Greg", d: ["young, short", "straight hair", "glasses"] },
+      { n: "Hana", d: ["old, tall", "short, curly hair", "glasses"] },
+    ] },
     more: [
       { q: "Do you wear glasses?", f: "When?" },
       { q: "Is your father tall?", f: "And you?" },
@@ -393,11 +403,11 @@ export const BOARDS = {
       { w: "face", m: "eyes, nose and mouth", s: ["FACE"] },
     ],
     questions: [
-      { q: "Who do you look like?", guide: ["I look like my ___."], pics: ["a mother and daughter who look alike"] },
-      { q: "Do you look like your mom or your dad?", guide: ["I look like my ___.", "People say I look like my ___."], pics: [] },
-      { q: "What is the same?", guide: ["We both have ___."], pics: [] },
-      { q: "What is different?", guide: ["He has ___, but I have ___."], pics: [] },
-      { q: "Who has the same smile as you?", guide: ["My ___ has the same smile."], pics: ["two smiling sisters"] },
+      { q: "Who do you look like?", guide: ["I look like my ___."] },
+      { q: "Do you look like your mom or your dad?", guide: ["I look like my ___.", "People say I look like my ___."] },
+      { q: "What is the same?", guide: ["We both have ___."] },
+      { q: "What is different?", guide: ["He has ___, but I have ___."] },
+      { q: "Who has the same smile as you?", guide: ["My ___ has the same smile."] },
     ],
     activity: { type: "showtell", title: "Spot the same", how: "Add a photo of you and one of a family member. Find 3 things the same and 2 different.", frames: ["We both have ___.", "He has ___, but I have ___."], slots: 2 },
     more: [
@@ -424,11 +434,11 @@ export const BOARDS = {
       { w: "sick", m: "not well, you need a doctor", s: ["SICK"] },
     ],
     questions: [
-      { q: "How are you today?", guide: ["I'm ___ today.", "I'm a little ___.", "I'm very ___."], pics: [] },
-      { q: "How are you right now? Really!", guide: ["Really, I'm ___."], pics: [] },
-      { q: "How are you on Monday morning?", guide: ["On Monday morning, I'm ___."], pics: ["a tired man on Monday morning"] },
-      { q: "And on Friday?", guide: ["On Friday, I'm ___."], pics: ["a happy woman on Friday"] },
-      { q: "How does she feel?", guide: ["She's ___.", "She's very ___."], pics: ["a girl with a birthday present"] },
+      { q: "How are you today?", guide: ["I'm ___ today.", "I'm a little ___.", "I'm very ___."] },
+      { q: "How are you right now? Really!", guide: ["Really, I'm ___."] },
+      { q: "How are you on Monday morning?", guide: ["On Monday morning, I'm ___."] },
+      { q: "And on Friday?", guide: ["On Friday, I'm ___."] },
+      { q: "How does your best friend feel today?", guide: ["I think he's ___.", "I think she's ___."] },
     ],
     activity: { type: "wheel", title: "Act it out", how: "Spin. Act the feeling with no words. The other person guesses: \"Are you tired?\"", items: ["happy", "sad", "tired", "angry", "hungry", "bored", "excited", "sick"] },
     more: [
@@ -453,11 +463,11 @@ export const BOARDS = {
       { w: "stressed", m: "too much work or too many problems", s: ["STRESSED"] },
     ],
     questions: [
-      { q: "Are you stressed today? Why?", guide: ["I'm stressed because ___.", "I'm not stressed."], pics: ["a stressed woman at a desk"] },
-      { q: "Are you scared of spiders?", guide: ["Yes, I'm scared of spiders.", "No, I'm not."], pics: ["a spider"] },
-      { q: "Why is he happy?", guide: ["He's happy because ___."], pics: ["a man with a new car"] },
-      { q: "Why is she sad?", guide: ["She's sad because ___."], pics: ["a girl with a broken phone"] },
-      { q: "Is your mom worried a lot? Why?", guide: ["She's worried because ___."], pics: [] },
+      { q: "Are you stressed today? Why?", guide: ["I'm stressed because ___.", "I'm not stressed."] },
+      { q: "Are you scared of spiders?", guide: ["Yes, I'm scared of spiders.", "No, I'm not."] },
+      { q: "Are you happy this week? Why?", guide: ["I'm happy because ___.", "I'm not happy because ___."] },
+      { q: "Are you tired today? Why?", guide: ["I'm tired because ___.", "I'm not tired."] },
+      { q: "Is your mom worried a lot? Why?", guide: ["She's worried because ___."] },
     ],
     activity: { type: "cards", title: "Why?", how: "Turn a card. Say how you feel and why: \"I'm sad because it's raining.\"", items: ["It's raining.", "You have a test tomorrow.", "It's your birthday!", "A big dog runs at you.", "Your friend is late.", "You win money!", "Your phone is broken.", "It's Friday!"] },
     more: [
@@ -484,11 +494,11 @@ export const BOARDS = {
       { w: "talk to", m: "say things to someone", s: ["TALK", "to"] },
     ],
     questions: [
-      { q: "What do you do when you are stressed?", guide: ["When I'm stressed, I ___."], pics: ["a woman walking in the park"] },
-      { q: "Who do you call when you are sad?", guide: ["When I'm sad, I call my ___."], pics: ["a man on the phone"] },
-      { q: "What do you do when you are happy?", guide: ["When I'm happy, I ___."], pics: [] },
-      { q: "What do you do when you are tired?", guide: ["When I'm tired, I ___."], pics: ["a person sleeping on a sofa"] },
-      { q: "Now ask me!", guide: ["What about you?", "What do you do when you are ___?"], pics: [] },
+      { q: "What do you do when you are stressed?", guide: ["When I'm stressed, I ___."] },
+      { q: "Who do you call when you are sad?", guide: ["When I'm sad, I call my ___."] },
+      { q: "What do you do when you are happy?", guide: ["When I'm happy, I ___."] },
+      { q: "What do you do when you are tired?", guide: ["When I'm tired, I ___."] },
+      { q: "Now ask me!", guide: ["What about you?", "What do you do when you are ___?"] },
     ],
     activity: { type: "wheel", title: "When I'm...", how: "Spin. Say what you do: \"When I'm bored, I watch TV.\" Then ask: \"What about you?\"", items: ["happy", "sad", "stressed", "tired", "bored", "angry", "hungry", "excited"] },
     more: [
@@ -515,11 +525,11 @@ export const BOARDS = {
       { w: "small", m: "not big", s: ["SMALL"] },
     ],
     questions: [
-      { q: "Do you live in a house or an apartment?", guide: ["I live in a house.", "I live in an apartment."], pics: ["a house", "an apartment building"] },
-      { q: "Is your home big or small?", guide: ["It is big.", "It is small.", "It is not big."], pics: [] },
-      { q: "How many bedrooms does it have?", guide: ["It has ___ bedrooms."], pics: ["a bedroom"] },
-      { q: "What is your favorite room?", guide: ["My favorite room is the ___."], pics: ["a kitchen", "a living room"] },
-      { q: "Do you like your home? Why?", guide: ["Yes, I do. It's ___.", "No, I don't. It's ___."], pics: [] },
+      { q: "Do you live in a house or an apartment?", guide: ["I live in a house.", "I live in an apartment."] },
+      { q: "Is your home big or small?", guide: ["It is big.", "It is small.", "It is not big."] },
+      { q: "How many bedrooms does it have?", guide: ["It has ___ bedrooms."] },
+      { q: "What is your favorite room?", guide: ["My favorite room is the ___."] },
+      { q: "Do you like your home? Why?", guide: ["Yes, I do. It's ___.", "No, I don't. It's ___."] },
     ],
     activity: { type: "draw", title: "Draw your home", how: "Draw boxes for the rooms on a new page and write the names. Then give a tour: \"This is the kitchen.\"", page: "My home" },
     more: [
@@ -546,11 +556,11 @@ export const BOARDS = {
       { w: "TV", m: "you watch shows on it", s: ["T", "V"] },
     ],
     questions: [
-      { q: "What is in your bedroom?", guide: ["There is a ___.", "There are 2 ___."], pics: ["a bedroom"] },
-      { q: "Is there a TV in your bedroom?", guide: ["Yes, there is.", "No, there isn't."], pics: [] },
-      { q: "What is your favorite thing in your room?", guide: ["My favorite thing is my ___."], pics: [] },
-      { q: "How many windows are there?", guide: ["There are ___ windows.", "There is one window."], pics: [] },
-      { q: "What is in this room?", guide: ["There is a ___.", "There isn't a ___."], pics: ["a living room"] },
+      { q: "What is in your bedroom?", guide: ["There is a ___.", "There are 2 ___."] },
+      { q: "Is there a TV in your bedroom?", guide: ["Yes, there is.", "No, there isn't."] },
+      { q: "What is your favorite thing in your room?", guide: ["My favorite thing is my ___."] },
+      { q: "How many windows are there?", guide: ["There are ___ windows.", "There is one window."] },
+      { q: "What is in your living room?", guide: ["There is a ___.", "There isn't a ___."] },
     ],
     activity: { type: "spotdiff", title: "Spot the difference", how: "Find 6 differences: \"In picture A there is a lamp. In picture B there isn't.\" Tap + for each one.", pics: ["room A", "room B"], count: 6 },
     more: [
@@ -577,11 +587,11 @@ export const BOARDS = {
       { w: "bag", m: "you carry things in it", s: ["BAG"] },
     ],
     questions: [
-      { q: "Where are your keys right now?", guide: ["They're in my ___.", "They're on the ___."], pics: ["keys on a table"] },
-      { q: "Where is your phone?", guide: ["It's in my hand.", "It's on the ___."], pics: [] },
-      { q: "Where do you put your phone at night?", guide: ["It's next to my bed.", "It's on the ___."], pics: ["a phone next to a bed"] },
-      { q: "Where is the cat?", guide: ["It's under the ___.", "It's on the ___."], pics: ["a cat under a table"] },
-      { q: "Where is your favorite place in your home?", guide: ["My favorite place is ___."], pics: [] },
+      { q: "Where are your keys right now?", guide: ["They're in my ___.", "They're on the ___."] },
+      { q: "Where is your phone?", guide: ["It's in my hand.", "It's on the ___."] },
+      { q: "Where do you put your phone at night?", guide: ["It's next to my bed.", "It's on the ___."] },
+      { q: "What is behind you now?", guide: ["There is a ___ behind me."] },
+      { q: "Where is your favorite place in your home?", guide: ["My favorite place is ___."] },
     ],
     activity: { type: "wheel", title: "Where is it?", how: "Spin. Ask: \"Where is your ___?\" Answer about your real home: \"It's on the table.\"", items: ["keys", "phone", "bag", "glasses", "wallet", "remote control"] },
     more: [
@@ -599,12 +609,12 @@ export const BOARDS = {
   "check-1": {
     words: [],
     questions: [
-      { q: "Tell me about you.", guide: ["I'm ___.", "I'm from ___.", "I live in ___."], pics: [] },
-      { q: "What are you like?", guide: ["I am very ___.", "I'm not ___."], pics: [] },
-      { q: "Tell me about your family.", guide: ["I have ___.", "This is my ___."], pics: [] },
-      { q: "What do you look like?", guide: ["I have ___ hair.", "I have ___ eyes."], pics: [] },
-      { q: "How are you today? Why?", guide: ["I'm ___ because ___."], pics: [] },
-      { q: "Tell me about your home.", guide: ["I live in ___.", "There is ___."], pics: [] },
+      { q: "Tell me about you.", guide: ["I'm ___.", "I'm from ___.", "I live in ___."] },
+      { q: "What are you like?", guide: ["I am very ___.", "I'm not ___."] },
+      { q: "Tell me about your family.", guide: ["I have ___.", "This is my ___."] },
+      { q: "What do you look like?", guide: ["I have ___ hair.", "I have ___ eyes."] },
+      { q: "How are you today? Why?", guide: ["I'm ___ because ___."] },
+      { q: "Tell me about your home.", guide: ["I live in ___.", "There is ___."] },
     ],
     activity: { type: "timer", title: "Talk for 1 minute", how: "Pick a topic. Talk for 1 minute without stopping. The other person counts your sentences.", seconds: 60, items: ["About me", "My family", "My personality", "My home", "My feelings today"] },
     more: [

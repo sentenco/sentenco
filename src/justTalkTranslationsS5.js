@@ -450,4 +450,5 @@ export const T5 = {
   "What's the first step?": ["מה הצעד הראשון?", "Jaki jest pierwszy krok?"],
   "Do you agree that English is important?": ["את/ה מסכים/ה שאנגלית חשובה?", "Zgadzasz się, że angielski jest ważny?"],
   "Tell me 3 sentences: compare, plan and opinion.": ["אמור/אמרי לי 3 משפטים: השוואה, תוכנית ודעה.", "Powiedz mi 3 zdania: porównanie, plan i opinia."],
+  "Which phone is better, yours or mine?": ["איזה טלפון טוב יותר, שלך או שלי?", "Który telefon jest lepszy, twój czy mój?"],
 };
