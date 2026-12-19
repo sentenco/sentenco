@@ -25,6 +25,7 @@ const HTML = `<header>
   <div class="seg" role="group" aria-label="View">
     <button data-v="pdf">Slides</button><button data-v="both">Both</button><button data-v="board" title="Press B to switch">Board</button>
   </div>
+  <button id="turn"><i aria-hidden="true">splitscreen</i></button>
   <button id="look" title="Change the design" aria-label="Change the design"><i aria-hidden="true">palette</i></button>
   <button id="full" title="Full screen" aria-label="Full screen"><i aria-hidden="true">fullscreen</i></button>
   <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
@@ -278,18 +279,21 @@ function goSheet(i){endText();S.sheet=clamp(i,0,S.sheets.length-1);$("bs").scrol
 function newSheet(){endText();const s={id:uid(),items:[]},i=S.sheet+1;S.sheets.splice(i,0,s);goSheet(i);did({undo(){S.sheets=S.sheets.filter(x=>x!==s);S.sheet=i-1},redo(){S.sheets.splice(i,0,s);S.sheet=i}})}
 function delSheet(){endText();const i=S.sheet,s=S.sheets[i];S.sheets.splice(i,1);goSheet(Math.min(i,S.sheets.length-1));did({w:{sheet:s.id},undo(){S.sheets.splice(i,0,s)},redo(){S.sheets=S.sheets.filter(x=>x!==s);S.sheet=Math.max(0,i-1)}});toast("Board deleted","Undo",undo)}
 
-/* ---- layout ---- */
-function layout(){const st=$("stage"),W=st.clientWidth,H=st.clientHeight,cd=doc(),both=S.view==="both"&&!picking(cd),q=cd?.lesson?cd.size&&cd.size[1]/cd.size[0]:pages[0]?.ratio,fit=(w,h)=>Math.min(w-16,(h-74)/q),stack=W<740&&(W<520||!q||fit(W,H/2)>=fit(W/2,H)),L=stack?H:W,a=Math.round(clamp(S.split*L,Math.min(200,L*.3),L-Math.min(200,L*.3))),g=14;
+/* ---- layout ----
+   S.stack is the teacher's choice: true = board below, false = board beside. Until they choose, the bigger slide wins.
+   Phones are always stacked. Each arrangement remembers its own divider position. */
+function layout(){const st=$("stage"),W=st.clientWidth,H=st.clientHeight,cd=doc(),both=S.view==="both"&&!picking(cd),q=cd?.lesson?cd.size&&cd.size[1]/cd.size[0]:pages[0]?.ratio,fit=(w,h)=>Math.min(w-16,(h-74)/q),stack=W<520||(S.stack??(W<740&&(!q||fit(W,H/2)>=fit(W/2,H)))),L=stack?H:W,a=Math.round(clamp((stack?S.splitV??.5:S.split)*L,Math.min(200,L*.3),L-Math.min(200,L*.3))),g=14;
   st.classList.toggle("stack",stack);const set=(e,x,y,w,h)=>Object.assign(e.style,{left:x+"px",top:y+"px",width:w+"px",height:h+"px"});
   if(!both){set($("pd"),0,0,W,H);set($("bd"),0,0,W,H)}
   else if(stack){set($("pd"),0,0,W,a-g/2);set($("bd"),0,a+g/2,W,H-a-g/2);set($("grip"),0,a-g/2,W,g)}
   else{set($("pd"),0,0,a-g/2,H);set($("bd"),a+g/2,0,W-a-g/2,H);set($("grip"),a-g/2,0,g,H)}
   $("pd").classList.toggle("off",S.view==="board");$("bd").classList.toggle("off",!both&&S.view!=="board");$("grip").hidden=!both;
+  const t=$("turn"),say=stack?"Put the board beside the slides":"Put the board below the slides";t.hidden=!both||W<520;t.title=say;t.setAttribute("aria-label",say);t.classList.toggle("side",stack);
   for(const b of all("[data-v]"))b.setAttribute("aria-pressed",b.dataset.v===S.view)}
 function setView(v){endText();S.view=v;if(v!=="both")act=v;layout();save()}
 const flip=()=>setView(S.view==="board"||(S.view==="both"&&act==="board")?"pdf":"board");
 const ro=new ResizeObserver(l=>{for(const e of l)if(e.target===$("stage"))layout();else if(e.target===$("pd"))fitPdf();else{if(editing?.sf===sheetSf)endText();board()}});
-$("grip").onpointerdown=e=>{const g=$("grip");e.preventDefault();root.classList.add("drag");try{g.setPointerCapture(e.pointerId)}catch{/* not available in this browser */}g.onpointermove=m=>{const r=$("stage").getBoundingClientRect();S.split=clamp($("stage").classList.contains("stack")?(m.clientY-r.top)/r.height:(m.clientX-r.left)/r.width,.15,.85);layout()};g.onpointerup=g.onpointercancel=()=>{g.onpointermove=null;root.classList.remove("drag");save()}};
+$("grip").onpointerdown=e=>{const g=$("grip");e.preventDefault();root.classList.add("drag");try{g.setPointerCapture(e.pointerId)}catch{/* not available in this browser */}g.onpointermove=m=>{const r=$("stage").getBoundingClientRect();const down=$("stage").classList.contains("stack");S[down?"splitV":"split"]=clamp(down?(m.clientY-r.top)/r.height:(m.clientX-r.left)/r.width,.15,.85);layout()};g.onpointerup=g.onpointercancel=()=>{g.onpointermove=null;root.classList.remove("drag");save()}};
 
 /* ---- toolbar ---- */
 function tools(){const k=S.tool,o=SIZES[k]?k:"pen",off=!SIZES[k];
@@ -316,6 +320,7 @@ const on={undo,redo,pprev:()=>goPage(pg()-1),pnext:()=>goPage(pg()+1),zin:()=>zo
   open:()=>$("file").click(),open2:()=>$("file").click(),lessons:newLesson,lessons2:newLesson,home:onHome,
   back:()=>pickLesson(doc()),lin:()=>zoomL(1.2),lout:()=>zoomL(1/1.2),lfit:()=>zoomL(0),lclear:()=>clear(frameOf(doc()).where()),
   write(){endText();const f=frameOf(doc());f.write=!f.write;if(f.write&&S.tool==="hand")tool("pen");root.classList.toggle("write",f.write);$("write").setAttribute("aria-pressed",f.write)},
+  turn(){endText();S.stack=!$("stage").classList.contains("stack");layout();save()},
   look(){S.look=LOOKS[(LOOKS.indexOf(S.look)+1)%LOOKS.length];look();layout();save();toast("Design: "+{gingham:"Gingham",soft:"Soft light",rooms:"Color rooms",pin:"Blue stripe"}[S.look])},full(){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())?.catch(()=>toast("Full screen isn't available here."))}};
 for(const k in on)$(k).onclick=on[k];
 $("full").hidden=!document.fullscreenEnabled;
