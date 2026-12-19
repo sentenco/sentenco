@@ -1127,7 +1127,7 @@ const CSS = `
 .jtb .explain.long .ew { font-size: 62px; }
 .jtb .explain .m { font-size: 27px; color: var(--muted); }
 .jtb .fg-card { place-content: center; min-height: 96px; border-radius: 14px; padding: 14px 8px; }
-.jtb .fg-card b { font-size: 22px; }
+.jtb .fg-card b { font-size: 18px; line-height: 1.2; }
 .jtb .sticky.big { font-size: 34px; padding: 22px 30px 22px 26px; }
 .jtb .phr-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--soft); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 13.5px; }
 .jtb .fu-btn { align-self: center; justify-self: center; }
