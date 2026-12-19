@@ -552,6 +552,17 @@ const T = {
   "favorite": ["אהוב", "ulubiony"],
   "easier": ["קל יותר", "łatwiejszy"],
   "What are you happy about?": ["על מה את/ה שמח/ה?", "Z czego się cieszysz?"],
+  "What's my name?": ["איך קוראים לי?", "Jak mam na imię?"],
+  "Where are you now?": ["איפה את/ה עכשיו?", "Gdzie teraz jesteś?"],
+  "Are you young or old?": ["את/ה צעיר/ה או מבוגר/ת?", "Jesteś młody/młoda czy stary/stara?"],
+  "What are your parents' names?": ["איך קוראים להורים שלך?", "Jak mają na imię twoi rodzice?"],
+  "Are you tall or short?": ["את/ה גבוה/ה או נמוך/ה?", "Jesteś wysoki/wysoka czy niski/niska?"],
+  "Does your father have a beard?": ["לאבא שלך יש זקן?", "Czy twój tata ma brodę?"],
+  "How does your best friend feel today?": ["איך החבר/ה הכי טוב/ה שלך מרגיש/ה היום?", "Jak się dzisiaj czuje twój najlepszy przyjaciel / twoja najlepsza przyjaciółka?"],
+  "Are you happy this week? Why?": ["את/ה שמח/ה השבוע? למה?", "Jesteś szczęśliwy/szczęśliwa w tym tygodniu? Dlaczego?"],
+  "Are you tired today? Why?": ["את/ה עייף/ה היום? למה?", "Jesteś dzisiaj zmęczony/zmęczona? Dlaczego?"],
+  "What is in your living room?": ["מה יש בסלון שלך?", "Co jest w twoim salonie?"],
+  "What is behind you now?": ["מה יש מאחוריך עכשיו?", "Co jest teraz za tobą?"],
 };
 
 Object.assign(T, T2, T3, T4, T5);

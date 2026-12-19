@@ -5,7 +5,6 @@ import { STAGES, NAMES } from "./justTalkData";
 import { BOARDS, WARM } from "./justTalkBoards";
 import { writtenTranslation } from "./justTalkTranslations";
 import { WheelBlock, DiceBlock, teensGameStyles } from "./TeensGames.jsx";
-import { SoarPic, ZoomContext, ZoomOverlay, zoomStyles } from "./SoarPic.jsx";
 import { Ink, Items } from "./JustTalkInk.jsx";
 import { readPhoto } from "./justTalkPhoto.js";
 import { fitBoardWindow, useFitScale } from "./justTalkWindow.js";
@@ -19,7 +18,7 @@ import FitBox from "./JustTalkFitBox.jsx";
 // (coral, navy, peach, sparkle yellow), one slim centered top bar, no student picker. Boards are never saved:
 // every time one opens it is fresh and starts at the beginning (only the language and the teacher card are remembered).
 //
-// ACTIVITY TYPES (justTalkBoards.js): wheel, dice, cards (+pic), sort, draw, showtell, truthlie, flipgrid, spotdiff, timer,
+// ACTIVITY TYPES (justTalkBoards.js): wheel, dice, cards, sort, draw, showtell, truthlie, flipgrid, timer,
 // order (tap in order), survey (yes/no per question), clues (reveal clues, then answer), rate (1-5 stars), plan (time slots).
 
 const OWNER_EMAIL = "caldrin1999@gmail.com";
@@ -45,7 +44,7 @@ function findLesson(topicSlug, n, stageParam) {
   const idx = order.findIndex((o) => o.key === key);
   if (idx < 0) return null;
   const me = order[idx];
-  return { ...me, modNum: modNum[me.module] || 0, next: order[idx + 1]?.name || null, folder: stageParam ? `stage-${me.stage}` : topicSlug };
+  return { ...me, modNum: modNum[me.module] || 0, next: order[idx + 1]?.name || null };
 }
 
 /* ---------- translation (free: written in advance, else a Google Translate link) ---------- */
@@ -87,14 +86,6 @@ function Blanks({ text }) {
   const parts = String(text).split("___");
   return <>{parts.map((p, i) => <span key={i}>{p}{i < parts.length - 1 && <span className="blank" />}</span>)}</>;
 }
-function Pic({ label, size, file }) {
-  return (
-    <div className="pic">
-      <div className="photo"><SoarPic src={`/curriculum/just-talk/pics/${file || slug(label)}.jpeg`} label={label} size={size} /></div>
-      <span className="cap">{label}</span>
-    </div>
-  );
-}
 
 function QCard({ label = "Question", text, lang, children, fu }) {
   return (
@@ -119,11 +110,11 @@ function StepNav({ i, n, onGo, noun = "question" }) {
 function Sticky({ children, className = "", ...rest }) { return <div className={`sticky ${className}`} {...rest}>{children}</div>; }
 
 /* ---------- activities ---------- */
-function Activity({ a, folder, act, setAct, addPage }) {
+function Activity({ a, act, setAct, addPage }) {
   if (!a) return null;
   if (a.type === "wheel") return <div className="act-game"><WheelBlock heading="" items={a.items.map((label) => ({ label }))} size={230} /></div>;
   if (a.type === "dice") return <div className="act-game"><DiceBlock heading="" dice={a.dice} /></div>;
-  if (a.type === "cards") return <>{a.pic && <div className="pics"><Pic folder={folder} label={a.pic} size={300} /></div>}<CardsAct a={a} /></>;
+  if (a.type === "cards") return <CardsAct a={a} />;
   if (a.type === "sort") {
     const place = act.place || {};
     const cycle = (w) => setAct({ place: { ...place, [w]: ((place[w] ?? -1) + 2) % (a.cols.length + 1) - 1 } });
@@ -169,21 +160,12 @@ function Activity({ a, folder, act, setAct, addPage }) {
     return (
       <div className="flipgrid">
         <div className="fg-grid">{a.people.map((p) => (
-          <button type="button" key={p} className={`fg-card${down[p] ? " down" : ""}`} onClick={() => setAct({ down: { ...down, [p]: !down[p] } })}>
-            <SoarPic src={`/curriculum/just-talk/pics/guess-${slug(p)}.jpeg`} label={p} size={96} zoom="off" />
-            <b>{p}</b>
+          <button type="button" key={p.n} className={`fg-card${down[p.n] ? " down" : ""}`} onClick={() => setAct({ down: { ...down, [p.n]: !down[p.n] } })}>
+            <b>{p.n}</b>
+            {p.d.map((x) => <span key={x}>{x}</span>)}
           </button>
         ))}</div>
         <button type="button" className="mini" onClick={() => setAct({ down: {} })}>Stand everyone up again</button>
-      </div>
-    );
-  }
-  if (a.type === "spotdiff") {
-    const found = act.found || 0;
-    return (
-      <div className="spotdiff">
-        <div className="pics">{a.pics.map((p) => <Pic key={p} folder={folder} label={p} size={250} />)}</div>
-        <div className="sd-count"><button type="button" onClick={() => setAct({ found: Math.max(0, found - 1) })} aria-label="One less">−</button><b>{found} / {a.count}</b><button type="button" onClick={() => setAct({ found: Math.min(a.count, found + 1) })} aria-label="One more">+</button></div>
       </div>
     );
   }
@@ -316,7 +298,6 @@ function Board({ check = false }) {
   const [tool, setTool] = useState("move");
   const [color, setColor] = useState("#1B2A4A");
   const [stamp, setStamp] = useState(null);
-  const [zoom, setZoom] = useState(null);
   const [height, setHeight] = useState(1200);
   const [fixOpen, setFixOpen] = useState(false);
   const [phrases, setPhrases] = useState(false);
@@ -407,7 +388,7 @@ function Board({ check = false }) {
     if (tool === "text") { setItems([...pageItems, { id: uid(), type: "txt", x: x - 10, y: y - 18, text: "", focus: true }]); setTool("move"); }
     else if (tool === "stamp" && stamp) { setItems([...pageItems, { id: uid(), type: "stamp", x: x - 60, y: y - 18, text: stamp[0], bg: stamp[1] }]); setTool("move"); setStamp(null); }
     else if (tool === "spot") {
-      const hit = e.target.closest(".stack, .pics, .words, .explain, .replies, .fix, .lcard, .meet, .act-box, .phrases, .sticky-wrap");
+      const hit = e.target.closest(".stack, .words, .explain, .replies, .fix, .lcard, .meet, .act-box, .phrases, .sticky-wrap");
       const already = hit?.classList.contains("lit");
       clearSpot();
       if (hit && !already) { hit.classList.add("lit"); sheetRef.current.classList.add("spot"); }
@@ -498,7 +479,6 @@ function Board({ check = false }) {
       return { built: { ...d.built, [d.qi]: f } };
     });
     const clearFrame = () => patch((d) => { const f = [...(d.built[d.qi] || [])]; for (let i = start; i < start + parts.length - 1; i++) f[i] = ""; return { built: { ...d.built, [d.qi]: f } }; });
-    const picSize = Q.pics.length > 2 ? 160 : Q.pics.length > 1 ? 210 : 270;
     return (
       <div className="lesson" key={cur}>
         {cur === "Words" && (
@@ -506,9 +486,8 @@ function Board({ check = false }) {
             <div className="words">{B.words.map((w) => (
               <button type="button" key={w.w} className={`word${doc.word === w.w ? " on" : doc.seen.includes(w.w) ? " seen" : ""}`} onClick={() => patch((d) => ({ word: w.w, seen: d.seen.includes(w.w) ? d.seen : [...d.seen, w.w] }))}>{w.w}</button>
             ))}</div>
-            {W && W.pic !== false && <div className="showcase" key={W.w}><Pic folder={L.folder} label={W.w} file={typeof W.pic === "string" ? W.pic : undefined} size={270} /></div>}
             {W ? (
-              <div className="explain" key={`e${W.w}`}>
+              <div className={`explain${W.w.length > 11 ? " long" : ""}`} key={`e${W.w}`}>
                 <span className="ew-row"><b className="ew">{W.w}</b><Spk text={W.w} /></span>
                 <span className="m">{W.m}</span>
                 <Tr key={W.w} text={W.w} lang={lang} small />
@@ -521,7 +500,6 @@ function Board({ check = false }) {
           <>
             <div className="feature" key={`q${doc.qi}`}>
               <QCard label={`Question ${doc.qi + 1} of ${B.questions.length}`} text={Q.q} lang={lang} />
-              {Q.pics.length > 0 && <div className="pics">{Q.pics.map((p) => <Pic key={p} folder={L.folder} label={p} size={picSize} />)}</div>}
             </div>
             <StepNav i={doc.qi} n={B.questions.length} onGo={(dd) => patch((d) => { const q = Math.max(0, Math.min(B.questions.length - 1, d.qi + dd)); return q === d.qi ? {} : { qi: q, gi: 0 }; })} />
           </>
@@ -544,7 +522,7 @@ function Board({ check = false }) {
           <>
             <h2 className="act-t">{B.activity.title}</h2>
             <p className="how">{B.activity.how}</p>
-            <Activity a={B.activity} folder={L.folder} act={doc.act || {}} setAct={(p) => patch((d) => ({ act: { ...d.act, ...p } }))} addPage={addPage} />
+            <Activity a={B.activity} act={doc.act || {}} setAct={(p) => patch((d) => ({ act: { ...d.act, ...p } }))} addPage={addPage} />
           </>
         )}
 
@@ -596,9 +574,8 @@ function Board({ check = false }) {
   const free = freePages.find((p) => p.id === page);
   const lv = STAGES.find((st) => st.n === L.stage)?.lv || "A1";
   return (
-    <ZoomContext.Provider value={setZoom}>
       <div className="jtb">
-        <style>{CSS + teensGameStyles + zoomStyles}</style>
+        <style>{CSS + teensGameStyles}</style>
         <div className="frame" style={{ transform: `translate(-50%, -50%) scale(${fitK})` }}>
           <header className="bar">
             <div className="mark-t"><b>Just Talk · {lv}</b><span>{L.n ? `Module ${String(L.modNum).padStart(2, "0")} · ${L.module} · Lesson ${L.n}` : `Stage ${L.stage} · Check-in`}</span></div>
@@ -700,9 +677,7 @@ function Board({ check = false }) {
             ))}
           </div>
         </aside>
-        <ZoomOverlay zoom={zoom} onClose={() => setZoom(null)} />
       </div>
-    </ZoomContext.Provider>
   );
 }
 
@@ -791,7 +766,7 @@ const CSS = `
 .jtb .ph::after { content: ""; flex: 1; height: 2px; background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 14px); align-self: center; }
 .jtb .feature { display: grid; gap: 16px; animation: jtbPop .3s cubic-bezier(.2,.7,.2,1) both; }
 @keyframes jtbPop { from { opacity: 0; transform: scale(.98); } }
-@media (prefers-reduced-motion: reduce) { .jtb .part, .jtb .feature, .jtb .item.stamp, .jtb .showcase, .jtb .pop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .jtb .part, .jtb .feature, .jtb .item.stamp, .jtb .pop { animation: none; } }
 
 /* index cards */
 .jtb .stack { position: relative; width: min(100%, 620px); justify-self: center; }
@@ -833,9 +808,6 @@ const CSS = `
 .jtb .word.seen { border-top-color: #F2A48F; }
 .jtb .word.on { background: var(--green); color: #fff; border-top-color: var(--green); }
 .jtb .words.small .word { font-size: 17px; padding: 6px 12px; }
-.jtb .showcase { display: flex; justify-content: center; animation: jtbPop .35s cubic-bezier(.2,.7,.2,1) both; }
-.jtb .nopic { justify-self: center; display: grid; justify-items: center; gap: 6px; padding: 22px 30px; background: #fff; border-radius: 12px; color: var(--muted); font-size: 14px; text-align: center; max-width: 480px; box-shadow: 0 6px 14px rgba(120,60,40,.12); }
-.jtb .nopic .w { font-family: var(--disp); font-size: 44px; font-weight: 700; color: var(--ink); }
 .jtb .explain { justify-self: center; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 10px 16px; border-radius: 12px; background: #fff; box-shadow: 0 3px 8px rgba(120,60,40,.10); max-width: 100%; }
 .jtb .explain .w { display: grid; line-height: 1.05; }
 .jtb .explain .w b { font-family: var(--disp); font-weight: 700; font-size: 28px; color: var(--ink); }
@@ -844,18 +816,7 @@ const CSS = `
 .jtb .explain .eq { color: var(--muted); }
 .jtb .explain .m { font-size: 17px; font-weight: 500; }
 
-/* pictures */
-.jtb .pics { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
-.jtb .pic { display: grid; justify-items: center; gap: 4px; }
-.jtb .photo { background: #fff; padding: 8px 8px 10px; box-shadow: 0 6px 16px rgba(120,60,40,.16); transform: rotate(-1.5deg); }
-.jtb .pic:nth-child(even) .photo { transform: rotate(1.8deg); }
-.jtb .cap { font-family: var(--disp); font-weight: 700; font-size: 19px; color: var(--ink); }
 
-/* picture tiles (SoarPic) */
-.jtb .sp-tile { position: relative; background: #fff; overflow: hidden; display: flex; align-items: center; justify-content: center; max-width: 100%; }
-.jtb .sp-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.jtb .sp-missing { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 10px; background: repeating-linear-gradient(-45deg, #FFF8F4 0 12px, #FDEDE6 12px 24px); border: 2px dashed var(--line); }
-.jtb .sp-missing span { font-family: var(--disp); font-weight: 700; font-size: 18px; color: #C79A8C; line-height: 1.2; }
 
 /* buttons */
 .jtb .spk { width: 38px; height: 38px; border-radius: 50%; background: var(--green); color: #fff; display: inline-grid; place-items: center; flex: 0 0 auto; }
@@ -920,7 +881,7 @@ const CSS = `
 .jtb .sort-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .jtb .sort-col { background: var(--desk); border-radius: 12px; padding: 12px; min-height: 140px; display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
 .jtb .sort-col b { width: 100%; font-family: var(--disp); font-size: 24px; color: var(--green); }
-.jtb .showtell, .jtb .spotdiff, .jtb .timer-act, .jtb .cards-act, .jtb .flipgrid { width: 100%; display: grid; gap: 14px; justify-items: center; }
+.jtb .showtell, .jtb .timer-act, .jtb .cards-act, .jtb .flipgrid { width: 100%; display: grid; gap: 14px; justify-items: center; }
 .jtb .st-slots { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
 .jtb .st-slot { width: 220px; aspect-ratio: 4 / 3; max-width: 100%; display: grid; place-items: center; background: var(--desk); border: 2px dashed var(--line); border-radius: 10px; cursor: pointer; color: var(--green); font-weight: 700; font-size: 14px; overflow: hidden; }
 .jtb .st-slot span { display: grid; justify-items: center; gap: 4px; }
@@ -1113,9 +1074,8 @@ const CSS = `
 .jtb .word.on { background: var(--red); border-color: var(--red); color: #fff; }
 .jtb .chip { border: 1px solid var(--line); border-top: 1px solid var(--line); border-radius: 999px; box-shadow: none; font-family: var(--body); font-weight: 600; font-size: 16px; }
 .jtb .chip.on { background: var(--green); border-color: var(--green); color: #fff; }
-.jtb .explain, .jtb .nopic, .jtb .act-box, .jtb .fix, .jtb .meet { border: 1px solid var(--line); box-shadow: none; }
+.jtb .explain, .jtb .act-box, .jtb .fix, .jtb .meet { border: 1px solid var(--line); box-shadow: none; }
 .jtb .meet { border-top: 8px solid var(--red); }
-.jtb .photo { border-radius: 6px; transform: none !important; }
 .jtb .go { background: var(--green); box-shadow: 0 10px 22px rgba(27,42,74,.2); font-family: var(--disp); }
 .jtb .big-btn { font-family: var(--disp); }
 .jtb .stepnav { border: 1px solid var(--line); box-shadow: none; }
@@ -1129,7 +1089,7 @@ const CSS = `
 .jtb .present { background: var(--green); box-shadow: 0 12px 28px rgba(27,42,74,.3); left: calc(50% + 40px); }
 .jtb .present .next { background: var(--red); }
 .jtb .steps i.cur { background: var(--gold); }
-.jtb .cap, .jtb .sv-q, .jtb .plan-ed, .jtb .tl-ed, .jtb .ord, .jtb .lc-words span, .jtb .lc-fix, .jtb .fl b, .jtb .fl-better, .jtb .fix-row { font-family: var(--body); font-weight: 600; }
+.jtb .sv-q, .jtb .plan-ed, .jtb .tl-ed, .jtb .ord, .jtb .lc-words span, .jtb .lc-fix, .jtb .fl b, .jtb .fl-better, .jtb .fix-row { font-family: var(--body); font-weight: 600; }
 
 /* ===== Fixed frame (2026-12-19): the board is laid out at a MacBook half screen (735 x 860) and scaled to fit the window.
    One part per step, nothing scrolls except More questions. ===== */
@@ -1165,7 +1125,13 @@ const CSS = `
 .jtb .explain { flex-direction: column; gap: 6px; background: none; border: 0; padding: 0; }
 .jtb .ew-row { display: inline-flex; align-items: center; gap: 12px; }
 .jtb .ew { font-family: var(--disp); font-weight: 800; font-size: 50px; line-height: 1; color: var(--ink); letter-spacing: -.02em; }
-.jtb .explain .m { font-size: 21px; color: var(--muted); }
+.jtb .explain { gap: 14px; padding: 34px 0; }
+.jtb .explain .ew { font-size: 88px; }
+.jtb .explain.long .ew { font-size: 62px; }
+.jtb .explain .m { font-size: 27px; color: var(--muted); }
+.jtb .fg-card { align-content: start; border-radius: 14px; padding: 14px 8px; }
+.jtb .fg-card b { font-size: 22px; }
+.jtb .fg-card span { font-size: 15.5px; line-height: 1.3; color: var(--ink); }
 .jtb .sticky.big { font-size: 34px; padding: 22px 30px 22px 26px; }
 .jtb .phr-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--soft); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 13.5px; }
 .jtb .fu-btn { align-self: center; justify-self: center; }
@@ -1184,7 +1150,6 @@ const CSS = `
 .jtb .mq-b { display: grid; gap: 8px; }
 .jtb .mq-q { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .jtb .mq-q b { flex-basis: 100%; font-family: var(--disp); font-weight: 700; font-size: 22px; line-height: 1.2; }
-.jtb .showcase .cap { display: none; }
 .jtb .mq-f { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .jtb .mq-f em { font-style: normal; font-weight: 600; font-size: 17px; color: #6B4FD1; }
 .jtb .mq-f em::before { content: "↳ "; }
