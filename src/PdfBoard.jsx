@@ -3,15 +3,16 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { mountPdfBoard } from "./pdfBoard";
 import { PDF_BOARD_CSS } from "./pdfBoardCss";
+import { trialStore } from "./trialStore";
 
 // The Sentenco player, opened by Board on the Teacher's Desk: lessons, PDFs and a whiteboard as tabs.
-// The Trial class (I-Fal lessons, time and feedback) is only for the site owner.
+// The Trial class (I-Fal lessons and feedback) is only for the site owner. Its PDFs are kept in the owner's account.
 // Lessons open through their normal pages, so each one still checks the teacher's plan.
 export default function PdfBoard() {
   const box = useRef(null);
   const navigate = useNavigate();
-  const { planInfo } = useAuth();
-  const trial = planInfo.source === "owner";
+  const { planInfo, user } = useAuth();
+  const owner = planInfo.source === "owner" ? user?.id : undefined;
   const player = useRef(null);
   useEffect(() => {
     const was = document.title;
@@ -20,7 +21,7 @@ export default function PdfBoard() {
     return () => { document.title = was; player.current.unmount(); };
   }, [navigate]);
   // Who is signed in can be known a moment later. The player must not restart for that, or a refresh would lose the work.
-  useEffect(() => { player.current.setTrial(trial); }, [navigate, trial]);
+  useEffect(() => { player.current.setTrial(owner && trialStore(owner)); }, [navigate, owner]);
   return (
     <>
       <style>{PDF_BOARD_CSS}</style>

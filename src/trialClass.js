@@ -1,9 +1,6 @@
-// What the Trial class in the Sentenco player shows: a reminder for the teacher, and the Feedback slides for the
-// student. The slides are in English; the Hebrew or Polish translation shows next to it when the teacher asks for it. Based on the I-Fal "Trial class flow" page.
+// What the Trial class in the Sentenco player shows: the Feedback slides for the student. The slides are in English; the Hebrew or Polish translation shows next to it when the teacher asks for it. Based on the I-Fal "Trial class flow" page.
 
 export const LANGS = [["he", "עברית", "HE"], ["pl", "Polski", "PL"]];
-
-export const BEFORE = "Before class: read the student's profile, check your sound, camera and internet, and start recording. Keep the recording for three days.";
 
 const T = {
   en: {
