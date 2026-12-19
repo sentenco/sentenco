@@ -4,7 +4,7 @@ export const LANGS = [["he", "עברית", "HE"], ["pl", "Polski", "PL"]];
 
 const T = {
   en: {
-    fb: "Your feedback", well: "What you did well",
+    fb: "Your feedback", well: "What you did well", improve: "What you need to improve on",
     rate: "On a scale of 1 to 10, how would you rate our class?", top: "10 is the highest",
     better: "What could be better?", any: "Please share any suggestions.",
     about: "About I-Fal",
@@ -13,7 +13,7 @@ const T = {
     bye: "Thank you!", see: "It was great to meet you. See you soon!",
   },
   he: {
-    fb: "המשוב שלך", well: "מה הלך מצוין",
+    fb: "המשוב שלך", well: "מה הלך מצוין", improve: "מה כדאי לשפר",
     rate: "בסולם מ-1 עד 10, איזה ציון תתנו לשיעור שלנו?", top: "10 הוא הציון הגבוה ביותר",
     better: "מה אפשר לשפר? נשמח לשמוע כל הצעה.",
     about: "על I-Fal",
@@ -22,7 +22,7 @@ const T = {
     bye: "תודה רבה!", see: "היה נעים מאוד להכיר. להתראות בקרוב!",
   },
   pl: {
-    fb: "Twoja informacja zwrotna", well: "Co poszło Ci świetnie",
+    fb: "Twoja informacja zwrotna", well: "Co poszło Ci świetnie", improve: "Co warto poprawić",
     rate: "W skali od 1 do 10, jak oceniasz naszą lekcję?", top: "10 to najwyższa ocena",
     better: "Co możemy poprawić? Chętnie poznamy każdą sugestię.",
     about: "O I-Fal",
@@ -57,7 +57,7 @@ export function slide(n, lang, rated) {
   const page = (title, under, foot, body) => `<aside>${title ? `<h2>${title}</h2>` : ""}${under}${foot}</aside><div class="body">${body}</div>`;
   const box = (title, under) => `<div class="box"><h3>${title}${under}</h3></div>`;
   return [
-    () => page(t.fb, tr((x) => x.fb), pic("happy"), box(t.well, tr((x) => x.well))),
+    () => page(t.fb, tr((x) => x.fb), pic("happy"), box(t.well, tr((x) => x.well)) + box(t.improve, tr((x) => x.improve))),
     () => page(t.rate, tr((x) => x.rate), `<div class="arch score" data-score>${rated || "?"}</div>`,
       `<div class="rate">${Array.from({ length: 10 }, (_, i) => `<button data-rate="${i + 1}" aria-label="${i + 1} out of 10" aria-pressed="${rated === i + 1}"></button>`).join("")}</div><p>${t.top}</p>${tr((x) => x.top)}`),
     () => page(t.better, tr((x) => x.better), pic("message"), box(t.any, "")),
