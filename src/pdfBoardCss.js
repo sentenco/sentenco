@@ -177,6 +177,8 @@ export const PDF_BOARD_CSS = `
 .pb .slide .body{padding:4em 4.2em;display:flex;flex-direction:column;justify-content:center;text-align:center;min-width:0}
 .pb .slide .box{flex:1;background:var(--field);border-radius:2.2em;text-align:start}
 .pb .box h3{display:flex;justify-content:space-between;align-items:center;gap:1em;font-size:2.7em;padding:.6em 1em 0;white-space:nowrap}
+.pb .box+.box{margin-top:2em}
+.pb .body:has(.box+.box) h3{font-size:2.3em}
 .pb .box .tr{font-size:.82em;line-height:1}
 .pb .slide h1{font-size:9em}
 .pb .slide p{font-size:2.6em;margin:.5em 0 0;color:var(--soft)}
