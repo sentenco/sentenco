@@ -137,9 +137,18 @@ export const PDF_BOARD_CSS = `
 /* trial class: the Feedback slides, measured in hundredths of the slide's width */
 .pb .slide{position:absolute;inset:0;font-size:calc(var(--w)/100);display:flex;flex-direction:column;padding:4.2em 5em;color:var(--navy)}
 .pb #pages .sf:has(.slide){border-radius:16px}
-.pb .slide:lang(he){font-family:Rubik,"Arial Hebrew",Arial,sans-serif}
 .pb .slide :is(h1,h2){font-family:"Baloo 2",system-ui,sans-serif;font-weight:700;line-height:1.2;margin:0;text-wrap:balance;color:var(--navy)}
-.pb .slide:lang(he) :is(h1,h2){font-family:Rubik,"Arial Hebrew",Arial,sans-serif}
+/* the translation: next to the English or under it, in the theme's color */
+.pb .tr{font:600 1em/1.3 Quicksand,system-ui,sans-serif;color:var(--icon)}
+.pb .tr:lang(he){font-family:Rubik,"Arial Hebrew",Arial,sans-serif;font-weight:500}
+.pb .slide .row{display:flex;justify-content:space-between;align-items:baseline;gap:1em}
+.pb .row .tr{font-size:.76em}
+.pb .slide .line{font-size:2.7em;height:1.3em;margin-top:.25em;display:flex}
+.pb .slide .under{font-size:3.1em;margin-top:.45em;text-wrap:balance}
+.pb .slide p+.under{font-size:2.9em;margin-top:1.1em}
+.pb .slide u{text-decoration:none;margin:0 .4em;color:var(--soft)}
+.pb .dot{display:inline-block}
+.pb .block{display:block;margin-top:.5em}
 .pb .slide h1{font-size:9em}
 .pb .slide h2{font-size:3.7em}
 .pb .slide p{font-size:2.5em;margin:1em 0 0;color:var(--soft)}
@@ -149,15 +158,26 @@ export const PDF_BOARD_CSS = `
 .pb .room.big{flex:1.7}
 .pb .room:last-child{margin-bottom:0}
 .pb .rate{display:flex;gap:1.1em;margin-top:4.5em}
+.pb .two .rate{margin-top:3em}
 .pb .rate button{position:relative;z-index:1;width:calc(var(--w)*.072);height:calc(var(--w)*.072);border-radius:50%;background:var(--field);padding:0;font-size:0;color:var(--navy);overflow:hidden}
 .pb .rate button::before{content:attr(data-rate);font:700 calc(var(--w)*.034)/1 "Baloo 2",system-ui,sans-serif;padding-top:.1em}
 .pb .rate button:hover{transform:translateY(-3px)}
 .pb .rate button[aria-pressed=true]{background:var(--acc);color:var(--accink)}
 .pb .info{display:grid;grid-template-columns:1fr 1fr;gap:1.8em;margin-top:3em;width:100%;text-align:start}
-.pb .info div{display:grid;grid-template-columns:auto 1fr;column-gap:1.8em;align-items:center;background:var(--field);border-radius:2em;padding:2em 2.4em}
-.pb .info i{grid-row:1/3;font-size:5.4em;width:1em;color:var(--icon)}
-.pb .info b{font-size:2.5em;font-weight:700;align-self:end}
-.pb .info span{font-size:1.95em;line-height:1.35;align-self:start}
+.pb .info>div{display:flex;gap:1.8em;align-items:center;background:var(--field);border-radius:2em;padding:2em 2.4em}
+.pb .info i{font-size:5.4em;width:1em;color:var(--icon)}
+.pb .info section{flex:1}
+.pb .info :is(b,span){display:block}
+.pb .info b{font-size:2.5em;font-weight:700}
+.pb .info span{font-size:1.95em;line-height:1.35}
+.pb .two .info{gap:1.4em;margin-top:1.8em}
+.pb .two .info>div{padding:1.2em 2em}
+.pb .two .info b{font-size:2.1em}
+.pb .two .info span{font-size:1.7em;line-height:1.3}
+.pb #tr{padding:0 14px 0 10px;gap:6px;font-weight:700;background:var(--field);color:var(--navy)}
+.pb #tr i{color:var(--icon);font-size:20px;width:20px}
+.pb #tr[aria-pressed=true]{background:var(--acc);color:var(--accink)}
+.pb #tr[aria-pressed=true] i{color:inherit}
 
 /* the writing tools */
 .pb #dock{grid-row:4;justify-self:center;display:flex;align-items:center;gap:3px;margin:0 16px 15px;padding:6px 10px;background:#fff;border-radius:99px;box-shadow:0 1px 2px #1b2a4a14,0 8px 28px #1b2a4a21;max-width:calc(100% - 32px);overflow-x:auto;scrollbar-width:none;z-index:2}
@@ -214,7 +234,9 @@ export const PDF_BOARD_CSS = `
 .pb #trials .card small{display:block}
 .pb #folder h1{font-size:28px;margin-bottom:18px}
 .pb #pbar .langs button{padding:0 7px;height:30px}
-.pb #pbar:has(.langs:not([hidden])) #pname{display:none}
+.pb #pbar:has(#tr:not([hidden])) #pname{display:none}
+.pb #tr{padding:0 8px}
+.pb #tr span{display:none}
 }
 @media(prefers-reduced-motion:reduce){.pb *{transition:none!important}}
 `;
