@@ -2,7 +2,7 @@
 // Plain JavaScript on purpose: it draws on canvases and keeps lesson frames alive between tabs. PdfBoard.jsx mounts it.
 // PDFs and writing are saved only in this browser (IndexedDB "sentenco-board"); nothing is uploaded.
 
-import { BEFORE, CENTERED, LANGS, SLIDES, slide } from "./trialClass";
+import { BEFORE, LANGS, SLIDES, slide } from "./trialClass";
 import { PLAYER_START } from "./playerWindow";
 
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
@@ -276,8 +276,8 @@ function feedback(d){pages=Array.from({length:SLIDES},(_,i)=>{const el=document.
 // The slides are always in English. Translate adds the chosen language, and Hide takes it away again.
 function words(){const d=doc(),f=!!d?.feedback,b=$("tr");for(const x of all("[data-lang]"))x.setAttribute("aria-pressed",x.dataset.lang===S.lang);
   b.hidden=!f;b.setAttribute("aria-pressed",S.tr);b.setAttribute("aria-label",S.tr?"Hide the translation":"Show the translation");b.lastChild.textContent=S.tr?"Hide":"Translate";$("pbar").querySelector(".langs").hidden=!f||!S.tr;
-  if(f)pages.forEach((p,i)=>{p.slide.className="slide"+(CENTERED.includes(i)?" mids":"")+(S.tr?" two":"");p.slide.innerHTML=slide(i,S.tr?S.lang:"",d.rate)})}
-$("pages").addEventListener("click",e=>{const b=e.target.closest("[data-rate]"),d=doc();if(!b||!d?.feedback)return;const n=+b.dataset.rate;d.rate=d.rate===n?0:n;for(const x of all("[data-rate]"))x.setAttribute("aria-pressed",+x.dataset.rate===d.rate);save()});
+  if(f)pages.forEach((p,i)=>{p.slide.className="slide"+(S.tr?" two":"");p.slide.innerHTML=slide(i,S.tr?S.lang:"",d.rate)})}
+$("pages").addEventListener("click",e=>{const b=e.target.closest("[data-rate]"),d=doc();if(!b||!d?.feedback)return;const n=+b.dataset.rate;d.rate=d.rate===n?0:n;for(const x of all("[data-rate]"))x.setAttribute("aria-pressed",+x.dataset.rate===d.rate);for(const x of all("[data-score]"))x.textContent=d.rate||"?";save()});
 function setTrial(on){$("trial").hidden=!on;$("cards").classList.toggle("four",on)}
 for(const g of all(".langs")){g.innerHTML=LANGS.map(([k,n,s])=>`<button data-lang="${k}" aria-label="${n}"><span>${n}</span><em>${s}</em></button>`).join("");for(const b of g.children)b.onclick=()=>{endText();S.lang=b.dataset.lang;words();save()}}
 
