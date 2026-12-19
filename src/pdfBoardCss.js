@@ -103,7 +103,6 @@ export const PDF_BOARD_CSS = `
 .pb .th[aria-pressed=true]{color:var(--navy);font-weight:700}
 .pb .th[aria-pressed=true] u{box-shadow:0 0 0 2.5px #fff,0 0 0 5px var(--icon)}
 .pb #empty h1{font:700 36px/1.1 "Baloo 2",system-ui,sans-serif;margin:0 0 24px;color:var(--navy)}
-.pb #empty p{margin:26px 0 0;font-size:14px;color:var(--soft)}
 .pb #cards{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}
 .pb .card{display:grid;justify-items:center;gap:2px;width:176px;padding:22px 8px 19px;border-radius:22px;background:#fff;box-shadow:var(--sh);white-space:normal}
 .pb .card:hover{transform:translateY(-3px)}
@@ -229,7 +228,6 @@ export const PDF_BOARD_CSS = `
 @media(max-height:620px){
 .pb #themes{margin-bottom:18px}
 .pb #empty h1{margin-bottom:16px;font-size:30px}
-.pb #empty p{display:none}
 .pb #folder{gap:12px;padding-block:14px 12px}
 .pb #folder h1{font-size:30px}
 .pb .lvl{padding-top:92px}
