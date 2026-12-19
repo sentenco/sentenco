@@ -1,37 +1,8 @@
-// What the Trial class in the Sentenco player shows: the 20-minute plan for the teacher, and the Feedback slides
-// for the student in English, Hebrew and Polish. Based on the I-Fal "Trial class flow" page.
+// What the Trial class in the Sentenco player shows: a reminder for the teacher, and the Feedback slides for the
+// student in English, Hebrew and Polish. Based on the I-Fal "Trial class flow" page.
 
 export const LANGS = [["en", "English", "EN"], ["he", "עברית", "HE"], ["pl", "Polski", "PL"]];
 
-// from and to are minutes. "open" is the tab a reminder offers: the lesson, or a Feedback slide by number.
-export const PLAN = [
-  { name: "Greetings", from: 0, to: 2, say: "Say hello and check the sound.", list: [
-    "Greet: \"Welcome to I-Fal. Please call me ___. How are you?\"",
-    "Check: \"Can you hear me? Can you see me? Am I too fast or too slow?\"",
-    "Introduce yourself first, so the student sees how. Then it's their turn.",
-    "Ask the quick questions."] },
-  { name: "Lesson", from: 2, to: 17, say: "Start the lesson.", open: "lesson", list: [
-    "Use pictures or share your screen when it helps.",
-    "Teach the new words and the main point.",
-    "Help the student make sentences, and check they understand.",
-    "Correct mistakes right away."] },
-  { name: "Feedback", from: 17, to: 19, say: "Time for feedback.", open: 0, list: [
-    "Praise what the student did well.",
-    "Go over the new words and corrections.",
-    "Ask for a rating from 1 to 10.",
-    "Ask what could be better."] },
-  { name: "About I-Fal", from: 19, to: 20, say: "Tell them about I-Fal.", open: 3, list: [
-    "Class times are flexible, with a booking system.",
-    "A regular class is 25 minutes.",
-    "They get a session report after every class.",
-    "They choose their lessons, mostly open conversations.",
-    "Say a warm goodbye."] },
-];
-export const AFTER = { name: "After class", say: "The 20 minutes are up.", list: [
-  "Send the session report, with today's lesson and the next one.",
-  "Follow the usual reporting steps.",
-  "Add the recording link if the student wants it.",
-  "Write as many sentence corrections as you can."] };
 export const BEFORE = "Before class: read the student's profile, check your sound, camera and internet, and start recording. Keep the recording for three days.";
 
 const T = {
