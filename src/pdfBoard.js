@@ -89,13 +89,24 @@ const SIZES={pen:[2.5,5,10],mark:[16,26,42],text:[24,34,52]}, PAPERS=["","lines"
 // Everything that is saved. Drawings are measured in thousandths of the page width, so they fit any window size.
 let S={view:"both",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},look:"soft",docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",split:.5};
 
-/* ---- saving in this browser ---- */
+/* ---- saving in this browser ----
+   Opening the board always starts clean. Only a refresh brings the work back, so an accident in class loses nothing.
+   Each window saves under its own id (sid); what closed windows left behind is deleted the next time the board opens.
+   The design and the arrangement are the teacher's setup, so those are remembered. */
+const SID="sentenco-board", KEEP=["look","stack","split","splitV"];
+let sid="", again=false, unlock;
+try{sid=sessionStorage.getItem(SID)||"";again=!!sid&&performance.getEntriesByType("navigation")[0]?.type==="reload"}catch{/* private window: every opening starts clean */}
+if(!again)sid=uid();
+try{sessionStorage.setItem(SID,sid)}catch{/* private window */}
+navigator.locks?.request("board:"+sid,()=>new Promise(ok=>unlock=ok));
+async function tidy(){const open=new Set([sid]);for(const l of(await navigator.locks?.query())?.held||[])if(l.name.startsWith("board:"))open.add(l.name.slice(6));
+  const old=(await kv("readonly",s=>s.getAllKeys())).filter(k=>k!=="setup"&&!open.has(k.split("/")[0]));if(old.length)await kv("readwrite",s=>{for(const k of old)s.delete(k);return s.count()})}
 let dead=false, dbp, warned=false, timer=0;
 const db=()=>dbp??=new Promise((ok,no)=>{const r=indexedDB.open("sentenco-board",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const kv=async(mode,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction("kv",mode),r=f(t.objectStore("kv"));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
 const oops=()=>{if(!warned){warned=true;toast("This browser can't save your work. Keep this window open.")}};
 const put=(k,v)=>kv("readwrite",s=>s.put(v,k)).catch(oops), del=k=>kv("readwrite",s=>s.delete(k)).catch(()=>{});
-const flush=()=>{clearTimeout(timer);timer=0;return put("state",JSON.parse(JSON.stringify(S)))};
+const flush=()=>{clearTimeout(timer);timer=0;put("setup",Object.fromEntries(KEEP.map(k=>[k,S[k]])));return put(sid+"/state",JSON.parse(JSON.stringify(S)))};
 const save=()=>{clearTimeout(timer);timer=setTimeout(flush,300)};
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&timer)flush()},{signal});
 window.addEventListener("pagehide",()=>{if(timer)flush()},{signal});
@@ -184,22 +195,22 @@ function drop(p){p.away=true;p.task?.cancel();p.task=null;p.done=0;p.pic?.remove
 async function openDoc(id){endText();const me=++job;pages.forEach(drop);pages=[];$("pages").replaceChildren();const old=pdf;pdf=null;old?.destroy();
   S.cur=id;save();tabs();const d=doc();$("empty").hidden=!!d;$("pbar").hidden=true;showLesson();if(!d||d.lesson)return;
   let buf=fresh.get(id);
-  try{buf??=await kv("readonly",s=>s.get("pdf:"+id));if(!buf)throw Error("missing");
+  try{buf??=await kv("readonly",s=>s.get(sid+"/pdf:"+id));if(!buf)throw Error("missing");
     const LIB=await pdfLib();const got=await LIB.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;if(me!==job)return got.destroy();
     const all=await Promise.all(Array.from({length:got.numPages},(_,i)=>got.getPage(i+1)));if(me!==job)return got.destroy();pdf=got;
     pages=all.map((page,i)=>{const v=page.getViewport({scale:1}),el=document.createElement("div"),ink=document.createElement("canvas");el.className="sf";ink.className="ink";el.append(ink);
       const p={el,ink,page,ratio:v.height/v.width,away:true,where:()=>({doc:id,page:i})};listen(p);size(p);return p});
     $("pages").replaceChildren(...pages.map(p=>p.el));$("pbar").hidden=false;layout();show();
-  }catch(e){if(me!==job)return;console.warn(e);if(e?.message==="library")return toast("The PDF reader didn't load. Check your internet, then click the PDF again.","Try again",()=>openDoc(id));S.docs=S.docs.filter(x=>x.id!==id);del("pdf:"+id);fresh.delete(id);
+  }catch(e){if(me!==job)return;console.warn(e);if(e?.message==="library")return toast("The PDF reader didn't load. Check your internet, then click the PDF again.","Try again",()=>openDoc(id));S.docs=S.docs.filter(x=>x.id!==id);del(sid+"/pdf:"+id);fresh.delete(id);
     toast(e?.name==="PasswordException"?`${d.name} has a password, so it can't open here.`:`${d.name} couldn't be opened.`);await openDoc(S.docs.at(-1)?.id||"")}}
 const fresh=new Map();
 async function add(files){let last="";for(const f of files){if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast("Please choose a PDF file.");continue}
-    const id=uid(),buf=await f.arrayBuffer();fresh.set(id,buf);put("pdf:"+id,buf);S.docs.push({id,name:f.name.replace(/\.pdf$/i,""),ink:{},zoom:1,pos:[0,0]});last=id}
+    const id=uid(),buf=await f.arrayBuffer();fresh.set(id,buf);put(sid+"/pdf:"+id,buf);S.docs.push({id,name:f.name.replace(/\.pdf$/i,""),ink:{},zoom:1,pos:[0,0]});last=id}
   if(last){if(S.view==="board")setView("pdf");await openDoc(last)}}
 function closeDoc(id){if(S.docs.find(d=>d.id===id)?.lesson)return closeLesson(id);const i=S.docs.findIndex(d=>d.id===id),d=S.docs[i],kept=fresh.get(id);
-  (kept?Promise.resolve(kept):kv("readonly",s=>s.get("pdf:"+id)).catch(()=>null)).then(buf=>{
-    S.docs.splice(S.docs.indexOf(d),1);del("pdf:"+id);fresh.delete(id);save();if(S.cur===id)openDoc((S.docs[i]||S.docs[i-1])?.id||"");else tabs();
-    toast(`Closed ${d.name}`,"Undo",()=>{if(!buf)return;fresh.set(id,buf);put("pdf:"+id,buf);S.docs.splice(i,0,d);openDoc(id)})})}
+  (kept?Promise.resolve(kept):kv("readonly",s=>s.get(sid+"/pdf:"+id)).catch(()=>null)).then(buf=>{
+    S.docs.splice(S.docs.indexOf(d),1);del(sid+"/pdf:"+id);fresh.delete(id);save();if(S.cur===id)openDoc((S.docs[i]||S.docs[i-1])?.id||"");else tabs();
+    toast(`Closed ${d.name}`,"Undo",()=>{if(!buf)return;fresh.set(id,buf);put(sid+"/pdf:"+id,buf);S.docs.splice(i,0,d);openDoc(id)})})}
 // One page at a time. The pages before and after are drawn ahead, so turning is instant.
 const pg=()=>clamp(doc()?.pos[0]||0,0,Math.max(0,pages.length-1)), onScreen=i=>i===pg();
 function show(){if(!pages.length)return;const n=pg();pages.forEach((p,i)=>{p.el.hidden=i!==n;if(Math.abs(i-n)>1){if(!p.away)drop(p)}else{p.away=false;size(p)}});
@@ -338,10 +349,10 @@ listen(sheetSf);
 const LOOKS=["gingham","soft","rooms","pin"];
 function look(){if(!LOOKS.includes(S.look))S.look="soft";root.dataset.look=S.look}
 
-(async()=>{try{const old=await kv("readonly",s=>s.get("state"));if(old?.sheets?.length)S={...S,...old}}catch{oops()}
+(async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,...setup};if(old?.sheets?.length)S={...S,...old};tidy().catch(()=>{})}catch{oops()}
   if(dead)return;look();
   layout();tools();tabs();board();for(const e of["stage","pd","bs"])ro.observe($(e));
   document.fonts?.ready.then(()=>{if(!dead)paintAll()});
   if(S.cur&&doc())await openDoc(S.cur)})();
-return()=>{endText();dead=true;stop.abort();ro.disconnect();if(timer)flush();clearTimeout(tt);clearTimeout(sharp);for(const f of frames.values()){f.seen?.disconnect();clearTimeout(f.wait)}job++;pdf?.destroy();root.replaceChildren()};
+return()=>{endText();dead=true;stop.abort();ro.disconnect();if(timer)flush();try{sessionStorage.removeItem(SID)}catch{/* private window */}unlock?.();clearTimeout(tt);clearTimeout(sharp);for(const f of frames.values()){f.seen?.disconnect();clearTimeout(f.wait)}job++;pdf?.destroy();root.replaceChildren()};
 }
