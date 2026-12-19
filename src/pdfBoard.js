@@ -28,7 +28,6 @@ const HTML = `<header>
     <button data-v="down" title="Board below the page" aria-label="Board below the page"><b class="lay down"></b><span>Below</span></button>
     <button data-v="board" title="Only the board" aria-label="Only the board"><b class="lay board"></b><span>Board</span></button>
   </div>
-  <button id="look" title="Themes" aria-label="Themes" aria-haspopup="true" aria-expanded="false"><i aria-hidden="true">palette</i></button>
   <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
 </header>
 <div id="dock" role="toolbar" aria-label="Writing tools">
@@ -84,25 +83,24 @@ const HTML = `<header>
   <button role="menuitem" id="addPdf"><i aria-hidden="true">description</i><span><b>PDF</b><small>Open a file from this computer</small></span></button>
   <button role="menuitem" id="addTr"><i aria-hidden="true">translate</i><span><b>Google Translate</b><small>Opens in a small window</small></span></button>
 </div>
-<section id="themes" class="pop" aria-label="Themes" hidden><h2>Choose your theme</h2><div role="radiogroup" aria-label="Themes" id="cards"></div></section>
 <div id="tip" aria-hidden="true" hidden></div>
 <div id="toast" role="status" hidden><span></span><button></button></div>`;
 
 export function mountPdfBoard(root, { onHome }) {
 const stop=new AbortController(), signal=stop.signal;
-root.innerHTML=HTML;
+root.innerHTML=HTML;root.dataset.look="brand";root.dataset.dock="left";
 const $=i=>root.querySelector("#"+i), all=q=>root.querySelectorAll(q), U=1000, uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), DPR=()=>Math.min(2.5,window.devicePixelRatio||1);
 const COLORS=[["Navy","#1B2A4A"],["Red","#E0362C"],["Blue","#2563EB"],["Green","#16803C"],["Yellow","#FFD400"]];
 const SIZES={pen:[2.5,5,10],mark:[16,26,42],text:[24,34,52]}, PAPERS=["","lines","dots"];
 // Everything that is saved. Drawings are measured in thousandths of the page width, so they fit any window size.
-let S={view:"both",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},look:"brand",docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",split:.5};
+let S={view:"both",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",split:.5};
 
 /* ---- saving in this browser ----
    Opening the board always starts clean. Only a refresh brings the work back, so an accident in class loses nothing.
    Each window saves under its own id (sid); what closed windows left behind is deleted the next time the board opens.
    The design and the arrangement are the teacher's setup, so those are remembered. */
-const SID="sentenco-board", KEEP=["look","stack","split","splitV"];
+const SID="sentenco-board", KEEP=["stack","split","splitV"];
 let sid="", again=false, unlock;
 try{sid=sessionStorage.getItem(SID)||"";again=!!sid&&performance.getEntriesByType("navigation")[0]?.type==="reload"}catch{/* private window: every opening starts clean */}
 if(!again)sid=uid();
@@ -343,10 +341,9 @@ root.addEventListener("pointerover",e=>{const b=e.target.closest?.("button");noT
     t.style.left=clamp(side?a.right+12:a.left+(a.width-w)/2,8,Math.max(8,innerWidth-w-8))+"px";
     t.style.top=(side?a.top+(a.height-h)/2:a.bottom+h+16>innerHeight?a.top-h-8:a.bottom+8)+"px"},350)},{signal});
 root.addEventListener("pointerleave",noTip,{signal});root.addEventListener("pointerdown",noTip,{signal,capture:true});
-/* ---- the + menu and the themes ---- */
-const shut=()=>{for(const[p,b]of[["menu","plus"],["themes","look"]]){$(p).hidden=true;$(b).setAttribute("aria-expanded","false")}};
-function toggle(p,b){const open=$(p).hidden;shut();if(!open)return false;$(p).hidden=false;$(b).setAttribute("aria-expanded","true");$(p).style.top=$(b).getBoundingClientRect().bottom+8+"px";return true}
-window.addEventListener("pointerdown",e=>{if(!e.target.closest?.("#menu,#themes,#plus,#look"))shut()},{signal});
+/* ---- the + menu ---- */
+const shut=()=>{$("menu").hidden=true;$("plus").setAttribute("aria-expanded","false")};
+window.addEventListener("pointerdown",e=>{if(!e.target.closest?.("#menu,#plus"))shut()},{signal});
 // A click inside a lesson never reaches this page, but the lesson taking the focus does.
 window.addEventListener("blur",()=>{shut();noTip()},{signal});
 // Google doesn't let other sites show Translate inside them, so it gets a small window at the player's right edge.
@@ -357,8 +354,8 @@ const on={undo,redo,pprev:()=>goPage(pg()-1),pnext:()=>goPage(pg()+1),zin:()=>zo
   open2:()=>$("file").click(),lessons2:newLesson,addPdf(){shut();$("file").click()},addLesson(){shut();newLesson()},addTr(){shut();translate()},home:onHome,size(){S.size[S.tool]=(S.size[S.tool]+1)%3;tools();save()},
   back:()=>pickLesson(doc()),lin:()=>zoomL(1.2),lout:()=>zoomL(1/1.2),lfit:()=>zoomL(0),lclear:()=>clear(frameOf(doc()).where()),
   write(){endText();const f=frameOf(doc());f.write=!f.write;if(f.write&&S.tool==="hand")tool("pen");root.classList.toggle("write",f.write);$("write").setAttribute("aria-pressed",f.write)},
-  plus(){if(toggle("menu","plus")){const m=$("menu");m.style.left=clamp($("plus").getBoundingClientRect().left,12,Math.max(12,root.clientWidth-m.offsetWidth-12))+"px";m.querySelector("button").focus({preventScroll:true})}},
-  look(){toggle("themes","look")}};
+  plus(){const m=$("menu"),a=$("plus").getBoundingClientRect(),open=m.hidden;shut();if(!open)return;m.hidden=false;$("plus").setAttribute("aria-expanded","true");
+    m.style.top=a.bottom+8+"px";m.style.left=clamp(a.left,12,Math.max(12,root.clientWidth-m.offsetWidth-12))+"px";m.querySelector("button").focus({preventScroll:true})}};
 for(const k in on)$(k).onclick=on[k];
 // The player has its own window. The home button is only for when it opened as a normal page.
 $("home").hidden=window.name==="sentencoPlayer";
@@ -367,23 +364,16 @@ $("pnum").onchange=e=>{const n=parseInt(e.target.value,10);e.target.blur();if(n)
 window.addEventListener("dragover",e=>{e.preventDefault();root.classList.add("drop")},{signal});
 window.addEventListener("dragleave",e=>{if(!e.relatedTarget)root.classList.remove("drop")},{signal});
 window.addEventListener("drop",e=>{e.preventDefault();root.classList.remove("drop");add([...e.dataTransfer.files])},{signal});
-window.addEventListener("keydown",e=>{if(e.key==="Escape"){const b=!$("menu").hidden?"plus":!$("themes").hidden?"look":"";if(b){shut();$(b).focus();return}}
+window.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("menu").hidden){shut();$("plus").focus();return}
   const cmd=e.metaKey||e.ctrlKey;if(/INPUT|TEXTAREA/.test(e.target.tagName))return;
   if(cmd&&e.key.toLowerCase()==="z"){e.preventDefault();return e.shiftKey?redo():undo()}
   if(cmd||e.altKey)return;const k=e.key.toLowerCase(),t={v:"hand",p:"pen",h:"mark",t:"text",e:"erase"}[k];
   if(t){e.preventDefault();return tool(t)}if(k==="b")return flip();
   const m={arrowright:1,pagedown:1,arrowleft:-1,pageup:-1}[k];if(m){e.preventDefault();if(S.view==="board"||(S.view==="both"&&act==="board"))goSheet(S.sheet+m);else if(pages.length)goPage(pg()+m)}},{signal});
 listen(sheetSf);
-// The other themes are finished but wait until we pick a set. Set THEMES to true to bring back the palette button.
-const THEMES=false;$("look").hidden=!THEMES;
-// name, where the tools sit, and the three colors of its little preview
-const LOOKS={brand:["Sentenco","left","#E4E8F2","#1B2A4A","#F4623E"],pistachio:["Pistachio","foot","#CFE0B4","#2B5138","#F08C86"],lilac:["Lilac and lemon","left","#CDC9F4","#2C2560","#F5EE76"],cherry:["Cherry and sky","foot","#BFDDF5","#C81E45","#FCE4E9"],olive:["Rose and olive","left","repeating-linear-gradient(90deg,#F4B9C1 0 11px,#FDF4F1 11px 22px)","#59672B","#59672B"],butter:["Butter and cobalt","foot","conic-gradient(#FFDD70 25%,#FFECAB 0 50%,#FFDD70 0 75%,#FFECAB 0) 0 0/22px 22px","#2447C4","#F2552C"]};
-$("cards").innerHTML=Object.entries(LOOKS).map(([k,[n,,a,b,c]])=>`<button role="radio" data-k="${k}"><b class="mini" style="--a:${a};--b:${b};--c:${c}"><u></u><u></u><u></u><u></u></b>${n}</button>`).join("");
-for(const b of $("cards").children)b.onclick=()=>{S.look=b.dataset.k;look();layout();save();$("themes").style.top=$("look").getBoundingClientRect().bottom+8+"px"};
-function look(){if(!THEMES||!LOOKS[S.look])S.look="brand";root.dataset.look=S.look;root.dataset.dock=LOOKS[S.look][1];for(const b of $("cards").children)b.setAttribute("aria-checked",b.dataset.k===S.look)}
 
 (async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,...setup};if(old?.sheets?.length)S={...S,...old};tidy().catch(()=>{})}catch{oops()}
-  if(dead)return;look();
+  if(dead)return;
   layout();tools();tabs();board();for(const e of["stage","pd","bs"])ro.observe($(e));
   document.fonts?.ready.then(()=>{if(!dead)paintAll()});
   if(S.cur&&doc())await openDoc(S.cur)})();
