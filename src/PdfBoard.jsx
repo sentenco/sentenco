@@ -10,15 +10,17 @@ import { PDF_BOARD_CSS } from "./pdfBoardCss";
 export default function PdfBoard() {
   const box = useRef(null);
   const navigate = useNavigate();
-  const { planReady, planInfo } = useAuth();
+  const { planInfo } = useAuth();
   const trial = planInfo.source === "owner";
+  const player = useRef(null);
   useEffect(() => {
-    if (!planReady) return undefined; // who is signed in decides what the start page shows
     const was = document.title;
     document.title = "Sentenco Player";
-    const unmount = mountPdfBoard(box.current, { onHome: () => navigate("/library"), trial });
-    return () => { document.title = was; unmount(); };
-  }, [navigate, planReady, trial]);
+    player.current = mountPdfBoard(box.current, { onHome: () => navigate("/library") });
+    return () => { document.title = was; player.current.unmount(); };
+  }, [navigate]);
+  // Who is signed in can be known a moment later. The player must not restart for that, or a refresh would lose the work.
+  useEffect(() => { player.current.setTrial(trial); }, [navigate, trial]);
   return (
     <>
       <style>{PDF_BOARD_CSS}</style>
