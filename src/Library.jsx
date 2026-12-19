@@ -117,7 +117,6 @@ import todayWheelIcon from "./assets/today/icon-wheel.jpg";
 import todayNotebookIcon from "./assets/today/icon-notebook.jpg";
 import communityBannerImg from "./assets/community/holiday-banner.jpg";
 import todayFeedbackIcon from "./assets/today/icon-feedback.jpg";
-import todaySyllabusIcon from "./assets/today/icon-deck.jpg";
 import todayBoardIcon from "./assets/today/icon-board.jpg";
 import todayQuoteBanner from "./assets/today/quote-banner.jpg";
 import DAILY_CORRECTIONS from "./dailyCorrections";
@@ -1081,7 +1080,7 @@ function TodayFeature({ navigate }) {
     { key: "wheel", label: "Spin the Wheel", shortLabel: "Wheel", icon: todayWheelIcon, run: openWheel },
     { key: "notebook", label: "Digital Notebook", shortLabel: "Notebook", icon: todayNotebookIcon, run: () => navigate("/library/notebook") },
     { key: "board", label: "Slides and Board", shortLabel: "Board", icon: todayBoardIcon, run: () => openBoard(navigate) },
-    { key: "syllabus", label: "Syllabus Generator", shortLabel: "Syllabus", icon: todaySyllabusIcon, run: () => navigate("/library/syllabus") },
+    // The Syllabus Generator (/library/syllabus, icon assets/today/icon-deck.jpg) is hidden for now. It comes back here later.
   ];
   const needsUnlock = plan === "free";
   const progressPct = Math.round((Math.min(deskProgress, 3) / 3) * 100);
