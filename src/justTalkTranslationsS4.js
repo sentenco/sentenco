@@ -414,7 +414,4 @@ export const T4 = {
   "Could you do it as a child?": ["ידעת לעשות את זה כילד/ה?", "Umiałeś(-aś) to jako dziecko?"],
   "What did you do last time?": ["מה עשית בפעם הקודמת?", "Co robiłeś(-aś) ostatnim razem?"],
   "Tell me 3 sentences about your past. Use new words!": ["אמור/אמרי לי 3 משפטים על העבר שלך. השתמש/י במילים חדשות!", "Powiedz mi 3 zdania o swojej przeszłości. Użyj nowych słów!"],
-  "What did your best friend do last weekend?": ["מה החבר/ה הכי טוב/ה שלך עשה/עשתה בסוף השבוע שעבר?", "Co robił twój najlepszy przyjaciel / robiła twoja najlepsza przyjaciółka w zeszły weekend?"],
-  "What hurts after a long day?": ["מה כואב לך אחרי יום ארוך?", "Co cię boli po długim dniu?"],
-  "Is your breakfast healthy or unhealthy?": ["ארוחת הבוקר שלך בריאה או לא בריאה?", "Czy twoje śniadanie jest zdrowe czy niezdrowe?"],
 };

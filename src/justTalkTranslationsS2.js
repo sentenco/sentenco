@@ -517,7 +517,4 @@ export const T2 = {
   "How do you go to work?": ["איך את/ה מגיע/ה לעבודה?", "Jak dojeżdżasz do pracy?"],
   "How long is it?": ["כמה זמן זה לוקח?", "Ile to trwa?"],
   "Tell me 3 sentences about your life. Use new words!": ["אמור/אמרי לי 3 משפטים על החיים שלך. השתמש/י במילים חדשות!", "Powiedz mi 3 zdania o swoim życiu. Użyj nowych słów!"],
-  "Is your favorite dish sweet or salty?": ["המאכל האהוב עליך מתוק או מלוח?", "Czy twoje ulubione danie jest słodkie czy słone?"],
-  "What's your favorite weather?": ["איזה מזג אוויר את/ה הכי אוהב/ת?", "Jaka jest twoja ulubiona pogoda?"],
-  "Where does a penguin live?": ["איפה חי פינגווין?", "Gdzie żyje pingwin?"],
 };
