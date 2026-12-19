@@ -87,7 +87,7 @@ export const PDF_BOARD_CSS = `
 .pb .tab.on{background:var(--tabon)}
 .pb .tab:not(.on) button:first-child{opacity:.65}
 .pb .seg{background:var(--card);border-radius:calc(var(--rb) + 3px);box-shadow:var(--sh)}
-.pb #full,.pb #look,.pb #home{background:var(--card);box-shadow:var(--sh);min-height:42px;width:42px;padding:0}
+.pb #full,.pb #look,.pb #turn,.pb #home{background:var(--card);box-shadow:var(--sh);min-height:42px;width:42px;padding:0}
 .pb #rail{border:0;background:var(--card);margin:4px 2px 12px 12px;border-radius:var(--r);box-shadow:var(--sh);align-self:center;max-height:calc(100% - 16px)}
 .pb #stage,.pb .pane,.pb #bd{background:none}
 .pb #bs{inset:4px 12px 12px 4px;background:#fff;border-radius:var(--r);box-shadow:0 0 0 1px #1b2a4a14}
@@ -157,6 +157,7 @@ export const PDF_BOARD_CSS = `
 .pb.hand #ls .ink{pointer-events:none}
 .pb.drag iframe{pointer-events:none}
 .pb .tab i{flex:none}
+.pb #turn.side i{transform:rotate(90deg)}
 @media(max-width:1000px){
 .pb .tab{flex:0 0 auto;max-width:150px}
 .pb .tab button:first-child i{display:none}
