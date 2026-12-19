@@ -1,9 +1,10 @@
 // Styles for the Sentenco player (src/pdfBoard.js). Everything sits under .pb so it can't touch other pages.
-// Themes (data-look): brand is the base; pistachio, lilac, cherry, olive and butter are the teacher's choice.
+// brand is the look in use, in the same colors as the rest of Sentenco. The other themes (data-look) wait behind THEMES in pdfBoard.js.
 // data-dock says where the writing tools sit: left or foot.
 export const PDF_BOARD_CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Albert+Sans:wght@500;600;700&family=Figtree:wght@500;600;700&family=Gabarito:wght@500;600&family=Hanken+Grotesk:wght@500;600;700&family=Onest:wght@500;600;700&family=Quicksand:wght@600;700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&display=block');
+/* only the icons the player uses, in A to Z order; a new icon has to be added here too */
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=add,apps,chevron_left,chevron_right,close,delete,delete_sweep,description,draw,edit,grid_on,home,ink_eraser,ink_highlighter,note_add,palette,pan_tool,redo,remove,school,title,translate,undo&display=block');
 .pb,.pb *{box-sizing:border-box;min-width:0}
 .pb{color-scheme:light;position:fixed;inset:0;overflow:hidden;letter-spacing:0;text-align:left;display:grid;background:var(--bg);color:var(--ink);font:500 15px/1.4 var(--font),system-ui,sans-serif}
 .pb [hidden]{display:none!important}
@@ -47,7 +48,11 @@ export const PDF_BOARD_CSS = `
 .pb #dock .c[aria-pressed=true]::before{box-shadow:0 0 0 2.5px var(--dock),0 0 0 5px var(--c)}
 .pb #dock hr{border:0;background:currentColor;opacity:.2;flex:none;margin:0}
 .pb #cols{display:contents}
-.pb #size::before{content:"";width:22px;height:var(--w,4px);border-radius:9px;background:currentColor}
+.pb #size{flex-direction:column;gap:4px}
+.pb #size u{width:22px;height:2px;border-radius:9px;background:currentColor;opacity:.28}
+.pb #size u:nth-child(2){height:4px}
+.pb #size u:nth-child(3){height:7px}
+.pb #size[data-n="0"] u:nth-child(1),.pb #size[data-n="1"] u:nth-child(2),.pb #size[data-n="2"] u:nth-child(3){opacity:1}
 .pb[data-dock=left]{grid-template:auto minmax(0,1fr)/auto minmax(0,1fr)}
 .pb[data-dock=left] #dock{flex-direction:column;grid-row:2;align-self:center;margin:0 0 12px 12px;max-height:calc(100% - 12px);overflow:auto}
 .pb[data-dock=left] #dock hr{width:24px;height:1.5px;margin:4px 0}
@@ -89,20 +94,25 @@ export const PDF_BOARD_CSS = `
 
 .pb .bar{position:absolute;bottom:10px;left:50%;translate:-50%;display:flex;align-items:center;background:#fff;color:var(--ink);border-radius:99px;padding:3px;box-shadow:0 1px 8px #0000002e;z-index:3;max-width:calc(100% - 12px);overflow-x:auto;scrollbar-width:none;font-size:14.5px;font-weight:600}
 .pb .bar button{padding:0 9px;border-radius:99px}
-.pb .bar span{white-space:nowrap;padding:0 4px;font-variant-numeric:tabular-nums}
+.pb .bar span{flex:none;white-space:nowrap;padding:0 4px;font-variant-numeric:tabular-nums}
 .pb .bar input{flex:none;width:44px;height:34px;border:1.5px solid #0000002e;border-radius:9px;text-align:center;font:inherit;font-size:16px;color:inherit;background:#fff}
+.pb .bar hr{border:0;width:1.5px;height:22px;margin:0 4px;background:currentColor;opacity:.16;flex:none}
+.pb .bar #write[aria-pressed=true] .a,.pb .bar #write:not([aria-pressed=true]) .b{display:none}
 .pb #bbar{bottom:auto;top:10px;left:auto;right:12px;translate:none}
 @container(max-width:470px){
 .pb .bar button span{display:none}
 .pb .bar button{padding:0 6px}
+.pb .bar hr{margin:0 1px}
 .pb .bar input{width:38px}
 }
 .pb #empty{position:absolute;inset:0;margin:auto;height:max-content;max-height:100%;overflow:auto;display:grid;justify-items:center;gap:12px;text-align:center;padding:20px}
 .pb #empty h1{font:700 30px/1.1 var(--font),system-ui,sans-serif;margin:0;color:var(--ink)}
 .pb #empty p{margin:0;max-width:34ch}
 .pb #empty div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.pb .big,.pb .big:hover{min-height:48px;padding:0 20px 0 16px;border-radius:var(--rt);font-size:16.5px;font-weight:600;background:var(--acc);color:var(--accink)}
-.pb .big.alt,.pb .big.alt:hover{background:#fff;color:var(--ink);box-shadow:0 0 0 1.5px #0000002e}
+.pb .card,.pb .card:hover{display:grid;justify-items:center;gap:3px;width:196px;padding:20px 12px 18px;border-radius:22px;background:#fff;color:var(--ink);box-shadow:var(--sh);white-space:normal}
+.pb .card i{width:58px;height:58px;display:grid;place-items:center;border-radius:18px;background:var(--pick);font-size:30px;margin-bottom:7px}
+.pb .card b{font-size:17px;font-weight:700}
+.pb .card small{font-size:14px;opacity:.85}
 .pb #grip{position:absolute;z-index:4;touch-action:none;display:grid;place-items:center;cursor:col-resize}
 .pb #grip::after{content:"";width:6px;height:44px;border-radius:9px;background:#fff;box-shadow:0 0 0 1.5px var(--ink);opacity:.55}
 .pb #grip:hover::after{opacity:1}
@@ -125,14 +135,64 @@ export const PDF_BOARD_CSS = `
 .pb .mini u{border-radius:4px;background:#fff}
 .pb .mini u:nth-child(1){background:var(--b)}
 .pb .mini u:nth-child(2){background:var(--c);width:12px}
+.pb #logo{height:30px;width:auto;margin:0 4px 0 2px;flex:none;display:block}
+.pb #tip{position:fixed;z-index:11;pointer-events:none;max-width:240px;padding:6px 11px;border-radius:10px;background:var(--ink);color:#fff;font-size:14px;font-weight:600;line-height:1.3;box-shadow:0 4px 14px #0003}
 .pb #toast{position:fixed;left:50%;translate:-50%;bottom:80px;z-index:10;background:#22252F;color:#fff;border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;min-height:48px;max-width:calc(100vw - 24px)}
 .pb #toast button{color:#fff;text-decoration:underline;text-underline-offset:3px}
 .pb #toast button:hover{background:#ffffff22}
 .pb.drop #stage::after{content:"Drop your PDF here";position:absolute;inset:0;z-index:8;display:grid;place-items:center;border:3px dashed var(--ink);border-radius:20px;background:#fffffff0;font-size:26px;font-weight:600}
 
-.pb[data-look=brand]{--font:Quicksand;--bg:#F3F5FA;--ink:#1B2A4A;--acc:#F4623E;--accink:#2A0B02;--tab:#EDF0F7;--tabink:#1B2A4A;--tabon:#1B2A4A;--tabonink:#fff;--dock:#fff;--dockink:#1B2A4A;--dockon:#FFDCD2;--dockonink:#1B2A4A;--hov:#EDF0F7;--pick:#FFF0EB;--rt:21px;--rd:24px;--rp:20px;--sh:0 3px 16px #1b2a4a1c;font-weight:600}
-.pb[data-look=brand] header{background:#fff;margin-bottom:10px;box-shadow:0 1px 0 #1b2a4a1a}
-.pb[data-look=brand] :is(.tab.on,#views [aria-pressed=true],#plus,.big){font-weight:700}
+/* Sentenco: navy for where you are, coral for what is in your hand or what to press, white tools on warm cream */
+.pb[data-look=brand]{--font:Quicksand;--navy:#1B2A4A;--soft:#51618A;--coral:#FF6B4A;--deep:#E0502F;--pale:#FDECE5;--line:#F0E2D3;--bg:#FFF6EC;--ink:var(--navy);--acc:var(--coral);--accink:var(--navy);--tab:#FFF3E8;--tabink:var(--soft);--tabon:var(--navy);--tabonink:#fff;--dock:#fff;--dockink:var(--navy);--dockon:var(--coral);--dockonink:var(--navy);--hov:#FFF1E6;--pick:var(--pale);--rt:14px;--rd:22px;--rp:18px;--sh:0 0 0 1.5px var(--line),0 6px 20px #8a5a3014;font-weight:600}
+.pb[data-look=brand] button{transition:background-color .14s,color .14s,box-shadow .14s,transform .14s}
+.pb[data-look=brand] header{background:#fff;margin-bottom:12px;box-shadow:0 1.5px 0 var(--line)}
+.pb[data-look=brand] :is(.tab,#views button,#home):hover{color:var(--navy)}
+.pb[data-look=brand] .tab:not(.on):hover{background:#FFE9DA}
+.pb[data-look=brand] .tab.on,.pb[data-look=brand] .tab.on:hover{color:#fff;font-weight:700}
+.pb[data-look=brand] .tab.on button:first-child i{color:#FF9A80}
+.pb[data-look=brand] #views button:hover{background:#FFE4D3}
+.pb[data-look=brand] #views button[aria-pressed=true]{background:var(--navy);color:#fff;font-weight:700}
+.pb[data-look=brand] #plus{font-weight:700;box-shadow:0 3px 0 var(--deep);transform:translateY(-1.5px)}
+.pb[data-look=brand] #plus:hover{background:#FF7D60}
+.pb[data-look=brand] #plus:is(:active,[aria-expanded=true]){transform:translateY(1.5px);box-shadow:0 0 0 var(--deep)}
+.pb[data-look=brand] #plus i{font-size:24px;width:24px}
+.pb[data-look=brand] #dock{gap:4px;padding:8px}
+.pb[data-look=brand] #dock button{position:relative}
+.pb[data-look=brand] #dock button:active:not(:disabled){transform:scale(.93)}
+.pb[data-look=brand] #dock [data-t][aria-pressed=true]{background:var(--coral);box-shadow:inset 0 -3px 0 var(--deep)}
+.pb[data-look=brand] [aria-pressed=true]>i{font-variation-settings:"FILL" 1}
+.pb[data-look=brand] #dock :is([data-t=pen],[data-t=mark],[data-t=text]) i{transform:translateY(-3px)}
+.pb[data-look=brand] #dock :is([data-t=pen],[data-t=mark],[data-t=text])::after{content:"";position:absolute;left:50%;bottom:6px;width:18px;height:5px;translate:-50%;border-radius:9px;background:var(--pc);box-shadow:0 0 0 1.5px #fff}
+.pb[data-look=brand] #dock .c::before{width:22px;height:22px;box-shadow:inset 0 0 0 1.5px #1b2a4a1f;transition:box-shadow .14s}
+.pb[data-look=brand] #dock .c:hover::before{box-shadow:0 0 0 3px var(--line)}
+.pb[data-look=brand] #dock .c[aria-pressed=true]::before{box-shadow:0 0 0 2.5px #fff,0 0 0 5px var(--navy)}
+.pb[data-look=brand] .bar{padding:4px;box-shadow:var(--sh)}
+.pb[data-look=brand] .bar button:hover{background:var(--hov)}
+.pb[data-look=brand] .bar button:active:not(:disabled){transform:scale(.95)}
+.pb[data-look=brand] .bar :is(#pprev,#pnext,#sprev,#snext){width:40px;padding:0;background:var(--pale)}
+.pb[data-look=brand] .bar :is(#pnext,#snext):not(:disabled){background:var(--navy);color:#fff}
+.pb[data-look=brand] .bar :is(#pprev,#pnext,#sprev,#snext):disabled{background:none}
+.pb[data-look=brand] .scroll{scrollbar-color:#e3d0bd #0000}
+.pb[data-look=brand] .bar :is(#ptot,#snum){padding:0 8px 0 4px}
+.pb[data-look=brand] .bar #snum{padding-left:8px}
+.pb[data-look=brand] .bar input{border-color:var(--line);margin:0 4px 0 6px}
+.pb[data-look=brand] .bar input:hover{border-color:var(--coral)}
+.pb[data-look=brand] #write,.pb[data-look=brand] #write:hover{background:var(--pale);font-weight:700}
+.pb[data-look=brand] #write[aria-pressed=true]{background:var(--coral);color:var(--navy)}
+.pb[data-look=brand] .card{transition:transform .14s,box-shadow .14s}
+.pb[data-look=brand] .card:hover{transform:translateY(-3px);box-shadow:0 0 0 2.5px var(--coral),0 10px 26px #8a5a3024}
+.pb[data-look=brand] #lessons2 i{background:var(--coral)}
+.pb[data-look=brand] :is(#pages,#ls) .sf{box-shadow:0 0 0 1.5px var(--line),0 4px 14px #8a5a301a}
+.pb[data-look=brand] #grip::after{background:var(--navy);box-shadow:0 0 0 3px #fff;opacity:.45}
+.pb[data-look=brand] #grip:hover::after{background:var(--coral);opacity:1}
+@container(max-width:340px){
+.pb[data-look=brand] .bar hr{display:none}
+.pb[data-look=brand] .bar button{padding:0 3px}
+.pb[data-look=brand] .bar input{width:32px;margin:0 2px 0 4px}
+.pb[data-look=brand] .bar :is(#ptot,#snum){padding:0 5px 0 2px}
+.pb[data-look=brand] .bar :is(#pprev,#pnext,#sprev,#snext){width:36px;min-height:36px;padding:0}
+}
+@media(prefers-reduced-motion:reduce){.pb[data-look=brand] button{transition:none}}
 
 .pb[data-look=pistachio]{--font:"Albert Sans";--bg:#CFE0B4;--ink:#21402B;--acc:#F08C86;--accink:#3B1412;--tab:#BCD19C;--tabink:#21402B;--tabon:#F7F9EC;--tabonink:#21402B;--dock:#2B5138;--dockink:#EAF3DA;--dockon:#F8E58C;--dockonink:#21402B;--hov:#ffffff1f;--pick:#EEF4DF;--rt:14px;--rd:24px;--rp:16px;--sh:0 0 0 1.5px #D5DEBF}
 .pb[data-look=pistachio] header{align-items:flex-end;padding:12px 18px 0}
@@ -175,6 +235,7 @@ export const PDF_BOARD_CSS = `
 .pb[data-dock=left] #dock hr{margin:1px 0}
 }
 @media(max-width:560px){
+.pb #logo{display:none}
 .pb header{flex-wrap:wrap;padding-inline:8px}
 .pb #tabs{max-width:calc(100% - 46px)}
 .pb #views{margin-left:0}
