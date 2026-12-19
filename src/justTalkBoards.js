@@ -178,7 +178,7 @@ export const BOARDS = {
       { w: "interesting", m: "people like to listen to them", s: ["IN", "ter", "est", "ing"] },
     ],
     questions: [
-      { q: "Who is in your photo?", guide: ["This is my ___.", "He is ___.", "She is ___."] },
+      { q: "Who is nice in your family?", guide: ["My ___ is very nice.", "He is ___.", "She is ___."] },
       { q: "Is your mom careful?", guide: ["Yes, she is.", "No, she isn't. She is ___."] },
       { q: "Who is loud in your family?", guide: ["My ___ is loud."] },
       { q: "Who is interesting in your family?", guide: ["My ___ is very interesting."] },
@@ -193,7 +193,7 @@ export const BOARDS = {
       { q: "Who is a nice neighbor?", f: "Why?" },
       { q: "Who is a careful driver in your family?", f: "Are you careful?" },
     ],
-    yours: { ask: "Describe one person, no photo.", frames: ["My ___ is ___.", "He is very ___.", "He is ___, but I am ___."] },
+    yours: { ask: "Describe one person.", frames: ["My ___ is ___.", "He is very ___.", "He is ___, but I am ___."] },
     home: "Look at a family photo on your phone. Say one word for each person: \"My dad is calm.\"",
   },
 
@@ -368,16 +368,7 @@ export const BOARDS = {
       { q: "Does your father have a beard?", guide: ["Yes, he does.", "No, he doesn't."] },
       { q: "Describe your best friend.", guide: ["She is ___.", "She has ___."] },
     ],
-    activity: { type: "flipgrid", title: "Guess who", how: "Pick one person secretly. The other person asks: \"Does he have glasses? Is she tall?\" Tap a card to put it down.", people: [
-      { n: "Anna", d: ["young, tall", "long, curly hair", "glasses"] },
-      { n: "Ben", d: ["old, short", "straight hair", "glasses, a beard"] },
-      { n: "Carlos", d: ["young, tall", "short, curly hair", "a beard"] },
-      { n: "Dana", d: ["old, short", "long, straight hair", "no glasses"] },
-      { n: "Eli", d: ["old, tall", "short, straight hair", "a beard"] },
-      { n: "Fatima", d: ["young, short", "long, curly hair", "no glasses"] },
-      { n: "Greg", d: ["young, short", "straight hair", "glasses"] },
-      { n: "Hana", d: ["old, tall", "short, curly hair", "glasses"] },
-    ] },
+    activity: { type: "cards", title: "Guess who", how: "Turn a card. Think of a person you both know. Don't say the name! Describe the person: \"He is tall. He has a beard.\" The other person asks questions and guesses.", items: ["A famous actor", "A famous singer", "A sports star", "Someone from a movie", "Someone from a TV show", "A cartoon character", "A famous person from your country", "You or me!"] },
     more: [
       { q: "Do you wear glasses?", f: "When?" },
       { q: "Is your father tall?", f: "And you?" },
@@ -407,7 +398,7 @@ export const BOARDS = {
       { q: "What is different?", guide: ["He has ___, but I have ___."] },
       { q: "Who has the same smile as you?", guide: ["My ___ has the same smile."] },
     ],
-    activity: { type: "showtell", title: "Spot the same", how: "Add a photo of you and one of a family member. Find 3 things the same and 2 different.", frames: ["We both have ___.", "He has ___, but I have ___."], slots: 2 },
+    activity: { type: "showtell", title: "Spot the same", how: "Add a photo of you and one of a family member, or just describe that person. Find 3 things the same and 2 different.", frames: ["We both have ___.", "He has ___, but I have ___."], slots: 2 },
     more: [
       { q: "Does anyone in your family look like a famous person?", f: "Who?" },
       { q: "Do your children look like you?", f: "How?" },

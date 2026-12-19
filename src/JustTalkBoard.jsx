@@ -160,10 +160,7 @@ function Activity({ a, act, setAct, addPage }) {
     return (
       <div className="flipgrid">
         <div className="fg-grid">{a.people.map((p) => (
-          <button type="button" key={p.n} className={`fg-card${down[p.n] ? " down" : ""}`} onClick={() => setAct({ down: { ...down, [p.n]: !down[p.n] } })}>
-            <b>{p.n}</b>
-            {p.d.map((x) => <span key={x}>{x}</span>)}
-          </button>
+          <button type="button" key={p} className={`fg-card${down[p] ? " down" : ""}`} onClick={() => setAct({ down: { ...down, [p]: !down[p] } })}><b>{p}</b></button>
         ))}</div>
         <button type="button" className="mini" onClick={() => setAct({ down: {} })}>Stand everyone up again</button>
       </div>
@@ -1129,9 +1126,8 @@ const CSS = `
 .jtb .explain .ew { font-size: 88px; }
 .jtb .explain.long .ew { font-size: 62px; }
 .jtb .explain .m { font-size: 27px; color: var(--muted); }
-.jtb .fg-card { align-content: start; border-radius: 14px; padding: 14px 8px; }
+.jtb .fg-card { place-content: center; min-height: 96px; border-radius: 14px; padding: 14px 8px; }
 .jtb .fg-card b { font-size: 22px; }
-.jtb .fg-card span { font-size: 15.5px; line-height: 1.3; color: var(--ink); }
 .jtb .sticky.big { font-size: 34px; padding: 22px 30px 22px 26px; }
 .jtb .phr-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--soft); border: 1px solid var(--line); color: var(--ink); border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 13.5px; }
 .jtb .fu-btn { align-self: center; justify-self: center; }

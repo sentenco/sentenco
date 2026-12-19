@@ -50,7 +50,7 @@ export const BOARDS_S4 = {
       { q: "What did you watch?", guide: ["I watched ___."] },
       { q: "What did your best friend do last weekend?", guide: ["He went to ___.", "She played ___."] },
     ],
-    activity: { type: "order", title: "Picture story", how: "Tap the actions in order to make a weekend story. Then tell it in the past: \"First, she cleaned. Then she cooked.\"", items: ["cooked dinner", "went to the market", "cleaned the house", "watched a movie", "saw a friend", "ate pizza"] },
+    activity: { type: "order", title: "Weekend story", how: "Tap the actions in order to make a weekend story. Then tell it in the past: \"First, she cleaned. Then she cooked.\"", items: ["cooked dinner", "went to the market", "cleaned the house", "watched a movie", "saw a friend", "ate pizza"] },
     more: [
       { q: "Did you cook last weekend?", f: "What did you cook?" },
       { q: "What did you watch last night?", f: "Was it good?" },

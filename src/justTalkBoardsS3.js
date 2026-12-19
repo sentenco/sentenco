@@ -398,16 +398,7 @@ export const BOARDS_S3 = {
       { q: "What do you wear at home?", guide: ["At home, I wear ___."] },
       { q: "Do you wear a uniform at work?", guide: ["Yes, I do.", "No, I wear ___."] },
     ],
-    activity: { type: "flipgrid", title: "Who is it?", how: "Pick one person secretly. Describe their clothes: \"She's wearing a red dress.\" The other person taps people down until one is left.", people: [
-      { n: "Ana", d: ["a red dress", "black shoes"] },
-      { n: "Ben", d: ["a white shirt", "blue jeans"] },
-      { n: "Chen", d: ["a black jacket", "blue jeans"] },
-      { n: "Dina", d: ["a white T-shirt", "a blue skirt"] },
-      { n: "Ethan", d: ["a white shirt", "black pants"] },
-      { n: "Fiona", d: ["a red dress", "white shoes"] },
-      { n: "Gabe", d: ["a black jacket", "brown pants"] },
-      { n: "Hila", d: ["a red T-shirt", "a blue skirt"] },
-    ] },
+    activity: { type: "flipgrid", title: "Who is it?", how: "Pick one person secretly. Say what this person usually wears: \"She wears jeans and a white T-shirt.\" The other person asks questions and taps people down until one is left.", people: ["My mother", "My father", "My sister", "My brother", "My grandmother", "My grandfather", "My best friend", "My teacher"] },
     more: [
       { q: "What do you wear to work?", f: "Every day?" },
       { q: "Do you like jeans?", f: "How many do you have?" },

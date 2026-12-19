@@ -141,7 +141,7 @@ const T = {
   "helpful": ["עוזר / עוזרת, מועיל", "pomocny / pomocna"],
   "serious": ["רציני / רצינית", "poważny / poważna"],
   "patient": ["סבלני / סבלנית", "cierpliwy / cierpliwa"],
-  "Who is in your photo?": ["מי בתמונה שלך?", "Kto jest na twoim zdjęciu?"],
+  "Who is nice in your family?": ["מי נחמד במשפחה שלך?", "Kto jest miły w twojej rodzinie?"],
   "Is your mom strict?": ["אמא שלך קפדנית?", "Czy twoja mama jest surowa?"],
   "Who is loud in your family?": ["מי רועש במשפחה שלך?", "Kto jest głośny w twojej rodzinie?"],
   "Who is the most patient person you know?": ["מי האדם הכי סבלני שאת/ה מכיר/ה?", "Kto jest najbardziej cierpliwą osobą, jaką znasz?"],
@@ -157,7 +157,7 @@ const T = {
   "Who is a nice neighbor?": ["מי שכן נחמד?", "Kto jest miłym sąsiadem?"],
   "Is your best friend patient?": ["החבר/ה הכי טוב/ה שלך סבלני/ת?", "Czy twój najlepszy przyjaciel jest cierpliwy?"],
   "Are you patient?": ["את/ה סבלני/ת?", "Jesteś cierpliwy(-a)?"],
-  "Describe one person, no photo.": ["תאר/י אדם אחד, בלי תמונה.", "Opisz jedną osobę, bez zdjęcia."],
+  "Describe one person.": ["תאר/י אדם אחד.", "Opisz jedną osobę."],
 
   // Personality 3
   "brave": ["אמיץ / אמיצה", "odważny / odważna"],
