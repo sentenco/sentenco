@@ -113,6 +113,7 @@ import storybook78CoverImg from "./assets/storybook78/cover.jpg";
 import storybook79CoverImg from "./assets/storybook79/cover.jpg";
 import storybook80CoverImg from "./assets/storybook80/cover.jpg";
 import forge1CoverImg from "./assets/forge/track1-cover.jpeg";
+import { PLAYER_START } from "./playerWindow";
 import todayWheelIcon from "./assets/today/icon-wheel.jpg";
 import todayNotebookIcon from "./assets/today/icon-notebook.jpg";
 import communityBannerImg from "./assets/community/holiday-banner.jpg";
@@ -995,13 +996,14 @@ function openWheel() {
 
 // The Sentenco player gets its own window. If it is still open, this only brings it forward, so a class in
 // progress isn't cleared. If the browser blocks the window, it opens here instead.
+// It opens small, for choosing. The player makes its own window bigger when a lesson, a PDF or the board opens.
 let boardWindow = null;
 function openBoard(navigate) {
   if (boardWindow && !boardWindow.closed) { boardWindow.focus(); return; }
-  const w = Math.min(1280, window.screen.availWidth || 1280);
-  const h = window.screen.availHeight || 860;
+  const [w, h] = PLAYER_START;
   const left = Math.max(0, Math.floor(((window.screen.availWidth || w) - w) / 2));
-  boardWindow = window.open("/library/board", "sentencoPlayer", `width=${w},height=${h},left=${left},top=0,toolbar=no,location=no,menubar=no,status=no,resizable=yes`);
+  const top = Math.max(0, Math.floor(((window.screen.availHeight || h) - h) / 3));
+  boardWindow = window.open("/library/board", "sentencoPlayer", `width=${w},height=${h},left=${left},top=${top},toolbar=no,location=no,menubar=no,status=no,resizable=yes`);
   if (!boardWindow) navigate("/library/board");
 }
 

@@ -3,6 +3,7 @@
 // PDFs and writing are saved only in this browser (IndexedDB "sentenco-board"); nothing is uploaded.
 
 import { AFTER, BEFORE, CENTERED, LANGS, PLAN, SLIDES, slide } from "./trialClass";
+import { PLAYER_START } from "./playerWindow";
 
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
 let lib;
@@ -95,7 +96,7 @@ const HTML = `<header>
 <div id="tip" aria-hidden="true" hidden></div>
 <div id="toast" role="status" hidden><span></span><button></button></div>`;
 
-export function mountPdfBoard(root, { onHome, trial = false }) {
+export function mountPdfBoard(root, { onHome }) {
 const stop=new AbortController(), signal=stop.signal;
 root.innerHTML=HTML;
 const $=i=>root.querySelector("#"+i), all=q=>root.querySelectorAll(q), U=1000, AIR=28, uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -104,13 +105,13 @@ const COLORS=[["Navy","#1B2A4A"],["Red","#E0362C"],["Blue","#2563EB"],["Green","
 const SIZES={pen:[2.5,5,10],mark:[16,26,42],text:[24,34,52]}, PAPERS=["","lines","dots"];
 // Everything that is saved. Drawings are measured in thousandths of the page width, so they fit any window size.
 let S={view:"pdf",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",theme:"coral",
-  hold:{lesson:"hand",pdf:"pen",board:"pen",feedback:"text"},lang:"en",trial:null};
+  hold:{lesson:"hand",pdf:"pen",board:"pen",feedback:"text"},lang:"en",trial:null,win:null};
 
 /* ---- saving in this browser ----
    Opening the board always starts clean. Only a refresh brings the work back, so an accident in class loses nothing.
    Each window saves under its own id (sid); what closed windows left behind is deleted the next time the board opens.
-   The theme is the teacher's choice, so it is remembered. */
-const SID="sentenco-board", KEEP=["theme"];
+   The theme and the window size for teaching are the teacher's choice, so they are remembered. */
+const SID="sentenco-board", KEEP=["theme","win"];
 let sid="", again=false, unlock;
 try{sid=sessionStorage.getItem(SID)||"";again=!!sid&&performance.getEntriesByType("navigation")[0]?.type==="reload"}catch{/* private window: every opening starts clean */}
 if(!again)sid=uid();
@@ -281,10 +282,11 @@ $("pages").addEventListener("click",e=>{const b=e.target.closest("[data-rate]"),
 async function openFeedback(n){let f=S.docs.find(x=>x.feedback);if(!f){f={id:uid(),feedback:true,name:"Feedback",ink:{},zoom:1,pos:[0,0]};S.docs.push(f)}
   if(n!=null)f.pos=[n,0];if(S.cur===f.id){setView("pdf");show()}else await visit(f.id)}
 /* the 20 minutes: the step you are in is filled, and each new step shows a reminder */
-let clock=0;
+let clock=0, owner=false;
+function setTrial(on){owner=on;$("trial").hidden=!on;$("cards").classList.toggle("four",on);time()}
 const ran=()=>S.trial.ran+(S.trial.at?Date.now()-S.trial.at:0), stepAt=ms=>{const i=PLAN.findIndex(p=>ms<p.to*60000);return i<0?PLAN.length:i};
 const goStep=p=>p.open==="lesson"?(()=>{const d=S.docs.find(x=>x.trial);if(d)visit(d.id);else openTrial()})():openFeedback(p.open);
-function time(){clearTimeout(clock);const t=S.trial;$("plan").hidden=!t;if(!t){$("todo").hidden=true;return}
+function time(){clearTimeout(clock);const t=owner?S.trial:null;$("plan").hidden=!t;if(!t){$("todo").hidden=true;return}
   const ms=ran(),on=t.at>0,begun=ms>0||on,n=stepAt(ms),sec=Math.floor(ms/1000),g=$("tgo");
   g.children[0].textContent=on?"pause":"play_arrow";g.children[1].textContent=begun?String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0"):"Start";
   const nm=on?"Pause the time":begun?"Go on":"Start the 20 minutes";if(g.ariaLabel!==nm){g.ariaLabel=nm;g.title=nm;delete g.dataset.tip}g.classList.toggle("late",n===PLAN.length);$("tzero").disabled=!begun;
@@ -372,6 +374,17 @@ function goSheet(i){endText();S.sheet=clamp(i,0,S.sheets.length-1);$("bs").scrol
 function newSheet(){endText();const s={id:uid(),items:[]},i=S.sheet+1;S.sheets.splice(i,0,s);goSheet(i);did({undo(){S.sheets=S.sheets.filter(x=>x!==s);S.sheet=i-1},redo(){S.sheets.splice(i,0,s);S.sheet=i}})}
 function delSheet(){endText();const i=S.sheet,s=S.sheets[i];S.sheets.splice(i,1);goSheet(Math.min(i,S.sheets.length-1));did({w:{sheet:s.id},undo(){S.sheets.splice(i,0,s)},redo(){S.sheets=S.sheets.filter(x=>x!==s);S.sheet=Math.max(0,i-1)}});toast("Board deleted","Undo",undo)}
 
+/* ---- the window ----
+   In its own window the player is small while you choose, and grows when there is something to teach with. After that the
+   size is yours: change it and the player opens lessons at that size next time too. */
+const OWN=window.name==="sentencoPlayer", SMALL=SID+"-small";
+let small=false;try{small=OWN&&(!again||!!sessionStorage.getItem(SMALL))}catch{/* private window */}
+const setSmall=v=>{small=v;try{if(v)sessionStorage.setItem(SMALL,1);else sessionStorage.removeItem(SMALL)}catch{/* private window */}};
+function sizeTo(w,h,up){const s=window.screen;w=Math.min(w,s.availWidth);h=Math.min(h,s.availHeight);window.resizeTo(w,h);window.moveTo(Math.round((s.availLeft||0)+(s.availWidth-w)/2),Math.round((s.availTop||0)+(s.availHeight-h)/up))}
+function shrink(){const[w,h]=PLAYER_START;setSmall(true);if(window.innerWidth>w+60||window.innerHeight>h+60)sizeTo(w+window.outerWidth-window.innerWidth,h+window.outerHeight-window.innerHeight,3)}
+function grow(){if(!small)return;setSmall(false);const s=window.screen,[w,h]=S.win||[1280,s.availHeight];if(window.outerWidth<w-8||window.outerHeight<h-8)sizeTo(Math.max(w,window.outerWidth),Math.max(h,window.outerHeight),2)}
+if(OWN&&!again)shrink();
+window.addEventListener("resize",()=>{if(OWN&&!small&&window.innerWidth>320){S.win=[window.outerWidth,window.outerHeight];save()}},{signal});
 const kind=()=>{const d=doc();return S.view==="board"?"board":d?.lesson?"lesson":d?.feedback?"feedback":"pdf"};
 /* ---- layout ----
    One thing at a time: the start page, a lesson, a PDF or the board. Each has its own bar under the tabs.
@@ -380,7 +393,7 @@ function layout(){const d=doc(),b=S.view==="board",start=!b&&(!d||picking(d)||!!
   S.tool=S.hold[kind()];
   $("pd").classList.toggle("off",b);$("bd").classList.toggle("off",!b);$("empty").hidden=b||!!d;$("folder").hidden=b||!d?.folder;if(!$("folder").hidden)showFolder();$("todo").hidden=true;
   $("pback").hidden=!d?.trial;$("pbar").querySelector(".langs").hidden=!d?.feedback;$("picon").textContent=d?.feedback?"reviews":"description";
-  $("bars").hidden=$("dock").hidden=start;$("bbar").hidden=!b;$("lbar").hidden=b||!d?.lesson;$("pbar").hidden=b||!d||!!d.lesson;tools()}
+  if(!start)grow();$("bars").hidden=$("dock").hidden=start;$("bbar").hidden=!b;$("lbar").hidden=b||!d?.lesson;$("pbar").hidden=b||!d||!!d.lesson;tools()}
 function setView(v){if(S.view===v)return;endText();S.view=v;layout();tabs();save()}
 const ro=new ResizeObserver(l=>{for(const e of l)if(e.target===$("pd"))fitPdf();else{if(editing?.sf===sheetSf)endText();board()}});
 function theme(t){S.theme=THEMES.includes(t)?t:THEMES[0];root.dataset.look=S.theme;for(const b of all(".th"))b.setAttribute("aria-pressed",b.dataset.look===S.theme)}
@@ -427,7 +440,6 @@ const on={undo,redo,pprev:()=>goPage(pg()-1),pnext:()=>goPage(pg()+1),zin:()=>zo
 for(const k in on)$(k).onclick=on[k];
 // The player has its own window. The home button is only for when it opened as a normal page.
 $("home").hidden=window.name==="sentencoPlayer";
-$("trial").hidden=!trial;$("cards").classList.toggle("four",trial);
 $("tfile").onchange=e=>{const f=[...e.target.files];e.target.value="";addTrial(f)};
 $("file").onchange=e=>{const f=[...e.target.files];e.target.value="";add(f)};
 $("pnum").onchange=e=>{const n=parseInt(e.target.value,10);e.target.blur();if(n)goPage(n-1);where()};
@@ -442,10 +454,11 @@ window.addEventListener("keydown",e=>{const cmd=e.metaKey||e.ctrlKey;if(/INPUT|T
   const m={arrowright:1,pagedown:1,arrowleft:-1,pageup:-1}[k];if(m){e.preventDefault();if(S.view==="board")goSheet(S.sheet+m);else if(pages.length)goPage(pg()+m)}},{signal});
 listen(sheetSf);
 
-(async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,theme:setup?.theme};if(old?.sheets?.length)S={...S,...old,hold:{...S.hold,...old.hold}};if(S.view!=="board")S.view="pdf";if(!trial)S.trial=null;tidy().catch(()=>{})}catch{oops()}
+(async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,theme:setup?.theme,win:setup?.win};if(old?.sheets?.length)S={...S,...old,hold:{...S.hold,...old.hold}};if(S.view!=="board")S.view="pdf";tidy().catch(()=>{})}catch{oops()}
   if(dead)return;
   theme(S.theme);words();time();layout();tabs();board();for(const e of["pd","bs"])ro.observe($(e));
   document.fonts?.ready.then(()=>{if(!dead)paintAll()});
   if(S.cur&&doc())await openDoc(S.cur)})();
-return()=>{endText();dead=true;stop.abort();ro.disconnect();if(timer)flush();try{sessionStorage.removeItem(SID)}catch{/* private window */}unlock?.();clearTimeout(tt);clearTimeout(tipAt);clearTimeout(sharp);clearTimeout(clock);for(const f of frames.values()){f.seen?.disconnect();clearTimeout(f.wait)}job++;pdf?.destroy();root.replaceChildren()};
+const unmount=()=>{endText();dead=true;stop.abort();ro.disconnect();if(timer)flush();try{sessionStorage.removeItem(SID)}catch{/* private window */}unlock?.();clearTimeout(tt);clearTimeout(tipAt);clearTimeout(sharp);clearTimeout(clock);for(const f of frames.values()){f.seen?.disconnect();clearTimeout(f.wait)}job++;pdf?.destroy();root.replaceChildren()};
+return{unmount,setTrial};
 }
