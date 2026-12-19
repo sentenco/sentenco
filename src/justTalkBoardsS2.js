@@ -409,7 +409,7 @@ export const BOARDS_S2 = {
     words: [
       { w: "left", m: "this way (point left)", s: ["LEFT"], pic: false },
       { w: "right", m: "this way (point right)", s: ["RIGHT"], pic: false },
-      { w: "straight", m: "go and don't turn", s: ["STRAIGHT"] },
+      { w: "straight", m: "go and don't turn", s: ["STRAIGHT"], pic: "go-straight" },
       { w: "turn", m: "change your way", s: ["TURN"] },
       { w: "street", m: "a road in a town", s: ["STREET"] },
       { w: "corner", m: "where two streets meet", s: ["COR", "ner"] },

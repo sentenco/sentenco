@@ -320,8 +320,8 @@ export const BOARDS_S3 = {
 
   "my-hometown-2": {
     words: [
-      { w: "busy", m: "many people and cars", s: ["BUS", "y"] },
-      { w: "quiet", m: "not much noise", s: ["QUI", "et"] },
+      { w: "busy", m: "many people and cars", s: ["BUS", "y"], pic: "a-busy-street" },
+      { w: "quiet", m: "not much noise", s: ["QUI", "et"], pic: "a-quiet-village" },
       { w: "noisy", m: "a lot of noise", s: ["NOI", "sy"] },
       { w: "clean", m: "not dirty", s: ["CLEAN"] },
       { w: "dirty", m: "not clean", s: ["DIR", "ty"] },

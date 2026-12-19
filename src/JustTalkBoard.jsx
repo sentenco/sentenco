@@ -87,10 +87,10 @@ function Blanks({ text }) {
   const parts = String(text).split("___");
   return <>{parts.map((p, i) => <span key={i}>{p}{i < parts.length - 1 && <span className="blank" />}</span>)}</>;
 }
-function Pic({ label, size }) {
+function Pic({ label, size, file }) {
   return (
     <div className="pic">
-      <div className="photo"><SoarPic src={`/curriculum/just-talk/pics/${slug(label)}.jpeg`} label={label} size={size} /></div>
+      <div className="photo"><SoarPic src={`/curriculum/just-talk/pics/${file || slug(label)}.jpeg`} label={label} size={size} /></div>
       <span className="cap">{label}</span>
     </div>
   );
@@ -506,7 +506,7 @@ function Board({ check = false }) {
             <div className="words">{B.words.map((w) => (
               <button type="button" key={w.w} className={`word${doc.word === w.w ? " on" : doc.seen.includes(w.w) ? " seen" : ""}`} onClick={() => patch((d) => ({ word: w.w, seen: d.seen.includes(w.w) ? d.seen : [...d.seen, w.w] }))}>{w.w}</button>
             ))}</div>
-            {W && W.pic !== false && <div className="showcase" key={W.w}><Pic folder={L.folder} label={W.w} size={270} /></div>}
+            {W && W.pic !== false && <div className="showcase" key={W.w}><Pic folder={L.folder} label={W.w} file={typeof W.pic === "string" ? W.pic : undefined} size={270} /></div>}
             {W ? (
               <div className="explain" key={`e${W.w}`}>
                 <span className="ew-row"><b className="ew">{W.w}</b><Spk text={W.w} /></span>

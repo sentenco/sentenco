@@ -7,7 +7,7 @@ import { BOARDS_S5 } from "./justTalkBoardsS5.js";
 // One ready-made board per lesson, keyed "<module-slug>-<lesson>" (same as the class URL).
 // Translations are NOT stored here: the board translates live with Sentenco's translator.
 //
-//   words:     [{ w, m (simple meaning), s (syllables, STRESSED part in capitals), pic (false = no picture, explain it) }]
+//   words:     [{ w, m (simple meaning), s (syllables, STRESSED part in capitals), pic (false = no picture, explain it; "file-name" = use that picture, for a word with two meanings) }]
 //   questions: 5 board questions, one at a time: { q, guide: [sentence frames], pics: [picture labels] }
 //   activity:  the lesson's game, tailored to its speaking task (see ACTIVITY TYPES in JustTalkBoard.jsx)
 //   more:      More questions page: { q, f (follow-up) }
@@ -354,7 +354,7 @@ export const BOARDS = {
   "looks-2": {
     words: [
       { w: "tall", m: "big from feet to head", s: ["TALL"] },
-      { w: "short", m: "not tall", s: ["SHORT"] },
+      { w: "short", m: "not tall", s: ["SHORT"], pic: "a-short-man" },
       { w: "beard", m: "hair on a man's chin", s: ["BEARD"] },
       { w: "glasses", m: "you wear them to see well", s: ["GLASS", "es"] },
       { w: "curly", m: "hair like little circles", s: ["CUR", "ly"] },
