@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import JustTalkLevelTabs from "./JustTalkLevelTabs.jsx";
 import { openBoardWindow } from "./justTalkWindow.js";
-import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { STAGES, NAMES } from "./justTalkData";
 import { TLP_STYLES } from "./trackLevelStyles";
@@ -44,7 +43,6 @@ const arrow = <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke
 function openBoard(path) { openBoardWindow(`${path}/board`); }
 
 export function JustTalkHub() {
-  const navigate = useNavigate();
   const [open, setOpen] = useState(null);
   useEffect(() => {
     const id = "tlp-styles";
@@ -65,9 +63,7 @@ export function JustTalkHub() {
         <div className="tlp-blob tlp-blob--a" />
         <div className="tlp-blob tlp-blob--b" />
         <div className="tlp-stage">
-          <button type="button" className="tlp-breadcrumb" onClick={() => navigate("/library/curriculum")}>
-            Curriculum <span className="tlp-crumb-sep">&rsaquo;</span> Just Talk <span className="tlp-crumb-sep">&rsaquo;</span> <span style={{ color: "#FF6B4A" }}>A1-A2 &middot; Speaking</span>
-          </button>
+          <div className="tlp-breadcrumb" style={{ color: "#FF6B4A", cursor: "default" }}>Just Talk</div>
 
           <div className="tlp-banner-hero" style={{ background: "#FFE6DD url(/curriculum/just-talk-a1-banner.png) right center / cover no-repeat" }}>
             <div className="tlp-cefr-tag" style={{ color: "#FF6B4A" }}>Speaking &middot; CEFR A1-A2 &middot; Only you can see this</div>

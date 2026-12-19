@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { TLP_STYLES } from "./trackLevelStyles";
 import JustTalkLevelTabs from "./JustTalkLevelTabs.jsx";
@@ -41,7 +40,6 @@ const CSS = `
 `;
 
 export default function JustTalkC1Hub() {
-  const navigate = useNavigate();
   const [open, setOpen] = useState(null);
   const { user, loading } = useAuth();
   useEffect(() => {
@@ -62,9 +60,7 @@ export default function JustTalkC1Hub() {
       <div className="tlp-blob tlp-blob--a" />
       <div className="tlp-blob tlp-blob--b" />
       <div className="tlp-stage">
-        <button type="button" className="tlp-breadcrumb" onClick={() => navigate("/library/curriculum")}>
-          Curriculum <span className="tlp-crumb-sep">&rsaquo;</span> Just Talk <span className="tlp-crumb-sep">&rsaquo;</span> <span style={{ color: PLUM }}>C1-C2 &middot; Speaking</span>
-        </button>
+        <div className="tlp-breadcrumb" style={{ color: PLUM, cursor: "default" }}>Just Talk</div>
 
         <div className="tlp-banner-hero" style={{ background: "#EEE8F6 url(/curriculum/just-talk-c1-banner.png) right center / cover no-repeat" }}>
           <div className="tlp-cefr-tag" style={{ color: PLUM }}>Speaking &middot; CEFR C1-C2 &middot; Only you can see this</div>
