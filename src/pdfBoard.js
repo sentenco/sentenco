@@ -1,4 +1,4 @@
-// The Sentenco player: lessons, PDFs and a whiteboard in one window, as tabs with one + button.
+// The Sentenco player: a small browser for class. Lessons, PDFs and the whiteboard are tabs, and + opens a new tab.
 // Plain JavaScript on purpose: it draws on canvases and keeps lesson frames alive between tabs. PdfBoard.jsx mounts it.
 // PDFs and writing are saved only in this browser (IndexedDB "sentenco-board"); nothing is uploaded.
 
@@ -17,73 +17,61 @@ function pdfLib() {
   }));
 }
 
+const THEMES = ["coral", "navy", "sky", "sage", "rose"];
 const HTML = `<header>
   <img id="logo" src="/logo-sentenco.png" alt="Sentenco">
   <button id="home" title="Back to Homeroom" aria-label="Back to Homeroom"><i aria-hidden="true">home</i></button>
   <div id="tabs"></div>
-  <button id="plus" title="Add a lesson or a PDF" aria-label="Add a lesson or a PDF" aria-haspopup="menu" aria-expanded="false"><i aria-hidden="true">add</i><span>Add</span></button>
-  <div id="views" role="group" aria-label="What to show">
-    <button data-v="pdf" title="Only the page" aria-label="Only the page"><b class="lay"></b><span>Page</span></button>
-    <button data-v="side" title="Board beside the page" aria-label="Board beside the page"><b class="lay side"></b><span>Beside</span></button>
-    <button data-v="down" title="Board below the page" aria-label="Board below the page"><b class="lay down"></b><span>Below</span></button>
-    <button data-v="board" title="Only the board" aria-label="Only the board"><b class="lay board"></b><span>Board</span></button>
-  </div>
+  <button id="plus" title="New tab" aria-label="New tab"><i aria-hidden="true">add</i></button>
   <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
 </header>
+<div id="bars">
+  <div class="bar" id="lbar" hidden>
+    <button id="back" title="Choose another lesson" aria-label="Choose another lesson"><i aria-hidden="true">apps</i></button>
+    <div class="field"><i aria-hidden="true">school</i><b id="lname"></b></div>
+    <button id="lout" title="Zoom out" aria-label="Zoom out"><i aria-hidden="true">remove</i></button><button id="lfit" title="Show the whole slide">100%</button><button id="lin" title="Zoom in" aria-label="Zoom in"><i aria-hidden="true">add</i></button>
+    <button id="lclear" title="Clear my writing on this slide" aria-label="Clear my writing on this slide"><i aria-hidden="true">delete_sweep</i></button>
+  </div>
+  <div class="bar" id="pbar" hidden>
+    <button id="pprev" title="Previous page" aria-label="Previous page"><i aria-hidden="true">chevron_left</i></button><button id="pnext" title="Next page" aria-label="Next page"><i aria-hidden="true">chevron_right</i></button>
+    <label class="field"><i aria-hidden="true">description</i><b id="pname"></b><input id="pnum" inputmode="numeric" aria-label="Page number"><span id="ptot"></span></label>
+    <button id="zout" title="Zoom out" aria-label="Zoom out"><i aria-hidden="true">remove</i></button><button id="zfit" title="Show the whole page">100%</button><button id="zin" title="Zoom in" aria-label="Zoom in"><i aria-hidden="true">add</i></button>
+    <button id="pclear" title="Clear my writing on this page" aria-label="Clear my writing on this page"><i aria-hidden="true">delete_sweep</i></button>
+  </div>
+  <div class="bar" id="bbar" hidden>
+    <button id="sprev" title="Previous board" aria-label="Previous board"><i aria-hidden="true">chevron_left</i></button><button id="snext" title="Next board" aria-label="Next board"><i aria-hidden="true">chevron_right</i></button>
+    <label class="field"><i aria-hidden="true">draw</i><b>Board</b><input id="snum" inputmode="numeric" aria-label="Board number"><span id="stot"></span></label>
+    <button id="snew" title="New board" aria-label="New board"><i aria-hidden="true">note_add</i></button><button id="paper" title="Plain, lines or dots" aria-label="Plain, lines or dots"><i aria-hidden="true">grid_on</i></button><button id="sclear" title="Clear this board" aria-label="Clear this board"><i aria-hidden="true">delete_sweep</i></button><button id="sdel" title="Delete this board" aria-label="Delete this board"><i aria-hidden="true">delete</i></button>
+  </div>
+</div>
+<main id="stage">
+  <section class="pane" id="pd" aria-label="Page">
+    <div class="scroll" id="ps"><div id="pages"></div></div>
+    <div class="scroll off" id="ls"></div>
+    <div id="empty">
+      <div id="themes" role="group" aria-label="Theme">${THEMES.map(t=>`<button class="th" data-look="${t}"><u></u>${t[0].toUpperCase()+t.slice(1)}</button>`).join("")}</div>
+      <h1>What are you teaching?</h1>
+      <div id="cards">
+        <button class="card" id="lessons2"><i aria-hidden="true">school</i><b>Sentenco lesson</b><small>Pick from your lessons</small></button>
+        <button class="card" id="open2"><i aria-hidden="true">description</i><b>PDF</b><small>Open it or drop it here</small></button>
+        <button class="card" id="addTr"><i aria-hidden="true">translate</i><b>Google Translate</b><small>Opens in a small window</small></button>
+      </div>
+      <p>PDFs and writing stay on this computer.</p>
+    </div>
+  </section>
+  <section class="pane" id="bd" aria-label="Whiteboard">
+    <div class="scroll" id="bs"><div class="sf" id="sheet"><canvas class="ink"></canvas></div></div>
+  </section>
+</main>
 <div id="dock" role="toolbar" aria-label="Writing tools">
-  <button data-t="hand" title="Move (V)" aria-label="Move"><i aria-hidden="true">pan_tool</i></button>
+  <button data-t="hand" title="Click and move (V)" aria-label="Click and move"><i aria-hidden="true">arrow_selector_tool</i></button>
   <button data-t="pen" title="Pen (P)" aria-label="Pen"><i aria-hidden="true">edit</i></button>
   <button data-t="mark" title="Highlighter (H)" aria-label="Highlighter"><i aria-hidden="true">ink_highlighter</i></button>
   <button data-t="text" title="Text (T)" aria-label="Text"><i aria-hidden="true">title</i></button>
   <button data-t="erase" title="Eraser (E)" aria-label="Eraser"><i aria-hidden="true">ink_eraser</i></button>
   <hr><span id="cols" role="group" aria-label="Color"></span>
   <button id="size"><u></u><u></u><u></u></button><hr>
-  <button id="undo" title="Undo" aria-label="Undo"><i aria-hidden="true">undo</i></button>
-  <button id="redo" title="Redo" aria-label="Redo"><i aria-hidden="true">redo</i></button>
-</div>
-<main id="stage">
-  <section class="pane" id="pd" aria-label="Page">
-    <div class="top"><b id="name">Page</b>
-    <div class="bar" id="lbar" hidden>
-      <button id="back" title="Choose another lesson" aria-label="Choose another lesson"><i aria-hidden="true">apps</i><span>Lessons</span></button>
-      <hr><button id="lout" title="Zoom out" aria-label="Zoom out"><i aria-hidden="true">remove</i></button>
-      <button id="lfit" title="Show the whole slide">100%</button>
-      <button id="lin" title="Zoom in" aria-label="Zoom in"><i aria-hidden="true">add</i></button>
-      <hr><button id="write" title="Write on the slide. Turn it off to click the lesson again" aria-label="Write on the slide"><i aria-hidden="true">draw</i><span class="a">Write on it</span><span class="b">Stop writing</span></button>
-      <button id="lclear" title="Clear my writing on this slide" aria-label="Clear my writing on this slide"><i aria-hidden="true">delete_sweep</i><span>Clear</span></button>
-    </div>
-    <div class="bar" id="pbar" hidden>
-      <button id="pprev" title="Previous page" aria-label="Previous page"><i aria-hidden="true">chevron_left</i></button>
-      <input id="pnum" inputmode="numeric" aria-label="Page number"><span id="ptot"></span>
-      <button id="pnext" title="Next page" aria-label="Next page"><i aria-hidden="true">chevron_right</i></button>
-      <hr><button id="zout" title="Zoom out" aria-label="Zoom out"><i aria-hidden="true">remove</i></button>
-      <button id="zfit" title="Show the whole page">100%</button>
-      <button id="zin" title="Zoom in" aria-label="Zoom in"><i aria-hidden="true">add</i></button>
-      <hr><button id="pclear" title="Clear my writing on this page" aria-label="Clear my writing on this page"><i aria-hidden="true">delete_sweep</i><span>Clear</span></button>
-    </div></div>
-    <div class="scroll" id="ps"><div id="pages"></div></div>
-    <div class="scroll off" id="ls"></div>
-    <div id="empty"><h1>What are you teaching?</h1><div><button class="card" id="lessons2"><i aria-hidden="true">school</i><b>Sentenco lesson</b><small>Pick from your lessons</small></button><button class="card" id="open2"><i aria-hidden="true">description</i><b>PDF</b><small>Open it or drop it here</small></button></div><p>PDFs and writing stay on this computer.</p></div>
-  </section>
-  <div id="grip" role="separator" aria-label="Drag to resize"></div>
-  <section class="pane" id="bd" aria-label="Whiteboard">
-    <div class="top"><b>Board</b>
-    <div class="bar" id="bbar">
-      <button id="sprev" title="Previous board" aria-label="Previous board"><i aria-hidden="true">chevron_left</i></button>
-      <span id="snum"></span>
-      <button id="snext" title="Next board" aria-label="Next board"><i aria-hidden="true">chevron_right</i></button>
-      <hr><button id="snew" title="New board" aria-label="New board"><i aria-hidden="true">note_add</i></button>
-      <button id="paper" title="Plain, lines or dots" aria-label="Change paper"><i aria-hidden="true">grid_on</i></button>
-      <button id="sclear" title="Clear this board" aria-label="Clear this board"><i aria-hidden="true">delete_sweep</i></button>
-      <button id="sdel" title="Delete this board" aria-label="Delete this board"><i aria-hidden="true">delete</i></button>
-    </div></div>
-    <div class="scroll" id="bs"><div class="sf" id="sheet"><canvas class="ink"></canvas></div></div>
-  </section>
-</main>
-<div id="menu" class="pop" role="menu" aria-label="Add" hidden>
-  <button role="menuitem" id="addLesson"><i aria-hidden="true">school</i><span><b>Sentenco lesson</b><small>Pick from your lessons</small></span></button>
-  <button role="menuitem" id="addPdf"><i aria-hidden="true">description</i><span><b>PDF</b><small>Open a file from this computer</small></span></button>
-  <button role="menuitem" id="addTr"><i aria-hidden="true">translate</i><span><b>Google Translate</b><small>Opens in a small window</small></span></button>
+  <button id="undo" title="Undo" aria-label="Undo"><i aria-hidden="true">undo</i></button><button id="redo" title="Redo" aria-label="Redo"><i aria-hidden="true">redo</i></button>
 </div>
 <div id="tip" aria-hidden="true" hidden></div>
 <div id="toast" role="status" hidden><span></span><button></button></div>`;
@@ -91,18 +79,19 @@ const HTML = `<header>
 export function mountPdfBoard(root, { onHome }) {
 const stop=new AbortController(), signal=stop.signal;
 root.innerHTML=HTML;
-const $=i=>root.querySelector("#"+i), all=q=>root.querySelectorAll(q), U=1000, BAR=52, AIR=28, uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const $=i=>root.querySelector("#"+i), all=q=>root.querySelectorAll(q), U=1000, AIR=28, uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), DPR=()=>Math.min(2.5,window.devicePixelRatio||1);
 const COLORS=[["Navy","#1B2A4A"],["Red","#E0362C"],["Blue","#2563EB"],["Green","#16803C"],["Yellow","#FFD400"]];
 const SIZES={pen:[2.5,5,10],mark:[16,26,42],text:[24,34,52]}, PAPERS=["","lines","dots"];
 // Everything that is saved. Drawings are measured in thousandths of the page width, so they fit any window size.
-let S={view:"pdf",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",split:.5};
+let S={view:"pdf",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",theme:"coral",
+  hold:{lesson:"hand",pdf:"pen",board:"pen"}};
 
 /* ---- saving in this browser ----
    Opening the board always starts clean. Only a refresh brings the work back, so an accident in class loses nothing.
    Each window saves under its own id (sid); what closed windows left behind is deleted the next time the board opens.
-   The design and the arrangement are the teacher's setup, so those are remembered. */
-const SID="sentenco-board", KEEP=["stack","split","splitV"];
+   The theme is the teacher's choice, so it is remembered. */
+const SID="sentenco-board", KEEP=["theme"];
 let sid="", again=false, unlock;
 try{sid=sessionStorage.getItem(SID)||"";again=!!sid&&performance.getEntriesByType("navigation")[0]?.type==="reload"}catch{/* private window: every opening starts clean */}
 if(!again)sid=uid();
@@ -150,18 +139,18 @@ let past=[],future=[];
 const did=op=>{past.push(op);if(past.length>300)past.shift();future=[];tools();save()};
 function change(w,after){const before=items(w);setItems(w,after);did({w,undo:()=>setItems(w,before),redo:()=>setItems(w,after)})}
 async function step(from,to,key){endText();const op=from.pop();if(!op)return;op[key]();to.push(op);
-  if(op.w?.doc&&S.docs.some(d=>d.id===op.w.doc)){if(S.view==="board")setView("pdf");if(S.cur!==op.w.doc)await openDoc(op.w.doc);if(pages.length&&!onScreen(op.w.page))goPage(op.w.page)}
-  if(op.w?.sheet){if(S.view==="pdf")setView("board");const i=S.sheets.findIndex(s=>s.id===op.w.sheet);if(i>=0)S.sheet=i}
+  if(op.w?.doc&&S.docs.some(d=>d.id===op.w.doc)){await visit(op.w.doc);if(pages.length&&!onScreen(op.w.page))goPage(op.w.page)}
+  if(op.w?.sheet){setView("board");const i=S.sheets.findIndex(s=>s.id===op.w.sheet);if(i>=0)S.sheet=i}
   board();paintAll();tools();save()}
 const undo=()=>step(past,future,"undo"), redo=()=>step(future,past,"redo");
 
 /* ---- pen, highlighter, eraser, text ---- */
-let editing=null, act="pdf";
+let editing=null;
 const at=(sf,e)=>{const r=sf.ink.getBoundingClientRect();return[(e.clientX-r.left)/r.width*U,(e.clientY-r.top)/r.width*U+(sf.off||0)]};
 function hit(it,x,y,r){if(it.k==="text"){const[a,b,w,h]=box(it);return x>a-r&&x<a+w+r&&y>b-r&&y<b+h+r}
   const p=it.p,R=r+it.w/2;for(let i=0;i<p.length;i+=2){const ax=p[i],ay=p[i+1],bx=p[i+2]??ax,by=p[i+3]??ay,dx=bx-ax,dy=by-ay,t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1),0,1);if(Math.hypot(x-ax-t*dx,y-ay-t*dy)<R)return true}return false}
 function listen(sf){sf.ink.addEventListener("pointerdown",e=>{
-  if(e.button||S.tool==="hand"||!e.isPrimary)return;e.preventDefault();act=sf===sheetSf?"board":"pdf";
+  if(e.button||S.tool==="hand"||!e.isPrimary)return;e.preventDefault();
   if(editing){endText();if(S.tool==="text")return}
   document.activeElement?.blur?.();
   const w=sf.where(),c=sf.ink,start=items(w),[x,y]=at(sf,e);let live=null,moved=false;
@@ -202,30 +191,32 @@ async function draw(p){if(p.away||!p.page)return;const W=p.w;if(!W||p.done===W)r
   try{await t.promise;if(p.task!==t)return;p.task=null;p.done=W;p.pic?.remove();p.pic=c;p.el.prepend(c)}catch(e){if(e?.name!=="RenderingCancelledException")console.error(e)}}
 function drop(p){p.away=true;p.task?.cancel();p.task=null;p.done=0;p.pic?.remove();p.pic=null;p.ink.width=p.ink.height=1}
 async function openDoc(id){endText();const me=++job;pages.forEach(drop);pages=[];$("pages").replaceChildren();const old=pdf;pdf=null;old?.destroy();
-  S.cur=id;save();tabs();const d=doc();$("empty").hidden=!!d;$("pbar").hidden=true;showLesson();if(!d||d.lesson)return;
+  S.cur=id;save();tabs();const d=doc();$("ptot").textContent="";showLesson();if(!d||d.lesson)return;
   let buf=fresh.get(id);
   try{buf??=await kv("readonly",s=>s.get(sid+"/pdf:"+id));if(!buf)throw Error("missing");
     const LIB=await pdfLib();const got=await LIB.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;if(me!==job)return got.destroy();
     const all=await Promise.all(Array.from({length:got.numPages},(_,i)=>got.getPage(i+1)));if(me!==job)return got.destroy();pdf=got;
     pages=all.map((page,i)=>{const v=page.getViewport({scale:1}),el=document.createElement("div"),ink=document.createElement("canvas");el.className="sf";ink.className="ink";el.append(ink);
       const p={el,ink,page,ratio:v.height/v.width,away:true,where:()=>({doc:id,page:i})};listen(p);size(p);return p});
-    $("pages").replaceChildren(...pages.map(p=>p.el));$("pbar").hidden=false;layout();show();
+    $("pages").replaceChildren(...pages.map(p=>p.el));show();
   }catch(e){if(me!==job)return;console.warn(e);if(e?.message==="library")return toast("The PDF reader didn't load. Check your internet, then click the PDF again.","Try again",()=>openDoc(id));S.docs=S.docs.filter(x=>x.id!==id);del(sid+"/pdf:"+id);fresh.delete(id);
     toast(e?.name==="PasswordException"?`${d.name} has a password, so it can't open here.`:`${d.name} couldn't be opened.`);await openDoc(S.docs.at(-1)?.id||"")}}
 const fresh=new Map();
 async function add(files){let last="";for(const f of files){if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast("Please choose a PDF file.");continue}
     const id=uid(),buf=await f.arrayBuffer();fresh.set(id,buf);put(sid+"/pdf:"+id,buf);S.docs.push({id,name:f.name.replace(/\.pdf$/i,""),ink:{},zoom:1,pos:[0,0]});last=id}
-  if(last){if(S.view==="board")setView("pdf");await openDoc(last)}}
+  if(last)await visit(last)}
+// Go to a tab, also when the board is in front.
+async function visit(id){if(S.view==="board")setView("pdf");if(S.cur!==id)await openDoc(id)}
 function closeDoc(id){if(S.docs.find(d=>d.id===id)?.lesson)return closeLesson(id);const i=S.docs.findIndex(d=>d.id===id),d=S.docs[i],kept=fresh.get(id);
   (kept?Promise.resolve(kept):kv("readonly",s=>s.get(sid+"/pdf:"+id)).catch(()=>null)).then(buf=>{
     S.docs.splice(S.docs.indexOf(d),1);del(sid+"/pdf:"+id);fresh.delete(id);save();if(S.cur===id)openDoc((S.docs[i]||S.docs[i-1])?.id||"");else tabs();
-    toast(`Closed ${d.name}`,"Undo",()=>{if(!buf)return;fresh.set(id,buf);put(sid+"/pdf:"+id,buf);S.docs.splice(i,0,d);openDoc(id)})})}
+    toast(`Closed ${d.name}`,"Undo",()=>{if(!buf)return;fresh.set(id,buf);put(sid+"/pdf:"+id,buf);S.docs.splice(i,0,d);visit(id)})})}
 // One page at a time. The pages before and after are drawn ahead, so turning is instant.
 const pg=()=>clamp(doc()?.pos[0]||0,0,Math.max(0,pages.length-1)), onScreen=i=>i===pg();
 function show(){if(!pages.length)return;const n=pg();pages.forEach((p,i)=>{p.el.hidden=i!==n;if(Math.abs(i-n)>1){if(!p.away)drop(p)}else{p.away=false;size(p)}});
   paint(pages[n]);draw(pages[n]).then(()=>{for(const i of[n+1,n-1])if(pages[i])draw(pages[i])});where()}
 function where(){const i=pg();if(document.activeElement!==$("pnum"))$("pnum").value=i+1;$("ptot").textContent="of "+pages.length;$("pprev").disabled=i<=0;$("pnext").disabled=i>=pages.length-1;$("zfit").textContent=Math.round(doc().zoom*100)+"%"}
-function goPage(i){if(!pages.length)return;endText();act="pdf";doc().pos=[clamp(i,0,pages.length-1),0];show();$("ps").scrollTop=0;save()}
+function goPage(i){if(!pages.length)return;endText();doc().pos=[clamp(i,0,pages.length-1),0];show();$("ps").scrollTop=0;save()}
 let sharp;
 function fitPdf(){if(doc()?.lesson)return fitLesson();if(!doc()||!pages.length)return;if(editing&&editing.sf!==sheetSf)endText();const s=$("ps"),x=(s.scrollLeft+s.clientWidth/2)/s.scrollWidth,y=(s.scrollTop+s.clientHeight/2)/s.scrollHeight;
   for(const p of pages)if(!p.away)size(p);s.scrollLeft=x*s.scrollWidth-s.clientWidth/2;s.scrollTop=y*s.scrollHeight-s.clientHeight/2;paint(pages[pg()]);where();clearTimeout(sharp);sharp=setTimeout(()=>{if(!dead)show()},120)}
@@ -239,14 +230,14 @@ for(const id of["ps","bs","ls"])$(id).addEventListener("pointerdown",e=>{if(S.to
    size it was made for, and is scaled to fit. Each lesson tab keeps its own frame, so the lesson stays on its slide. */
 const HOME="/library/curriculum", PLAYS=/\/(lesson|player|play|present|board)(\/|$)|^\/library\/(storybook|articles\/|wheel|notebook\/)|^\/lesson-player\//;
 const frames=new Map(), picking=d=>!!d?.lesson&&!d.size&&!PLAYS.test(d.path.split(/[?#]/)[0]);
-function newLesson(){if(S.view==="board")setView("pdf");const open=S.docs.find(picking);if(open)return openDoc(open.id);
-  const d={id:uid(),lesson:true,name:"Choose a lesson",path:HOME,from:HOME,size:null,ink:{},zoom:1};S.docs.push(d);openDoc(d.id)}
+function newLesson(){const open=S.docs.find(picking);if(open)return visit(open.id);
+  const d={id:uid(),lesson:true,name:"Choose a lesson",path:HOME,from:HOME,size:null,ink:{},zoom:1};S.docs.push(d);visit(d.id)}
 function frameOf(d){let f=frames.get(d.id);if(f)return f;
   const el=document.createElement("div"),frame=document.createElement("iframe"),ink=document.createElement("canvas");el.className="sf";ink.className="ink";frame.title="Sentenco lesson";frame.allow="autoplay; fullscreen; microphone; clipboard-write";el.append(frame,ink);
-  f={el,frame,ink,id:d.id,key:"",write:false,going:true,where:()=>({doc:d.id,page:f.key})};frames.set(d.id,f);listen(f);ink.addEventListener("wheel",e=>wheel(f,e),{passive:false});frame.addEventListener("load",()=>hook(d,f));frame.src=d.path;$("ls").append(el);return f}
+  f={el,frame,ink,id:d.id,key:"",going:true,where:()=>({doc:d.id,page:f.key})};frames.set(d.id,f);listen(f);ink.addEventListener("wheel",e=>wheel(f,e),{passive:false});frame.addEventListener("load",()=>hook(d,f));frame.src=d.path;$("ls").append(el);return f}
 function hook(d,f){const w=f.frame.contentWindow;f.seen?.disconnect();let page;try{page=w.document.documentElement;if(w.location.href==="about:blank")return}catch{return}
   f.named=false;f.going=false;f.sc=null;
-  const look=w.document.createElement("style");look.textContent="html{scrollbar-width:none}";if(d.size)w.document.head.append(look);
+  const look=w.document.createElement("style");look.textContent="html{scrollbar-width:none}[data-clear]{background:none!important;box-shadow:none!important}[data-slide]{box-shadow:0 1px 2px #1b2a4a14,0 5px 16px #1b2a4a1f!important}";f.el.classList.remove("bare");if(d.size)w.document.head.append(look);
   w.document.addEventListener("scroll",e=>{const t=e.target===w.document?w.document.scrollingElement:e.target;if(t.clientHeight>w.innerHeight/2){f.sc=t;follow(f)}},{capture:true,passive:true});
   w.open=(url,name,set="")=>{const u=new URL(url||"about:blank",w.location.href),W=+(/width=(\d+)/.exec(set)?.[1]||0),H=+(/height=(\d+)/.exec(set)?.[1]||0);
     // Teacher guides, scripts and other sites keep their own window, so students never see them here.
@@ -261,7 +252,7 @@ function wheel(f,e){if(e.ctrlKey||f.going)return;const w=f.frame.contentWindow,r
   let t=w.document.elementFromPoint((e.clientX-r.left)/k,(e.clientY-r.top)/k);while(t&&t!==root&&!(t.scrollHeight>t.clientHeight+2&&/auto|scroll/.test(w.getComputedStyle(t).overflowY)))t=t.parentElement;
   t||=root;const was=t.scrollTop;t.scrollTop+=e.deltaY;if(t.scrollTop!==was)e.preventDefault()}
 // Until the next page has loaded, changes on the old one are ignored.
-function go(d,f,url){endText();f.seen?.disconnect();f.going=true;f.write=false;f.key="";f.frame.contentWindow.location.replace(url);if(S.cur===d.id)showLesson();tabs();save()}
+function go(d,f,url){endText();f.seen?.disconnect();f.going=true;f.key="";S.hold.lesson="hand";f.frame.contentWindow.location.replace(url);if(S.cur===d.id)showLesson();tabs();save()}
 function startLesson(d,f,u,W,H){d.from=d.path;d.size=[W,H];d.path=u.pathname+u.search+u.hash;d.name="Lesson";d.zoom=1;go(d,f,u.href)}
 function pickLesson(d){d.size=null;d.path=d.from||HOME;d.name="Choose a lesson";go(d,frameOf(d),d.path)}
 // Which slide is showing? Lessons have no shared page number, so use the headings, counters and progress bar.
@@ -278,60 +269,63 @@ function read(d,f){if(dead||f.going||S.cur!==d.id)return;const w=f.frame.content
   if(picking(d)){if(d.name!=="Choose a lesson"){d.name="Choose a lesson";tabs()}}
   else if(!f.named&&(heads[0]||/just-talk/.test(path))){f.named=true;const t=(heads[0]||"Just Talk").replace(/\s+/g," ").slice(0,48);if(t!==d.name){d.name=t;tabs();save()}}
   if(key!==f.key){if(editing?.sf===f)endText();f.key=key;paint(f)}
-  follow(f);
+  follow(f);clean(d,f);
   if(was!==picking(d))showLesson()}
-function showLesson(){const d=doc(),on=!!d?.lesson;$("name").textContent=!d?"Page":picking(d)?"Choose a lesson":on?"Lesson":"PDF";if(on)frameOf(d);$("ls").classList.toggle("off",!on);for(const[id,f]of frames)f.el.classList.toggle("away",!on||id!==d.id);
-  root.classList.toggle("write",on&&frameOf(d).write);$("lbar").hidden=!on||picking(d);$("ls").classList.toggle("pick",on&&picking(d));layout();
-  if(on){const f=frameOf(d);$("write").setAttribute("aria-pressed",f.write);fitLesson();read(d,f)}}
-function fitLesson(){const d=doc(),f=frames.get(d.id);if(!f)return;if(editing?.sf===f)endText();const W=$("pd").clientWidth,H=$("pd").clientHeight-BAR;if(!W||H<=AIR)return;let w,h,k;
+// Most lessons put their slide on a plain backdrop. In here that looks like a frame inside a frame, so the backdrop is cleared.
+function clean(d,f){if(!d.size)return;const w=f.frame.contentWindow,W=w.innerWidth,H=w.innerHeight;let e=w.document.elementFromPoint(W/2,H/2),slide=null;
+  for(;e;e=e.parentElement){const b=e.getBoundingClientRect(),c=w.getComputedStyle(e);if(b.width<=W-16&&b.width*b.height>W*H/2&&(c.backgroundImage!=="none"||!/^(transparent|rgba\(.*, 0\))$/.test(c.backgroundColor)))slide=e}
+  if(!slide)return;
+  // A dark backdrop stays: light text may be sitting on it.
+  for(e=slide.parentElement;e;e=e.parentElement){const[a,b,c,o=1]=(w.getComputedStyle(e).backgroundColor.match(/[\d.]+/g)||[]).map(Number);if(o>.5&&a+b+c<480)return}
+  slide.dataset.slide="";for(e=slide.parentElement;e;e=e.parentElement)if(!("clear"in e.dataset))e.dataset.clear="";
+  if(!f.el.classList.contains("bare")){f.el.classList.add("bare");if(S.cur===d.id)fitLesson()}}
+function showLesson(){const d=doc(),on=!!d?.lesson;if(on)frameOf(d);$("ls").classList.toggle("off",!on);for(const[id,f]of frames)f.el.classList.toggle("away",!on||id!==d.id);
+  $("ls").classList.toggle("pick",on&&picking(d));layout();if(on){fitLesson();read(d,frameOf(d))}}
+function fitLesson(){const d=doc(),f=frames.get(d.id);if(!f)return;if(editing?.sf===f)endText();const W=$("pd").clientWidth,H=$("pd").clientHeight;if(!W||H<=AIR)return;let w,h,k;const air=f.el.classList.contains("bare")?0:AIR;$("ls").classList.toggle("bare",!air&&!picking(d));
   if(picking(d)){w=Math.max(W,390);k=W/w;h=H/k}
-  else if(d.size){[w,h]=d.size;k=Math.min((W-AIR)/w,(H-AIR)/h)*d.zoom}
+  else if(d.size){[w,h]=d.size;k=Math.min((W-air)/w,(H-air)/h)*d.zoom}
   else{w=Math.max(W-AIR,720);k=(W-AIR)/w*d.zoom;h=(H-AIR)/((W-AIR)/w)}
   f.el.style.width=Math.floor(w*k)+"px";f.el.style.height=Math.floor(h*k)+"px";Object.assign(f.frame.style,{width:w+"px",height:h+"px",transform:`scale(${k})`});$("lfit").textContent=Math.round(d.zoom*100)+"%";paint(f)}
 function closeLesson(id){endText();const i=S.docs.findIndex(d=>d.id===id),d=S.docs[i],f=frames.get(id);f?.seen?.disconnect();f?.el.remove();frames.delete(id);S.docs.splice(i,1);save();
-  if(S.cur===id)openDoc((S.docs[i]||S.docs[i-1])?.id||"");else tabs();toast(`Closed ${d.name}`,"Undo",()=>{S.docs.splice(i,0,d);openDoc(id)})}
+  if(S.cur===id)openDoc((S.docs[i]||S.docs[i-1])?.id||"");else tabs();toast(`Closed ${d.name}`,"Undo",()=>{S.docs.splice(i,0,d);visit(id)})}
 
 /* ---- board ---- */
 function board(){S.sheet=clamp(S.sheet,0,S.sheets.length-1);const s=$("bs"),el=$("sheet"),W=s.clientWidth;if(!W)return;
   el.style.height=Math.max(s.clientHeight,W*1.4)+"px";el.style.setProperty("--w",W+"px");el.className="sf "+S.paper;
-  $("snum").textContent=`${S.sheet+1} of ${S.sheets.length}`;$("sprev").disabled=!S.sheet;$("snext").disabled=S.sheet===S.sheets.length-1;$("sdel").hidden=S.sheets.length<2;paint(sheetSf)}
-function goSheet(i){endText();S.sheet=clamp(i,0,S.sheets.length-1);$("bs").scrollTop=0;act="board";board();save()}
+  if(document.activeElement!==$("snum"))$("snum").value=S.sheet+1;$("stot").textContent="of "+S.sheets.length;$("sprev").disabled=!S.sheet;$("snext").disabled=S.sheet===S.sheets.length-1;$("sdel").hidden=S.sheets.length<2;paint(sheetSf)}
+function goSheet(i){endText();S.sheet=clamp(i,0,S.sheets.length-1);$("bs").scrollTop=0;board();save()}
 function newSheet(){endText();const s={id:uid(),items:[]},i=S.sheet+1;S.sheets.splice(i,0,s);goSheet(i);did({undo(){S.sheets=S.sheets.filter(x=>x!==s);S.sheet=i-1},redo(){S.sheets.splice(i,0,s);S.sheet=i}})}
 function delSheet(){endText();const i=S.sheet,s=S.sheets[i];S.sheets.splice(i,1);goSheet(Math.min(i,S.sheets.length-1));did({w:{sheet:s.id},undo(){S.sheets.splice(i,0,s)},redo(){S.sheets=S.sheets.filter(x=>x!==s);S.sheet=Math.max(0,i-1)}});toast("Board deleted","Undo",undo)}
 
 /* ---- layout ----
-   S.stack is the teacher's choice: true = board below, false = board beside. Until they choose, the bigger slide wins.
-   Phones are always stacked. Each arrangement remembers its own divider position. */
-function layout(){const st=$("stage"),W=st.clientWidth,H=st.clientHeight,cd=doc(),both=S.view==="both"&&!picking(cd),q=cd?.lesson?cd.size&&cd.size[1]/cd.size[0]:pages[0]?.ratio,fit=(w,h)=>Math.min(w-AIR,(h-BAR-AIR)/q),stack=W<520||(S.stack??(W<740&&(!q||fit(W,H/2)>=fit(W/2,H)))),L=stack?H:W,a=Math.round(clamp((stack?S.splitV??.5:S.split)*L,Math.min(200,L*.3),L-Math.min(200,L*.3))),g=24;
-  st.classList.toggle("stack",stack);const set=(e,x,y,w,h)=>Object.assign(e.style,{left:x+"px",top:y+"px",width:w+"px",height:h+"px"});
-  if(!both){set($("pd"),0,0,W,H);set($("bd"),0,0,W,H)}
-  else if(stack){set($("pd"),0,0,W,a-g/2);set($("bd"),0,a+g/2,W,H-a-g/2);set($("grip"),0,a-g/2,W,g)}
-  else{set($("pd"),0,0,a-g/2,H);set($("bd"),a+g/2,0,W-a-g/2,H);set($("grip"),a-g/2,0,g,H)}
-  $("pd").classList.toggle("off",S.view==="board");$("bd").classList.toggle("off",!both&&S.view!=="board");$("grip").hidden=!both;
-  for(const b of all("[data-v]"))b.setAttribute("aria-pressed",b.dataset.v===(S.view==="both"?(stack?"down":"side"):S.view));
-  all("[data-v=side]")[0].hidden=W<520}
-function setView(v){endText();S.view=v;if(v!=="both")act=v;layout();save()}
-const flip=()=>setView(S.view==="board"||(S.view==="both"&&act==="board")?"pdf":"board");
-const ro=new ResizeObserver(l=>{for(const e of l)if(e.target===$("stage"))layout();else if(e.target===$("pd"))fitPdf();else{if(editing?.sf===sheetSf)endText();board()}});
-$("grip").onpointerdown=e=>{const g=$("grip");e.preventDefault();root.classList.add("drag");try{g.setPointerCapture(e.pointerId)}catch{/* not available in this browser */}g.onpointermove=m=>{const r=$("stage").getBoundingClientRect();const down=$("stage").classList.contains("stack");S[down?"splitV":"split"]=clamp(down?(m.clientY-r.top)/r.height:(m.clientX-r.left)/r.width,.15,.85);layout()};g.onpointerup=g.onpointercancel=()=>{g.onpointermove=null;root.classList.remove("drag");save()}};
+   One thing at a time: the start page, a lesson, a PDF or the board. Each has its own bar under the tabs.
+   Every kind keeps its own tool. Lessons start with the pointer, so their buttons work; any other tool writes on them. */
+function layout(){const d=doc(),b=S.view==="board",start=!b&&(!d||picking(d));
+  S.tool=S.hold[b?"board":d?.lesson?"lesson":"pdf"];
+  $("pd").classList.toggle("off",b);$("bd").classList.toggle("off",!b);$("empty").hidden=b||!!d;
+  $("bars").hidden=$("dock").hidden=start;$("bbar").hidden=!b;$("lbar").hidden=b||!d?.lesson;$("pbar").hidden=b||!d||!!d.lesson;tools()}
+function setView(v){if(S.view===v)return;endText();S.view=v;layout();tabs();save()}
+const ro=new ResizeObserver(l=>{for(const e of l)if(e.target===$("pd"))fitPdf();else{if(editing?.sf===sheetSf)endText();board()}});
+function theme(t){S.theme=THEMES.includes(t)?t:THEMES[0];root.dataset.look=S.theme;for(const b of all(".th"))b.setAttribute("aria-pressed",b.dataset.look===S.theme)}
 
 /* ---- toolbar ---- */
-function tools(){const k=S.tool,o=SIZES[k]?k:"pen",off=!SIZES[k];
+function tools(){const k=S.tool,o=SIZES[k]?k:"pen",off=!SIZES[k];root.classList.toggle("write",!!doc()?.lesson&&!picking(doc())&&k!=="hand");
   root.classList.remove("hand","draw","type","erase");root.classList.add(...(k==="hand"?["hand"]:k==="text"?["draw","type"]:k==="erase"?["draw","erase"]:["draw"]));
   for(const b of all("[data-t]")){b.setAttribute("aria-pressed",b.dataset.t===k);if(S.color[b.dataset.t])b.style.setProperty("--pc",S.color[b.dataset.t])}
   [...$("cols").children].forEach((b,i)=>b.setAttribute("aria-pressed",!off&&S.color[o]===COLORS[i][1]));
   const n=["thin","medium","thick"][S.size[o]],z=$("size");z.disabled=off;z.title="Thickness: "+n;z.setAttribute("aria-label",z.title);z.dataset.n=S.size[o];
   $("undo").disabled=!past.length;$("redo").disabled=!future.length}
-function tabs(){$("tabs").replaceChildren(...S.docs.map(d=>{const t=document.createElement("div"),a=document.createElement("button"),n=document.createElement("span"),x=document.createElement("button"),i=document.createElement("i");
-  t.className="tab"+(d.id===S.cur?" on":"");n.textContent=d.name;a.title=d.name;const q=document.createElement("i");q.textContent=d.lesson?"school":"description";q.ariaHidden="true";a.append(q,n);a.onclick=async()=>{if(S.view==="board")setView("pdf");if(S.cur!==d.id)await openDoc(d.id)};
-  i.textContent="close";i.ariaHidden="true";x.append(i);x.title="Close";x.setAttribute("aria-label","Close "+d.name);x.onclick=()=>closeDoc(d.id);t.append(a,x);return t}));
-  duo();$("tabs").querySelector(".on")?.scrollIntoView({block:"nearest",inline:"nearest"})}
-const duo=()=>{for(const i of all("i"))i.dataset.i=i.textContent};duo();
-const tool=t=>{endText();S.tool=t;tools();save()};
+function tabs(){const b=S.view==="board",make=(name,icon,on,go,close)=>{const t=document.createElement("div"),a=document.createElement("button"),n=document.createElement("span"),q=document.createElement("i");
+    t.className="tab"+(on?" on":"");n.textContent=name;a.title=name;q.textContent=icon;q.ariaHidden="true";a.append(q,n);a.onclick=go;if(on)a.setAttribute("aria-current","page");t.append(a);
+    if(close){const x=document.createElement("button"),i=document.createElement("i");i.textContent="close";i.ariaHidden="true";x.className="x";x.append(i);x.title="Close";x.setAttribute("aria-label","Close "+name);x.onclick=close;t.append(x)}return t};
+  const l=[make("Board","draw",b,()=>setView("board")),...S.docs.map(d=>make(d.name,d.lesson?"school":"description",!b&&d.id===S.cur,()=>visit(d.id),()=>closeDoc(d.id)))];l[0].classList.add("pin");
+  if(!doc())l.push(make("New tab","add_circle",!b,()=>visit(""),S.docs.length?()=>visit(S.docs.at(-1).id):null));
+  $("tabs").replaceChildren(...l);$("lname").textContent=$("pname").textContent=doc()?.name||"";$("tabs").querySelector(".on")?.scrollIntoView({block:"nearest",inline:"nearest"})}
+const tool=t=>{endText();S.tool=S.hold[S.view==="board"?"board":doc()?.lesson?"lesson":"pdf"]=t;tools();save()};
 $("cols").innerHTML=COLORS.map(([n,c])=>`<button class="c" style="--c:${c}" title="${n}" aria-label="${n}"></button>`).join("");
-[...$("cols").children].forEach((b,i)=>b.onclick=()=>{endText();if(!SIZES[S.tool])S.tool="pen";S.color[S.tool]=COLORS[i][1];tools();save()});
+[...$("cols").children].forEach((b,i)=>b.onclick=()=>{endText();if(!SIZES[S.tool])tool("pen");S.color[S.tool]=COLORS[i][1];tools();save()});
 for(const b of all("[data-t]"))b.onclick=()=>tool(b.dataset.t);
-for(const b of all("[data-v]"))b.onclick=()=>{const v=b.dataset.v;if(v==="side"||v==="down"){S.stack=v==="down";setView("both")}else setView(v)};
+for(const b of all(".th"))b.onclick=()=>{theme(b.dataset.look);save()};
 const clear=w=>{endText();if(items(w).length){change(w,[]);paintAll();toast("Cleared","Undo",undo)}};
 const zoomL=k=>{const d=doc();d.zoom=k?clamp(Math.round(d.zoom*k*100)/100,.5,4):1;fitLesson();save()};
 /* ---- button names ---- */
@@ -344,40 +338,34 @@ root.addEventListener("pointerover",e=>{const b=e.target.closest?.("button");noT
     t.style.left=clamp(side?a.right+12:a.left+(a.width-w)/2,8,Math.max(8,innerWidth-w-8))+"px";
     t.style.top=(side?a.top+(a.height-h)/2:a.bottom+h+16>innerHeight?a.top-h-8:a.bottom+8)+"px"},350)},{signal});
 root.addEventListener("pointerleave",noTip,{signal});root.addEventListener("pointerdown",noTip,{signal,capture:true});
-/* ---- the + menu ---- */
-const shut=()=>{$("menu").hidden=true;$("plus").setAttribute("aria-expanded","false")};
-window.addEventListener("pointerdown",e=>{if(!e.target.closest?.("#menu,#plus"))shut()},{signal});
 // A click inside a lesson never reaches this page, but the lesson taking the focus does.
-window.addEventListener("blur",()=>{shut();noTip()},{signal});
+window.addEventListener("blur",noTip,{signal});
 // Google doesn't let other sites show Translate inside them, so it gets a small window at the player's right edge.
 function translate(){const w=480,h=Math.min(680,screen.availHeight-80),left=Math.max(0,Math.min(window.screenX+window.outerWidth-w-24,screen.availLeft+screen.availWidth-w));
   const t=window.open("https://translate.google.com/","sentencoTranslate",`width=${w},height=${h},left=${left},top=${window.screenY+90}`);if(t)t.focus();else toast("Your browser blocked the Google Translate window. Allow pop-ups for Sentenco, then try again.")}
 const on={undo,redo,pprev:()=>goPage(pg()-1),pnext:()=>goPage(pg()+1),zin:()=>zoom(doc().zoom*1.2),zout:()=>zoom(doc().zoom/1.2),zfit:()=>zoom(1),pclear:()=>clear({doc:S.cur,page:pg()}),
   sprev:()=>goSheet(S.sheet-1),snext:()=>goSheet(S.sheet+1),snew:newSheet,sdel:delSheet,sclear:()=>clear(sheetSf.where()),paper(){S.paper=PAPERS[(PAPERS.indexOf(S.paper)+1)%3];board();save()},
-  open2:()=>$("file").click(),lessons2:newLesson,addPdf(){shut();$("file").click()},addLesson(){shut();newLesson()},addTr(){shut();translate()},home:onHome,size(){S.size[S.tool]=(S.size[S.tool]+1)%3;tools();save()},
-  back:()=>pickLesson(doc()),lin:()=>zoomL(1.2),lout:()=>zoomL(1/1.2),lfit:()=>zoomL(0),lclear:()=>clear(frameOf(doc()).where()),
-  write(){endText();const f=frameOf(doc());f.write=!f.write;if(f.write&&S.tool==="hand")tool("pen");root.classList.toggle("write",f.write);$("write").setAttribute("aria-pressed",f.write)},
-  plus(){const m=$("menu"),a=$("plus").getBoundingClientRect(),open=m.hidden;shut();if(!open)return;m.hidden=false;$("plus").setAttribute("aria-expanded","true");
-    m.style.top=a.bottom+8+"px";m.style.left=clamp(a.left,12,Math.max(12,root.clientWidth-m.offsetWidth-12))+"px";m.querySelector("button").focus({preventScroll:true})}};
+  open2:()=>$("file").click(),lessons2:newLesson,addTr:translate,plus:()=>visit(""),home:onHome,size(){S.size[S.tool]=(S.size[S.tool]+1)%3;tools();save()},
+  back:()=>pickLesson(doc()),lin:()=>zoomL(1.2),lout:()=>zoomL(1/1.2),lfit:()=>zoomL(0),lclear:()=>clear(frameOf(doc()).where())};
 for(const k in on)$(k).onclick=on[k];
 // The player has its own window. The home button is only for when it opened as a normal page.
 $("home").hidden=window.name==="sentencoPlayer";
 $("file").onchange=e=>{const f=[...e.target.files];e.target.value="";add(f)};
-$("pnum").onchange=e=>{const n=parseInt(e.target.value,10);e.target.blur();if(n)goPage(n-1);where()};$("pnum").onfocus=e=>e.target.select();
+$("pnum").onchange=e=>{const n=parseInt(e.target.value,10);e.target.blur();if(n)goPage(n-1);where()};
+$("snum").onchange=e=>{const n=parseInt(e.target.value,10);e.target.blur();if(n)goSheet(n-1);else board()};$("pnum").onfocus=$("snum").onfocus=e=>e.target.select();
 window.addEventListener("dragover",e=>{e.preventDefault();root.classList.add("drop")},{signal});
 window.addEventListener("dragleave",e=>{if(!e.relatedTarget)root.classList.remove("drop")},{signal});
 window.addEventListener("drop",e=>{e.preventDefault();root.classList.remove("drop");add([...e.dataTransfer.files])},{signal});
-window.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("menu").hidden){shut();$("plus").focus();return}
-  const cmd=e.metaKey||e.ctrlKey;if(/INPUT|TEXTAREA/.test(e.target.tagName))return;
+window.addEventListener("keydown",e=>{const cmd=e.metaKey||e.ctrlKey;if(/INPUT|TEXTAREA/.test(e.target.tagName))return;
   if(cmd&&e.key.toLowerCase()==="z"){e.preventDefault();return e.shiftKey?redo():undo()}
   if(cmd||e.altKey)return;const k=e.key.toLowerCase(),t={v:"hand",p:"pen",h:"mark",t:"text",e:"erase"}[k];
-  if(t){e.preventDefault();return tool(t)}if(k==="b")return flip();
-  const m={arrowright:1,pagedown:1,arrowleft:-1,pageup:-1}[k];if(m){e.preventDefault();if(S.view==="board"||(S.view==="both"&&act==="board"))goSheet(S.sheet+m);else if(pages.length)goPage(pg()+m)}},{signal});
+  if(t){e.preventDefault();return tool(t)}if(k==="b")return setView(S.view==="board"?"pdf":"board");
+  const m={arrowright:1,pagedown:1,arrowleft:-1,pageup:-1}[k];if(m){e.preventDefault();if(S.view==="board")goSheet(S.sheet+m);else if(pages.length)goPage(pg()+m)}},{signal});
 listen(sheetSf);
 
-(async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,...setup};if(old?.sheets?.length)S={...S,...old};tidy().catch(()=>{})}catch{oops()}
+(async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,theme:setup?.theme};if(old?.sheets?.length)S={...S,...old,hold:{...S.hold,...old.hold}};if(S.view!=="board")S.view="pdf";tidy().catch(()=>{})}catch{oops()}
   if(dead)return;
-  layout();tools();tabs();board();for(const e of["stage","pd","bs"])ro.observe($(e));
+  theme(S.theme);layout();tabs();board();for(const e of["pd","bs"])ro.observe($(e));
   document.fonts?.ready.then(()=>{if(!dead)paintAll()});
   if(S.cur&&doc())await openDoc(S.cur)})();
 return()=>{endText();dead=true;stop.abort();ro.disconnect();if(timer)flush();try{sessionStorage.removeItem(SID)}catch{/* private window */}unlock?.();clearTimeout(tt);clearTimeout(tipAt);clearTimeout(sharp);for(const f of frames.values()){f.seen?.disconnect();clearTimeout(f.wait)}job++;pdf?.destroy();root.replaceChildren()};
