@@ -262,7 +262,7 @@ export default function LandingPage({ onSignUp, onLogin }) {
       <section ref={whyRef}>
         <div className="lnd-why">
           <div className="lnd-t-peach"><b>Teach it today</b><p>Lessons open in the classroom with no prep. Pick a level and start.</p></div>
-          <div className="lnd-t-mint"><b>Free teacher tools</b><p>A name wheel, a feedback generator, a notebook and a syllabus maker.</p></div>
+          <div className="lnd-t-mint"><b>Free teacher tools</b><p>A name wheel, a feedback generator and a notebook.</p></div>
           <div className="lnd-t-lilac"><b>Made by a teacher</b><p>Built by a working ESL teacher for real classes, and still growing.</p></div>
         </div>
       </section>
