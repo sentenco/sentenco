@@ -43,9 +43,7 @@ const HTML = `<header>
 </div>
 <main id="stage">
   <section class="pane" id="pd" aria-label="Page">
-    <div class="scroll" id="ps"><div id="pages"></div></div>
-    <div class="scroll off" id="ls"></div>
-    <div id="empty"><h1>What are you teaching?</h1><div><button class="card" id="lessons2"><i aria-hidden="true">school</i><b>Sentenco lesson</b><small>Pick from your lessons</small></button><button class="card" id="open2"><i aria-hidden="true">description</i><b>PDF</b><small>Open it or drop it here</small></button></div><p>PDFs and writing stay on this computer.</p></div>
+    <div class="top"><b id="name">Page</b>
     <div class="bar" id="lbar" hidden>
       <button id="back" title="Choose another lesson" aria-label="Choose another lesson"><i aria-hidden="true">apps</i><span>Lessons</span></button>
       <hr><button id="lout" title="Zoom out" aria-label="Zoom out"><i aria-hidden="true">remove</i></button>
@@ -62,11 +60,14 @@ const HTML = `<header>
       <button id="zfit" title="Show the whole page">100%</button>
       <button id="zin" title="Zoom in" aria-label="Zoom in"><i aria-hidden="true">add</i></button>
       <hr><button id="pclear" title="Clear my writing on this page" aria-label="Clear my writing on this page"><i aria-hidden="true">delete_sweep</i><span>Clear</span></button>
-    </div>
+    </div></div>
+    <div class="scroll" id="ps"><div id="pages"></div></div>
+    <div class="scroll off" id="ls"></div>
+    <div id="empty"><h1>What are you teaching?</h1><div><button class="card" id="lessons2"><i aria-hidden="true">school</i><b>Sentenco lesson</b><small>Pick from your lessons</small></button><button class="card" id="open2"><i aria-hidden="true">description</i><b>PDF</b><small>Open it or drop it here</small></button></div><p>PDFs and writing stay on this computer.</p></div>
   </section>
   <div id="grip" role="separator" aria-label="Drag to resize"></div>
   <section class="pane" id="bd" aria-label="Whiteboard">
-    <div class="scroll" id="bs"><div class="sf" id="sheet"><canvas class="ink"></canvas></div></div>
+    <div class="top"><b>Board</b>
     <div class="bar" id="bbar">
       <button id="sprev" title="Previous board" aria-label="Previous board"><i aria-hidden="true">chevron_left</i></button>
       <span id="snum"></span>
@@ -75,7 +76,8 @@ const HTML = `<header>
       <button id="paper" title="Plain, lines or dots" aria-label="Change paper"><i aria-hidden="true">grid_on</i></button>
       <button id="sclear" title="Clear this board" aria-label="Clear this board"><i aria-hidden="true">delete_sweep</i></button>
       <button id="sdel" title="Delete this board" aria-label="Delete this board"><i aria-hidden="true">delete</i></button>
-    </div>
+    </div></div>
+    <div class="scroll" id="bs"><div class="sf" id="sheet"><canvas class="ink"></canvas></div></div>
   </section>
 </main>
 <div id="menu" class="pop" role="menu" aria-label="Add" hidden>
@@ -88,8 +90,8 @@ const HTML = `<header>
 
 export function mountPdfBoard(root, { onHome }) {
 const stop=new AbortController(), signal=stop.signal;
-root.innerHTML=HTML;root.dataset.look="brand";root.dataset.dock="left";
-const $=i=>root.querySelector("#"+i), all=q=>root.querySelectorAll(q), U=1000, uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+root.innerHTML=HTML;
+const $=i=>root.querySelector("#"+i), all=q=>root.querySelectorAll(q), U=1000, BAR=52, AIR=28, uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), DPR=()=>Math.min(2.5,window.devicePixelRatio||1);
 const COLORS=[["Navy","#1B2A4A"],["Red","#E0362C"],["Blue","#2563EB"],["Green","#16803C"],["Yellow","#FFD400"]];
 const SIZES={pen:[2.5,5,10],mark:[16,26,42],text:[24,34,52]}, PAPERS=["","lines","dots"];
@@ -193,7 +195,7 @@ function endText(){if(!editing)return;const{sf,w,it,a,x,y,s,c}=editing,t=a.value
 
 /* ---- PDF ---- */
 let pdf=null, job=0;
-const size=p=>{const s=$("ps");p.w=Math.max(80,Math.floor(Math.min(s.offsetWidth-16,(s.offsetHeight-74)/p.ratio)*doc().zoom));p.el.style.width=p.w+"px";p.el.style.height=Math.floor(p.w*p.ratio)+"px"};
+const size=p=>{const s=$("ps");p.w=Math.max(80,Math.floor(Math.min(s.offsetWidth-AIR,(s.offsetHeight-AIR)/p.ratio)*doc().zoom));p.el.style.width=p.w+"px";p.el.style.height=Math.floor(p.w*p.ratio)+"px"};
 async function draw(p){if(p.away||!p.page)return;const W=p.w;if(!W||p.done===W)return;p.task?.cancel();
   const v1=p.page.getViewport({scale:1}),r=Math.min(DPR(),5000/W,5000/(W*p.ratio)),v=p.page.getViewport({scale:W*r/v1.width}),c=document.createElement("canvas");
   c.width=Math.round(v.width);c.height=Math.round(v.height);const t=p.task=p.page.render({canvasContext:c.getContext("2d"),viewport:v});
@@ -278,13 +280,13 @@ function read(d,f){if(dead||f.going||S.cur!==d.id)return;const w=f.frame.content
   if(key!==f.key){if(editing?.sf===f)endText();f.key=key;paint(f)}
   follow(f);
   if(was!==picking(d))showLesson()}
-function showLesson(){const d=doc(),on=!!d?.lesson;if(on)frameOf(d);$("ls").classList.toggle("off",!on);for(const[id,f]of frames)f.el.classList.toggle("away",!on||id!==d.id);
+function showLesson(){const d=doc(),on=!!d?.lesson;$("name").textContent=!d?"Page":picking(d)?"Choose a lesson":on?"Lesson":"PDF";if(on)frameOf(d);$("ls").classList.toggle("off",!on);for(const[id,f]of frames)f.el.classList.toggle("away",!on||id!==d.id);
   root.classList.toggle("write",on&&frameOf(d).write);$("lbar").hidden=!on||picking(d);$("ls").classList.toggle("pick",on&&picking(d));layout();
   if(on){const f=frameOf(d);$("write").setAttribute("aria-pressed",f.write);fitLesson();read(d,f)}}
-function fitLesson(){const d=doc(),f=frames.get(d.id);if(!f)return;if(editing?.sf===f)endText();const W=$("pd").clientWidth,H=$("pd").clientHeight;if(!W||!H)return;let w,h,k;
+function fitLesson(){const d=doc(),f=frames.get(d.id);if(!f)return;if(editing?.sf===f)endText();const W=$("pd").clientWidth,H=$("pd").clientHeight-BAR;if(!W||H<=AIR)return;let w,h,k;
   if(picking(d)){w=Math.max(W,390);k=W/w;h=H/k}
-  else if(d.size){[w,h]=d.size;k=Math.min((W-16)/w,(H-74)/h)*d.zoom}
-  else{w=Math.max(W-16,720);k=(W-16)/w*d.zoom;h=(H-74)/((W-16)/w)}
+  else if(d.size){[w,h]=d.size;k=Math.min((W-AIR)/w,(H-AIR)/h)*d.zoom}
+  else{w=Math.max(W-AIR,720);k=(W-AIR)/w*d.zoom;h=(H-AIR)/((W-AIR)/w)}
   f.el.style.width=Math.floor(w*k)+"px";f.el.style.height=Math.floor(h*k)+"px";Object.assign(f.frame.style,{width:w+"px",height:h+"px",transform:`scale(${k})`});$("lfit").textContent=Math.round(d.zoom*100)+"%";paint(f)}
 function closeLesson(id){endText();const i=S.docs.findIndex(d=>d.id===id),d=S.docs[i],f=frames.get(id);f?.seen?.disconnect();f?.el.remove();frames.delete(id);S.docs.splice(i,1);save();
   if(S.cur===id)openDoc((S.docs[i]||S.docs[i-1])?.id||"");else tabs();toast(`Closed ${d.name}`,"Undo",()=>{S.docs.splice(i,0,d);openDoc(id)})}
@@ -300,7 +302,7 @@ function delSheet(){endText();const i=S.sheet,s=S.sheets[i];S.sheets.splice(i,1)
 /* ---- layout ----
    S.stack is the teacher's choice: true = board below, false = board beside. Until they choose, the bigger slide wins.
    Phones are always stacked. Each arrangement remembers its own divider position. */
-function layout(){const st=$("stage"),W=st.clientWidth,H=st.clientHeight,cd=doc(),both=S.view==="both"&&!picking(cd),q=cd?.lesson?cd.size&&cd.size[1]/cd.size[0]:pages[0]?.ratio,fit=(w,h)=>Math.min(w-16,(h-74)/q),stack=W<520||(S.stack??(W<740&&(!q||fit(W,H/2)>=fit(W/2,H)))),L=stack?H:W,a=Math.round(clamp((stack?S.splitV??.5:S.split)*L,Math.min(200,L*.3),L-Math.min(200,L*.3))),g=14;
+function layout(){const st=$("stage"),W=st.clientWidth,H=st.clientHeight,cd=doc(),both=S.view==="both"&&!picking(cd),q=cd?.lesson?cd.size&&cd.size[1]/cd.size[0]:pages[0]?.ratio,fit=(w,h)=>Math.min(w-AIR,(h-BAR-AIR)/q),stack=W<520||(S.stack??(W<740&&(!q||fit(W,H/2)>=fit(W/2,H)))),L=stack?H:W,a=Math.round(clamp((stack?S.splitV??.5:S.split)*L,Math.min(200,L*.3),L-Math.min(200,L*.3))),g=24;
   st.classList.toggle("stack",stack);const set=(e,x,y,w,h)=>Object.assign(e.style,{left:x+"px",top:y+"px",width:w+"px",height:h+"px"});
   if(!both){set($("pd"),0,0,W,H);set($("bd"),0,0,W,H)}
   else if(stack){set($("pd"),0,0,W,a-g/2);set($("bd"),0,a+g/2,W,H-a-g/2);set($("grip"),0,a-g/2,W,g)}
@@ -323,7 +325,8 @@ function tools(){const k=S.tool,o=SIZES[k]?k:"pen",off=!SIZES[k];
 function tabs(){$("tabs").replaceChildren(...S.docs.map(d=>{const t=document.createElement("div"),a=document.createElement("button"),n=document.createElement("span"),x=document.createElement("button"),i=document.createElement("i");
   t.className="tab"+(d.id===S.cur?" on":"");n.textContent=d.name;a.title=d.name;const q=document.createElement("i");q.textContent=d.lesson?"school":"description";q.ariaHidden="true";a.append(q,n);a.onclick=async()=>{if(S.view==="board")setView("pdf");if(S.cur!==d.id)await openDoc(d.id)};
   i.textContent="close";i.ariaHidden="true";x.append(i);x.title="Close";x.setAttribute("aria-label","Close "+d.name);x.onclick=()=>closeDoc(d.id);t.append(a,x);return t}));
-  $("tabs").querySelector(".on")?.scrollIntoView({block:"nearest",inline:"nearest"})}
+  duo();$("tabs").querySelector(".on")?.scrollIntoView({block:"nearest",inline:"nearest"})}
+const duo=()=>{for(const i of all("i"))i.dataset.i=i.textContent};duo();
 const tool=t=>{endText();S.tool=t;tools();save()};
 $("cols").innerHTML=COLORS.map(([n,c])=>`<button class="c" style="--c:${c}" title="${n}" aria-label="${n}"></button>`).join("");
 [...$("cols").children].forEach((b,i)=>b.onclick=()=>{endText();if(!SIZES[S.tool])S.tool="pen";S.color[S.tool]=COLORS[i][1];tools();save()});
