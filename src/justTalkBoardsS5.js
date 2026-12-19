@@ -284,7 +284,7 @@ export const BOARDS_S5 = {
 
   "nature-1": {
     words: [
-      { w: "city", m: "a big town", s: ["CI", "ty"] },
+      { w: "city", m: "a big town", s: ["CI", "ty"], pic: "a-busy-city" },
       { w: "countryside", m: "land outside towns, with fields", s: ["COUN", "try", "side"] },
       { w: "village", m: "a very small town", s: ["VIL", "lage"] },
       { w: "fresh air", m: "clean air", s: ["fresh", "AIR"] },

@@ -49,7 +49,7 @@ export const BOARDS = {
       { w: "hello", m: "a word to start talking", s: ["hel", "LO"] },
       { w: "hi", m: "a short, friendly hello", s: ["HI"] },
       { w: "name", m: "what people call you", s: ["NAME"] },
-      { w: "nice to meet you", m: "what you say to a new person", s: ["nice", "to", "MEET", "you"] },
+      { w: "nice to meet you", m: "what you say to a new person", s: ["nice", "to", "MEET", "you"], pic: "two-people-shaking-hands" },
       { w: "goodbye", m: "what you say when you go", s: ["good", "BYE"] },
       { w: "see you", m: "goodbye, for friends", s: ["SEE", "you"] },
       { w: "my", m: "it is mine (point to you)", s: ["MY"], pic: false },
@@ -78,7 +78,7 @@ export const BOARDS = {
   "about-me-2": {
     words: [
       { w: "country", m: "a land like Israel, Poland or Japan", s: ["COUN", "try"] },
-      { w: "city", m: "a big town", s: ["CI", "ty"] },
+      { w: "city", m: "a big town", s: ["CI", "ty"], pic: "a-big-city" },
       { w: "from", m: "the place you come from", s: ["FROM"], pic: false },
       { w: "live", m: "your home is there", s: ["LIVE"] },
       { w: "map", m: "a picture of countries and cities", s: ["MAP"] },
