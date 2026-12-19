@@ -114,15 +114,15 @@ export const PDF_BOARD_CSS = `
 .pb .four .card{width:158px}
 
 /* trial class: the folders of lessons, with pictures peeking out */
-.pb #folder{position:absolute;inset:0;overflow:auto;display:grid;grid-template-rows:auto 1fr auto;gap:18px;width:100%;max-width:1120px;margin:0 auto;padding:20px 24px 18px;scrollbar-width:thin}
+.pb :is(#folder,#recent){position:absolute;inset:0;overflow:auto;display:grid;grid-template-rows:auto 1fr auto;gap:18px;width:100%;max-width:1120px;margin:0 auto;padding:20px 24px 18px;scrollbar-width:thin}
 .pb .ftop{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;justify-content:space-between}
-.pb #folder :is(h1,h2){font-family:"Baloo 2",system-ui,sans-serif;font-weight:700;margin:0;color:var(--navy)}
-.pb #folder h1{font-size:34px;line-height:1.1}
+.pb :is(#folder,#recent) :is(h1,h2){font-family:"Baloo 2",system-ui,sans-serif;font-weight:700;margin:0;color:var(--navy)}
+.pb :is(#folder,#recent) h1{font-size:34px;line-height:1.1}
 .pb #tsave{display:flex;align-items:center;gap:7px;margin:0;font-size:14px;color:var(--soft)}
 .pb #tsave i{font-size:19px;width:19px;color:var(--icon)}
-.pb #tadd{height:42px;padding:0 19px 0 13px;gap:7px;font-weight:700;background:var(--field);color:var(--navy)}
-.pb #tadd i{color:var(--icon)}
-.pb #tadd:hover{box-shadow:inset 0 0 0 2px var(--icon)}
+.pb :is(#tadd,#rnew){height:42px;padding:0 19px 0 13px;gap:7px;font-weight:700;background:var(--field);color:var(--navy)}
+.pb :is(#tadd,#rnew) i{color:var(--icon)}
+.pb :is(#tadd,#rnew):hover{box-shadow:inset 0 0 0 2px var(--icon)}
 .pb #trials{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:20px;align-content:center;padding:0 4px}
 .pb .lvl{position:relative;container-type:inline-size;display:grid;grid-template-rows:1fr;padding-top:118px;--c:var(--l1);--k:var(--navy);--a:-10deg;--b:5deg;--d:11deg;--y1:30px;--y2:0px;--y3:22px}
 .pb .lvl:nth-child(2){--c:var(--l2);--a:-5deg;--b:-7deg;--d:13deg;--y1:20px;--y2:2px;--y3:31px}
@@ -150,6 +150,21 @@ export const PDF_BOARD_CSS = `
 .pb .slot:hover .x,.pb .slot .x:focus-visible{opacity:1}
 @media(hover:none){.pb .slot .x{opacity:1}}
 @container(max-width:205px){.pb .go{padding:7px 10px 7px 12px}.pb .go b{font-size:15px}.pb .go::after{content:none}}
+
+/* recent PDFs and lessons */
+.pb #recent{grid-template-rows:auto 1fr;max-width:1000px}
+.pb #recent .ftop>div{display:flex;align-items:center;gap:4px;margin-left:-10px}
+.pb #rback{width:40px;height:40px;padding:0}
+.pb #rback i{font-size:30px;width:30px}
+.pb #rlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px;align-content:start;padding:2px 2px 12px}
+.pb #rlist .go{min-height:68px;padding:10px 50px 10px 58px;border-radius:18px;box-shadow:var(--sh)}
+.pb #rlist .go:hover{background:var(--field)}
+.pb #rlist .go::after{content:none}
+.pb #rlist .go i{position:absolute;left:19px;top:calc(50% - 13px);font-size:26px;width:26px;color:var(--icon)}
+.pb #rlist .go b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.pb #rlist .x{right:12px;top:calc(50% - 16px);width:32px;min-width:32px;height:32px;opacity:1;background:none;box-shadow:none}
+.pb #rlist .x:hover{background:#fff}
+.pb #rlist .none{font-size:16px;color:var(--soft)}
 .pb .langrow{display:flex;align-items:center;gap:10px;color:var(--soft)}
 .pb :is(.langs,.seg){display:flex;flex:none;background:var(--field);border-radius:99px;padding:3px}
 .pb :is(.langs,.seg) button{height:32px;min-width:0;padding:0 13px;font-size:14px;color:var(--soft)}
@@ -228,8 +243,8 @@ export const PDF_BOARD_CSS = `
 @media(max-height:620px){
 .pb #themes{margin-bottom:18px}
 .pb #empty h1{margin-bottom:16px;font-size:30px}
-.pb #folder{gap:12px;padding-block:14px 12px}
-.pb #folder h1{font-size:30px}
+.pb :is(#folder,#recent){gap:12px;padding-block:14px 12px}
+.pb :is(#folder,#recent) h1{font-size:30px}
 .pb .lvl{padding-top:92px}
 }
 @media(max-width:800px){
@@ -253,8 +268,8 @@ export const PDF_BOARD_CSS = `
 .pb .card{width:142px;padding:16px 6px}
 .pb .card small{display:none}
 .pb .four .card{width:142px}
-.pb #folder{padding:16px 16px 20px}
-.pb #folder h1{font-size:28px}
+.pb :is(#folder,#recent){padding:16px 16px 20px}
+.pb :is(#folder,#recent) h1{font-size:28px}
 .pb #trials{grid-auto-flow:row;gap:14px}
 .pb .lvl{padding-top:118px}
 .pb #pbar .langs button{padding:0 7px;height:30px}

@@ -22,6 +22,8 @@ export default function PdfBoard() {
   }, [navigate]);
   // Who is signed in can be known a moment later. The player must not restart for that, or a refresh would lose the work.
   useEffect(() => { player.current.setTrial(owner && trialStore(owner)); }, [navigate, owner]);
+  // The lists of recent PDFs and lessons belong to whoever is signed in.
+  useEffect(() => { player.current.setUser(user?.id); }, [navigate, user?.id]);
   return (
     <>
       <style>{PDF_BOARD_CSS}</style>
