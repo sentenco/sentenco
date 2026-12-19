@@ -65,6 +65,10 @@ const HTML = `<header>
         <button class="card" id="addTr" hidden><i aria-hidden="true">translate</i><b>Google Translate</b><small>Opens in a small window</small></button>
       </div>
     </div>
+    <div id="recent" hidden>
+      <div class="ftop"><div><button id="rback" title="Back" aria-label="Back"><i aria-hidden="true">chevron_left</i></button><h1></h1></div><button id="rnew"><i aria-hidden="true"></i><span></span></button></div>
+      <div id="rlist"></div>
+    </div>
     <div id="folder" hidden>
       <div class="ftop"><h1>Choose your trial lesson</h1><div class="seg" id="who" role="group" aria-label="Who the lesson is for">${WHO.map(([k,n])=>`<button data-who="${k}">${n.replace("&","&amp;")}</button>`).join("")}</div></div>
       <div id="trials"></div>
@@ -97,7 +101,7 @@ const COLORS=[["Navy","#1B2A4A"],["Red","#E0362C"],["Blue","#2563EB"],["Green","
 const SIZES={pen:[2.5,5,10],mark:[16,26,42],text:[24,34,52]}, PAPERS=["","lines","dots"];
 // Everything that is saved. Drawings are measured in thousandths of the page width, so they fit any window size.
 let S={view:"pdf",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",theme:"coral",
-  hold:{lesson:"hand",pdf:"pen",board:"pen",feedback:"text"},lang:"he",who:"kids",tr:false,win:null,before:"",more:false};
+  hold:{lesson:"hand",pdf:"pen",board:"pen",feedback:"text"},lang:"he",who:"kids",tr:false,win:null,before:"",more:false,list:""};
 
 /* ---- saving in this browser ----
    Opening the board always starts clean. Only a refresh brings the work back, so an accident in class loses nothing.
@@ -112,8 +116,12 @@ if(!again)sid=uid();
 try{sessionStorage.setItem(SID,sid)}catch{/* private window */}
 navigator.locks?.request("board:"+sid,()=>new Promise(ok=>unlock=ok));
 async function tidy(){const open=new Set([sid,"trial"]);for(const l of(await navigator.locks?.query())?.held||[])if(l.name.startsWith("board:"))open.add(l.name.slice(6));
-  const old=(await kv("readonly",s=>s.getAllKeys())).filter(k=>k!=="setup"&&!open.has(k.split("/")[0]));const mine=new Set((await folder()).map(t=>"trial/"+t.id));old.push(...(await kv("readonly",s=>s.getAllKeys())).filter(k=>k.startsWith("trial/")&&!mine.has(k)));
-  if(old.length)await kv("readwrite",s=>{for(const k of old)s.delete(k);return s.count()})}
+  const old=(await kv("readonly",s=>s.getAllKeys())).filter(k=>k!=="setup"&&!/^(files:|lessons:|file\/)/.test(k)&&!open.has(k.split("/")[0]));const mine=new Set((await folder()).map(t=>"trial/"+t.id));old.push(...(await kv("readonly",s=>s.getAllKeys())).filter(k=>k.startsWith("trial/")&&!mine.has(k)));
+  if(old.length)await kv("readwrite",s=>{for(const k of old)s.delete(k);return s.count()});
+  // Saved PDFs that are in nobody's list any more.
+  await kv("readwrite",s=>{const r=s.getAllKeys();r.onsuccess=()=>{const lists=r.result.filter(k=>k.startsWith("files:")),used=new Set();let left=lists.length;
+    const done=()=>{for(const k of r.result)if(k.startsWith("file/")&&!used.has(k))s.delete(k)};if(!left)return done();
+    for(const k of lists){const q=s.get(k);q.onsuccess=()=>{for(const t of q.result)used.add("file/"+t.id);if(!--left)done()}}};return r})}
 let dead=false, dbp, warned=false, timer=0;
 const db=()=>dbp??=new Promise((ok,no)=>{const r=indexedDB.open("sentenco-board",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const kv=async(mode,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction("kv",mode),r=f(t.objectStore("kv"));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
@@ -212,7 +220,7 @@ async function draw(p){if(p.away||!p.page)return;const W=p.w;if(!W||p.done===W)r
   try{await t.promise;if(p.task!==t)return;p.task=null;p.done=W;p.pic?.remove();p.pic=c;p.el.prepend(c)}catch(e){if(e?.name!=="RenderingCancelledException")console.error(e)}}
 function drop(p){p.away=true;p.task?.cancel();p.task=null;p.done=0;p.pic?.remove();p.pic=null;p.ink.width=p.ink.height=1}
 async function openDoc(id){endText();const me=++job;pages.forEach(drop);pages=[];$("pages").replaceChildren();const old=pdf;pdf=null;old?.destroy();
-  S.cur=id;if(id)S.more=false;save();tabs();const d=doc();$("ptot").textContent="";showLesson();if(!d||d.lesson||d.folder)return;if(d.feedback)return feedback(d);
+  S.cur=id;if(id){S.more=false;S.list=""}save();tabs();const d=doc();$("ptot").textContent="";showLesson();if(!d||d.lesson||d.folder)return;if(d.feedback)return feedback(d);
   let buf=fresh.get(id);
   try{buf??=await kv("readonly",s=>s.get(sid+"/pdf:"+id));if(!buf)throw Error("missing");
     const LIB=await pdfLib();const got=await LIB.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;if(me!==job)return got.destroy();
@@ -224,8 +232,43 @@ async function openDoc(id){endText();const me=++job;pages.forEach(drop);pages=[]
     toast(e?.name==="PasswordException"?`${d.name} has a password, so it can't open here.`:`${d.name} couldn't be opened.`);await openDoc(S.docs.at(-1)?.id||"")}}
 const fresh=new Map();
 async function add(files){let last="";for(const f of files){if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast("Please choose a PDF file.");continue}
-    const id=uid(),buf=await f.arrayBuffer();fresh.set(id,buf);put(sid+"/pdf:"+id,buf);S.docs.push({id,name:f.name.replace(/\.pdf$/i,""),ink:{},zoom:1,pos:[0,0]});last=id}
+    const id=uid(),buf=await f.arrayBuffer();fresh.set(id,buf);put(sid+"/pdf:"+id,buf);S.docs.push({id,file:keepFile(f),name:f.name.replace(/\.pdf$/i,""),ink:{},zoom:1,pos:[0,0]});last=id}
   if(last)await visit(last)}
+/* ---- recent PDFs and lessons ----
+   Each teacher has a list in this browser: "files:<user>" and "lessons:<user>". The PDFs themselves are under "file/".
+   Clicking PDF or Sentenco lesson shows the list, newest first. Writing is never part of it. */
+const RECENT={files:{title:"Your PDFs",icon:"description",add:"add",more:"Open another PDF",none:"No PDFs here yet."},lessons:{title:"Recent lessons",icon:"school",add:"apps",more:"All lessons",none:"No lessons here yet."}};
+let me="", mine={files:[],lessons:[]}, opening=0;
+async function load(){const who=me,get=async k=>who?await kv("readonly",s=>s.get(k+":"+who))||[]:[],[files,lessons]=await Promise.all([get("files"),get("lessons")]);if(who===me&&!dead)mine={files,lessons}}
+// Changes a list in one step, so two windows can't undo each other's changes.
+const edit=(k,f,also)=>{const at=k+":"+me;return kv("readwrite",s=>{const r=s.get(at);r.onsuccess=()=>s.put(f(r.result||[]),at);also?.(s);return r}).then(load)};
+const first=t=>l=>[t,...l.filter(x=>x.id!==t.id)];
+function keepFile(f){if(!me)return"";const name=f.name.replace(/\.pdf$/i,""),t={id:mine.files.find(x=>x.name===name&&x.size===f.size)?.id||uid(),name,size:f.size,at:Date.now()};
+  edit("files",first(t),s=>s.put(new Blob([f],{type:"application/pdf"}),"file/"+t.id)).then(()=>navigator.storage?.persist?.()).catch(()=>toast(`${name} is open, but it couldn't be saved. This browser may be out of space.`));return t.id}
+async function openFile(t){const open=S.docs.find(d=>d.file===t.id),turn=++opening;edit("files",first({...t,at:Date.now()})).catch(()=>{});if(open)return visit(open.id);
+  let buf;try{buf=await(await kv("readonly",s=>s.get("file/"+t.id))).arrayBuffer()}catch{return toast(`${t.name} couldn't be opened. Open the PDF again from your computer.`)}
+  if(dead||turn!==opening)return;const id=uid();fresh.set(id,buf);put(sid+"/pdf:"+id,buf);S.docs.push({id,file:t.id,name:t.name,ink:{},zoom:1,pos:[0,0]});await visit(id)}
+const plain=p=>p.split("#")[0];
+// "/library/curriculum/a1/unit/2/lesson/4" is A1 Kids, Unit 2, Lesson 4. Other lessons say which part of Sentenco they are from.
+function place(path){const m=/\/curriculum\/(?:(teens|adults)\/)?([abc][12])\/unit\/(\w+)\/lesson\/(\w+)/i.exec(path),cap=t=>t[0].toUpperCase()+t.slice(1);if(m)return`${m[2].toUpperCase()} ${cap(m[1]||"kids")}, Unit ${m[3]}, Lesson ${m[4]}`;
+  const part=plain(path).split("?")[0].split("/").filter(x=>x&&x!=="library")[0]||"lesson";return{"customized-lessons":"Custom Lessons",storybook:"Story Book",spark:"Spark Class"}[part]||cap(part.replace(/-/g," "))}
+function keepLesson(d,f){const now=d.path+"|"+f.named;if(!me||f.kept===now)return;f.kept=now;const id=plain(d.path),old=mine.lessons.find(x=>x.id===id);
+  edit("lessons",l=>first({id,path:d.path,from:d.from||HOME,size:d.size,name:f.named?d.name:old?.name||place(d.path),at:Date.now()})(l).slice(0,30)).catch(()=>{})}
+function openLesson(t){const open=S.docs.find(d=>d.lesson&&plain(d.path)===t.id);if(open)return visit(open.id);
+  const d={id:uid(),lesson:true,name:t.name,path:t.path,from:t.from,size:t.size,ink:{},zoom:1};S.docs.push(d);visit(d.id)}
+function list(k){S.list=k;layout();tabs();save()}
+function day(at){const a=new Date(at),n=Math.round((new Date().setHours(0,0,0,0)-new Date(at).setHours(0,0,0,0))/864e5);return n<1?"Today":n<2?"Yesterday":a.toLocaleDateString("en-GB",{day:"numeric",month:"short",...(a.getFullYear()===new Date().getFullYear()?{}:{year:"numeric"})})}
+async function showRecent(){await load().catch(()=>{});const k=S.list,r=RECENT[k];if(dead||!r)return;const el=(tag,cls,text="")=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
+  $("recent").querySelector("h1").textContent=r.title;$("rnew").firstChild.textContent=r.add;$("rnew").lastChild.textContent=r.more;
+  $("rlist").replaceChildren(...mine[k].map(t=>{const w=el("div","slot"),b=el("button","go"),i=el("i","",r.icon),x=el("button","x"),c=el("i","","close");i.ariaHidden=c.ariaHidden="true";b.title=t.name;
+    b.append(i,el("b","",t.name),el("small","",(k==="lessons"&&place(t.path)!==t.name?place(t.path)+" · ":"")+day(t.at)));b.onclick=()=>k==="files"?openFile(t):openLesson(t);
+    x.append(c);x.title="Remove from the list";x.setAttribute("aria-label",`Remove ${t.name}`);x.onclick=()=>forget(k,t);w.append(b,x);return w}));
+  if(!mine[k].length)$("rlist").append(el("p","none",r.none))}
+// The PDF itself is deleted a little later, so Undo can bring it back.
+async function forget(k,t){const i=mine[k].findIndex(x=>x.id===t.id);if(i<0)return;try{await edit(k,l=>l.filter(x=>x.id!==t.id))}catch{return oops()}showRecent();
+  if(k==="files")setTimeout(()=>{if(!dead)edit("files",l=>l,s=>{const r=s.get("files:"+me);r.onsuccess=()=>{if(!r.result?.some(x=>x.id===t.id))s.delete("file/"+t.id)}}).catch(()=>{})},UNDO);
+  toast(`Removed ${t.name}`,"Undo",()=>edit(k,l=>l.some(x=>x.id===t.id)?l:[...l.slice(0,i),t,...l.slice(i)]).then(showRecent,oops))}
+function setUser(id){me=id||"";load().then(()=>{if(!dead&&S.list)showRecent()},()=>{})}
 // Go to a tab, also when the board is in front.
 async function visit(id){if(S.view==="board")setView("pdf");if(S.cur!==id)await openDoc(id)}
 function closeDoc(id){if(S.docs.find(d=>d.id===id)?.lesson)return closeLesson(id);const i=S.docs.findIndex(d=>d.id===id),d=S.docs[i],kept=fresh.get(id);
@@ -358,6 +401,7 @@ function read(d,f){if(dead||f.going||S.cur!==d.id)return;const w=f.frame.content
   let n=5381;for(let i=0;i<sig.length;i++)n=(n*33^sig.charCodeAt(i))>>>0;const key="s"+n.toString(36);
   if(picking(d)){if(d.name!=="Choose a lesson"){d.name="Choose a lesson";tabs()}}
   else if(!f.named&&(heads[0]||/just-talk/.test(path))){f.named=true;const t=(heads[0]||"Just Talk").replace(/\s+/g," ").slice(0,48);if(t!==d.name){d.name=t;tabs();save()}}
+  if(!picking(d))keepLesson(d,f);
   if(key!==f.key){if(editing?.sf===f)endText();f.key=key;paint(f)}
   follow(f);clean(d,f);
   if(was!==picking(d))showLesson()}
@@ -404,7 +448,7 @@ const kind=()=>{const d=doc();return S.view==="board"?"board":d?.lesson?"lesson"
    Every kind keeps its own tool. Lessons start with the pointer, so their buttons work; any other tool writes on them. */
 function layout(){const d=doc(),b=S.view==="board",start=!b&&(!d||picking(d)||!!d.folder);
   S.tool=S.hold[kind()];
-  $("pd").classList.toggle("off",b);$("bd").classList.toggle("off",!b);$("empty").hidden=b||!!d;question();$("folder").hidden=b||!d?.folder;if(!$("folder").hidden)showFolder();
+  $("pd").classList.toggle("off",b);$("bd").classList.toggle("off",!b);$("empty").hidden=b||!!d||!!S.list;question();$("recent").hidden=b||!!d||!S.list;if(!$("recent").hidden)showRecent();$("folder").hidden=b||!d?.folder;if(!$("folder").hidden)showFolder();
   $("pback").hidden=!d?.trial;words();$("picon").textContent=d?.feedback?"reviews":"description";
   if(!start)grow();$("bars").hidden=$("dock").hidden=start;$("bbar").hidden=!b;$("lbar").hidden=b||!d?.lesson;$("pbar").hidden=b||!d||!!d.lesson;tools()}
 function setView(v){if(S.view===v)return;endText();S.view=v;layout();tabs();save()}
@@ -442,7 +486,7 @@ function tabs(){if(drag)return;const b=S.view==="board",make=(name,icon,on,go,cl
     t.className="tab"+(on?" on":"");n.textContent=name;a.title=name;q.textContent=icon;q.ariaHidden="true";a.append(q,n);a.onclick=go;if(on)a.setAttribute("aria-current","page");t.append(a);
     if(close){const x=document.createElement("button"),i=document.createElement("i");i.textContent="close";i.ariaHidden="true";x.className="x";x.append(i);x.title="Close";x.setAttribute("aria-label","Close "+name);x.onclick=close;t.append(x)}return t};
   const l=S.docs.map(d=>make(d.name,d.lesson?"school":d.folder?"folder_open":d.feedback?"reviews":"description",!b&&d.id===S.cur,()=>visit(d.id),()=>closeDoc(d.id))), bt=make("Board","draw",b,()=>setView("board"));bt.classList.add("pin");l.splice(boardAt(),0,bt);for(const t of l)t.onpointerdown=grab;
-  if(!doc())l.push(make("New tab","add_circle",!b,()=>visit(""),S.docs.length?()=>visit(S.docs.at(-1).id):null));
+  if(!doc())l.push(make(RECENT[S.list]?.title||"New tab",RECENT[S.list]?.icon||"add_circle",!b,()=>visit(""),S.docs.length?()=>visit(S.docs.at(-1).id):null));
   $("tabs").replaceChildren(...l);$("lname").textContent=$("pname").textContent=doc()?.name||"";$("tabs").querySelector(".on")?.scrollIntoView({block:"nearest",inline:"nearest"})}
 const tool=t=>{endText();S.tool=S.hold[kind()]=t;tools();save()};
 $("cols").innerHTML=COLORS.map(([n,c])=>`<button class="c" style="--c:${c}" title="${n}" aria-label="${n}"></button>`).join("");
@@ -468,7 +512,7 @@ function translate(){const w=480,h=Math.min(680,screen.availHeight-80),left=Math
   const t=window.open("https://translate.google.com/","sentencoTranslate",`width=${w},height=${h},left=${left},top=${window.screenY+90}`);if(t)t.focus();else toast("Your browser blocked the Google Translate window. Allow pop-ups for Sentenco, then try again.")}
 const on={undo,redo,pprev:()=>goPage(pg()-1),pnext:()=>goPage(pg()+1),zin:()=>zoom(doc().zoom*1.2),zout:()=>zoom(doc().zoom/1.2),zfit:()=>zoom(1),pclear:()=>clear({doc:S.cur,page:pg()}),
   sprev:()=>goSheet(S.sheet-1),snext:()=>goSheet(S.sheet+1),snew:newSheet,sdel:delSheet,sclear:()=>clear(sheetSf.where()),paper(){S.paper=PAPERS[(PAPERS.indexOf(S.paper)+1)%3];board();save()},
-  open2:()=>$("file").click(),lessons2:newLesson,addTr:translate,plus(){S.more=true;visit("");question();save()},home:onHome,trial:openTrial,pback:backToFolder,tr(){endText();S.tr=!S.tr;words();save()},size(){S.size[S.tool]=(S.size[S.tool]+1)%3;tools();save()},
+  open2:()=>mine.files.length?list("files"):$("file").click(),lessons2:()=>mine.lessons.length&&!S.docs.some(picking)?list("lessons"):newLesson(),rback:()=>list(""),rnew:()=>S.list==="files"?$("file").click():newLesson(),addTr:translate,plus(){S.more=true;S.list="";visit("");layout();tabs();save()},home:onHome,trial:openTrial,pback:backToFolder,tr(){endText();S.tr=!S.tr;words();save()},size(){S.size[S.tool]=(S.size[S.tool]+1)%3;tools();save()},
   back:()=>pickLesson(doc()),lin:()=>zoomL(1.2),lout:()=>zoomL(1/1.2),lfit:()=>zoomL(0),lclear:()=>clear(frameOf(doc()).where())};
 for(const k in on)$(k).onclick=on[k];
 // The player has its own window. The home button is only for when it opened as a normal page.
@@ -493,5 +537,5 @@ listen(sheetSf);
   document.fonts?.ready.then(()=>{if(!dead)paintAll()});
   if(S.cur&&doc())await openDoc(S.cur)})();
 const unmount=()=>{endText();dead=true;stop.abort();ro.disconnect();if(timer)flush();del(sid+"/state");try{sessionStorage.removeItem(SID);sessionStorage.removeItem(WORK)}catch{/* private window */}unlock?.();clearTimeout(tt);clearTimeout(gone);clearTimeout(tipAt);clearTimeout(sharp);for(const f of frames.values()){f.seen?.disconnect();clearTimeout(f.wait)}job++;pdf?.destroy();root.replaceChildren()};
-return{unmount,setTrial};
+return{unmount,setTrial,setUser};
 }
