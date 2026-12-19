@@ -1,7 +1,7 @@
 // What the Trial class in the Sentenco player shows: a reminder for the teacher, and the Feedback slides for the
-// student in English, Hebrew and Polish. Based on the I-Fal "Trial class flow" page.
+// student. The slides are in English; the Hebrew or Polish translation shows next to it when the teacher asks for it. Based on the I-Fal "Trial class flow" page.
 
-export const LANGS = [["en", "English", "EN"], ["he", "עברית", "HE"], ["pl", "Polski", "PL"]];
+export const LANGS = [["he", "עברית", "HE"], ["pl", "Polski", "PL"]];
 
 export const BEFORE = "Before class: read the student's profile, check your sound, camera and internet, and start recording. Keep the recording for three days.";
 
@@ -36,16 +36,17 @@ const T = {
 };
 const ICONS = ["calendar_month", "schedule", "assignment", "forum"];
 
-// One Feedback slide as HTML. The writing boxes keep the same place in every language, so writing never ends up in the wrong box.
+// One Feedback slide as HTML, with the translation when lang is given. On the slides with writing boxes the translation has
+// its own space, so showing or hiding it never moves a box away from the writing.
 export const SLIDES = 5;
 export function slide(n, lang, rated) {
-  const t = T[lang] || T.en;
+  const t = T.en, o = T[lang], tr = (x, cls = "") => (o ? `${cls === "dot" ? `<u aria-hidden="true">·</u>` : ""}<em class="tr ${cls}" lang="${lang}" dir="${lang === "he" ? "rtl" : "ltr"}">${x(o)}</em>` : "");
   return [
-    () => `<h2>${t.well}</h2><div class="room"></div><h2>${t.words}</h2><div class="room big"></div>`,
-    () => `<h2 class="mid">${t.rate}</h2><div class="rate" dir="ltr">${Array.from({ length: 10 }, (_, i) => `<button data-rate="${i + 1}" aria-pressed="${rated === i + 1}">${i + 1}</button>`).join("")}</div><p>${t.top}</p>`,
-    () => `<h2>${t.better}</h2><div class="room big"></div>`,
-    () => `<h2 class="mid">${t.about}</h2><div class="info">${t.info.map(([a, b], i) => `<div><i aria-hidden="true">${ICONS[i]}</i><b>${a}</b><span>${b}</span></div>`).join("")}</div>`,
-    () => `<h1>${t.bye}</h1><p>${t.see}</p>`,
+    () => `<h2 class="row">${t.well}${tr((x) => x.well)}</h2><div class="room"></div><h2 class="row">${t.words}${tr((x) => x.words)}</h2><div class="room big"></div>`,
+    () => `<h2 class="mid">${t.rate}</h2>${tr((x) => x.rate, "under")}<div class="rate">${Array.from({ length: 10 }, (_, i) => `<button data-rate="${i + 1}" aria-pressed="${rated === i + 1}">${i + 1}</button>`).join("")}</div><p>${t.top}${tr((x) => x.top, "dot")}</p>`,
+    () => `<h2>${t.better}</h2><div class="line">${tr((x) => x.better)}</div><div class="room big"></div>`,
+    () => `<h2 class="mid">${t.about}${tr((x) => x.about, "dot")}</h2><div class="info">${t.info.map(([a, b], i) => `<div><i aria-hidden="true">${ICONS[i]}</i><section><b>${a}</b><span>${b}</span>${tr((x) => `<b>${x.info[i][0]}</b><span>${x.info[i][1]}</span>`, "block")}</section></div>`).join("")}</div>`,
+    () => `<h1>${t.bye}</h1><p>${t.see}</p>${tr((x) => `<b>${x.bye}</b> ${x.see}`, "under")}`,
   ][n]();
 }
 // Only these slides are centered from top to bottom.

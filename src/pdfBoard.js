@@ -40,7 +40,7 @@ const HTML = `<header>
     <button id="pback" title="Choose another trial lesson" aria-label="Choose another trial lesson"><i aria-hidden="true">apps</i></button>
     <button id="pprev" title="Previous page" aria-label="Previous page"><i aria-hidden="true">chevron_left</i></button><button id="pnext" title="Next page" aria-label="Next page"><i aria-hidden="true">chevron_right</i></button>
     <label class="field"><i aria-hidden="true" id="picon">description</i><b id="pname"></b><input id="pnum" inputmode="numeric" aria-label="Page number"><span id="ptot"></span></label>
-    <div class="langs" role="group" aria-label="Language"></div>
+    <div class="langs" role="group" aria-label="Translation language"></div><button id="tr" aria-pressed="false"><i aria-hidden="true">translate</i><span>Translate</span></button>
     <button id="zout" title="Zoom out" aria-label="Zoom out"><i aria-hidden="true">remove</i></button><button id="zfit" title="Show the whole page">100%</button><button id="zin" title="Zoom in" aria-label="Zoom in"><i aria-hidden="true">add</i></button>
     <button id="pclear" title="Clear my writing on this page" aria-label="Clear my writing on this page"><i aria-hidden="true">delete_sweep</i></button>
   </div>
@@ -68,7 +68,7 @@ const HTML = `<header>
     <div id="folder" hidden>
       <h1>Choose your trial lesson</h1>
       <div id="trials"></div>
-      <div class="langrow"><span>Feedback in</span><div class="langs" role="group" aria-label="Feedback language"></div></div>
+      <div class="langrow"><span>Translate to</span><div class="langs" role="group" aria-label="Translation language"></div></div>
       <p>${BEFORE}</p>
     </div>
   </section>
@@ -98,13 +98,13 @@ const COLORS=[["Navy","#1B2A4A"],["Red","#E0362C"],["Blue","#2563EB"],["Green","
 const SIZES={pen:[2.5,5,10],mark:[16,26,42],text:[24,34,52]}, PAPERS=["","lines","dots"];
 // Everything that is saved. Drawings are measured in thousandths of the page width, so they fit any window size.
 let S={view:"pdf",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",theme:"coral",
-  hold:{lesson:"hand",pdf:"pen",board:"pen",feedback:"text"},lang:"en",win:null,before:""};
+  hold:{lesson:"hand",pdf:"pen",board:"pen",feedback:"text"},lang:"he",tr:false,win:null,before:""};
 
 /* ---- saving in this browser ----
    Opening the board always starts clean. Only a refresh brings the work back, so an accident in class loses nothing.
    Each window saves under its own id (sid); what closed windows left behind is deleted the next time the board opens.
-   The theme and the window size for teaching are the teacher's choice, so they are remembered. */
-const SID="sentenco-board", KEEP=["theme","win"];
+   The theme, the translation language and the window size for teaching are the teacher's choice, so they are remembered. */
+const SID="sentenco-board", KEEP=["theme","win","lang"];
 let sid="", again=false, unlock;
 try{sid=sessionStorage.getItem(SID)||"";again=!!sid&&performance.getEntriesByType("navigation")[0]?.type==="reload"}catch{/* private window: every opening starts clean */}
 if(!again)sid=uid();
@@ -273,8 +273,10 @@ function backToFolder(){const d=doc();d.folder=true;d.name="Trial class";openDoc
 function feedback(d){pages=Array.from({length:SLIDES},(_,i)=>{const el=document.createElement("div"),s=document.createElement("div"),ink=document.createElement("canvas");el.className="sf";ink.className="ink";el.append(s,ink);
     const p={el,ink,slide:s,ratio:9/16,away:true,where:()=>({doc:d.id,page:i})};listen(p);size(p);return p});
   words();$("pages").replaceChildren(...pages.map(p=>p.el));show()}
-function words(){const d=doc();for(const b of all("[data-lang]"))b.setAttribute("aria-pressed",b.dataset.lang===S.lang);
-  if(d?.feedback)pages.forEach((p,i)=>{p.slide.className="slide"+(CENTERED.includes(i)?" mids":"");p.slide.lang=S.lang;p.slide.dir=S.lang==="he"?"rtl":"ltr";p.slide.innerHTML=slide(i,S.lang,d.rate)})}
+// The slides are always in English. Translate adds the chosen language, and Hide takes it away again.
+function words(){const d=doc(),f=!!d?.feedback,b=$("tr");for(const x of all("[data-lang]"))x.setAttribute("aria-pressed",x.dataset.lang===S.lang);
+  b.hidden=!f;b.setAttribute("aria-pressed",S.tr);b.setAttribute("aria-label",S.tr?"Hide the translation":"Show the translation");b.lastChild.textContent=S.tr?"Hide":"Translate";$("pbar").querySelector(".langs").hidden=!f||!S.tr;
+  if(f)pages.forEach((p,i)=>{p.slide.className="slide"+(CENTERED.includes(i)?" mids":"")+(S.tr?" two":"");p.slide.innerHTML=slide(i,S.tr?S.lang:"",d.rate)})}
 $("pages").addEventListener("click",e=>{const b=e.target.closest("[data-rate]"),d=doc();if(!b||!d?.feedback)return;const n=+b.dataset.rate;d.rate=d.rate===n?0:n;for(const x of all("[data-rate]"))x.setAttribute("aria-pressed",+x.dataset.rate===d.rate);save()});
 function setTrial(on){$("trial").hidden=!on;$("cards").classList.toggle("four",on)}
 for(const g of all(".langs")){g.innerHTML=LANGS.map(([k,n,s])=>`<button data-lang="${k}" aria-label="${n}"><span>${n}</span><em>${s}</em></button>`).join("");for(const b of g.children)b.onclick=()=>{endText();S.lang=b.dataset.lang;words();save()}}
@@ -369,7 +371,7 @@ const kind=()=>{const d=doc();return S.view==="board"?"board":d?.lesson?"lesson"
 function layout(){const d=doc(),b=S.view==="board",start=!b&&(!d||picking(d)||!!d.folder);
   S.tool=S.hold[kind()];
   $("pd").classList.toggle("off",b);$("bd").classList.toggle("off",!b);$("empty").hidden=b||!!d;$("folder").hidden=b||!d?.folder;if(!$("folder").hidden)showFolder();
-  $("pback").hidden=!d?.trial;$("pbar").querySelector(".langs").hidden=!d?.feedback;$("picon").textContent=d?.feedback?"reviews":"description";
+  $("pback").hidden=!d?.trial;words();$("picon").textContent=d?.feedback?"reviews":"description";
   if(!start)grow();$("bars").hidden=$("dock").hidden=start;$("bbar").hidden=!b;$("lbar").hidden=b||!d?.lesson;$("pbar").hidden=b||!d||!!d.lesson;tools()}
 function setView(v){if(S.view===v)return;endText();S.view=v;layout();tabs();save()}
 const ro=new ResizeObserver(l=>{for(const e of l)if(e.target===$("pd"))fitPdf();else{if(editing?.sf===sheetSf)endText();board()}});
@@ -432,7 +434,7 @@ function translate(){const w=480,h=Math.min(680,screen.availHeight-80),left=Math
   const t=window.open("https://translate.google.com/","sentencoTranslate",`width=${w},height=${h},left=${left},top=${window.screenY+90}`);if(t)t.focus();else toast("Your browser blocked the Google Translate window. Allow pop-ups for Sentenco, then try again.")}
 const on={undo,redo,pprev:()=>goPage(pg()-1),pnext:()=>goPage(pg()+1),zin:()=>zoom(doc().zoom*1.2),zout:()=>zoom(doc().zoom/1.2),zfit:()=>zoom(1),pclear:()=>clear({doc:S.cur,page:pg()}),
   sprev:()=>goSheet(S.sheet-1),snext:()=>goSheet(S.sheet+1),snew:newSheet,sdel:delSheet,sclear:()=>clear(sheetSf.where()),paper(){S.paper=PAPERS[(PAPERS.indexOf(S.paper)+1)%3];board();save()},
-  open2:()=>$("file").click(),lessons2:newLesson,addTr:translate,plus:()=>visit(""),home:onHome,trial:openTrial,pback:backToFolder,size(){S.size[S.tool]=(S.size[S.tool]+1)%3;tools();save()},
+  open2:()=>$("file").click(),lessons2:newLesson,addTr:translate,plus:()=>visit(""),home:onHome,trial:openTrial,pback:backToFolder,tr(){endText();S.tr=!S.tr;words();save()},size(){S.size[S.tool]=(S.size[S.tool]+1)%3;tools();save()},
   back:()=>pickLesson(doc()),lin:()=>zoomL(1.2),lout:()=>zoomL(1/1.2),lfit:()=>zoomL(0),lclear:()=>clear(frameOf(doc()).where())};
 for(const k in on)$(k).onclick=on[k];
 // The player has its own window. The home button is only for when it opened as a normal page.
@@ -451,9 +453,9 @@ window.addEventListener("keydown",e=>{const cmd=e.metaKey||e.ctrlKey;if(/INPUT|T
   const m={arrowright:1,pagedown:1,arrowleft:-1,pageup:-1}[k];if(m){e.preventDefault();if(S.view==="board")goSheet(S.sheet+m);else if(pages.length)goPage(pg()+m)}},{signal});
 listen(sheetSf);
 
-(async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,theme:setup?.theme,win:setup?.win};if(old?.sheets?.length)S={...S,...old,hold:{...S.hold,...old.hold}};if(S.view!=="board")S.view="pdf";tidy().catch(()=>{})}catch{oops()}
+(async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,theme:setup?.theme,win:setup?.win,lang:setup?.lang};if(old?.sheets?.length)S={...S,...old,hold:{...S.hold,...old.hold}};if(S.view!=="board")S.view="pdf";tidy().catch(()=>{})}catch{oops()}
   if(dead)return;
-  theme(S.theme);words();layout();tabs();board();for(const e of["pd","bs"])ro.observe($(e));
+  theme(S.theme);if(!LANGS.some(l=>l[0]===S.lang))S.lang=LANGS[0][0];words();layout();tabs();board();for(const e of["pd","bs"])ro.observe($(e));
   document.fonts?.ready.then(()=>{if(!dead)paintAll()});
   if(S.cur&&doc())await openDoc(S.cur)})();
 const unmount=()=>{endText();dead=true;stop.abort();ro.disconnect();if(timer)flush();try{sessionStorage.removeItem(SID)}catch{/* private window */}unlock?.();clearTimeout(tt);clearTimeout(tipAt);clearTimeout(sharp);for(const f of frames.values()){f.seen?.disconnect();clearTimeout(f.wait)}job++;pdf?.destroy();root.replaceChildren()};
