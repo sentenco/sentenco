@@ -98,13 +98,13 @@ const COLORS=[["Navy","#1B2A4A"],["Red","#E0362C"],["Blue","#2563EB"],["Green","
 const SIZES={pen:[2.5,5,10],mark:[16,26,42],text:[24,34,52]}, PAPERS=["","lines","dots"];
 // Everything that is saved. Drawings are measured in thousandths of the page width, so they fit any window size.
 let S={view:"pdf",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",theme:"coral",
-  hold:{lesson:"hand",pdf:"pen",board:"pen",feedback:"text"},lang:"he",who:"adults",tr:false,win:null,before:""};
+  hold:{lesson:"hand",pdf:"pen",board:"pen",feedback:"text"},lang:"he",who:"kids",tr:false,win:null,before:""};
 
 /* ---- saving in this browser ----
    Opening the board always starts clean. Only a refresh brings the work back, so an accident in class loses nothing.
    Each window saves under its own id (sid); what closed windows left behind is deleted the next time the board opens.
    The theme, the translation language and the window size for teaching are the teacher's choice, so they are remembered. */
-const SID="sentenco-board", KEEP=["theme","win","lang","who"];
+const SID="sentenco-board", KEEP=["theme","win","lang"];
 let sid="", again=false, unlock;
 try{sid=sessionStorage.getItem(SID)||"";again=!!sid&&performance.getEntriesByType("navigation")[0]?.type==="reload"}catch{/* private window: every opening starts clean */}
 if(!again)sid=uid();
@@ -267,7 +267,7 @@ async function syncNow(to){let l=await folder(),big="",n=0;const failed=[],there
 function openTrial(){let d=S.docs.find(x=>x.trial);const f=S.docs.find(x=>x.feedback);
   if(!d){d={id:uid(),trial:true,folder:true,name:"Trial class",ink:{},zoom:1,pos:[0,0]};S.docs.push(d)}
   if(!f)S.docs.splice(S.docs.indexOf(d)+1,0,{id:uid(),feedback:true,name:"Feedback",ink:{},zoom:1,pos:[0,0]});
-  visit(d.id);save();sync()}
+  S.who="kids";visit(d.id);save();sync()}
 // The title and the level come from the file name: "(Beginner) I-Fal Adult's Trial Class Lesson_ Travel.pdf" is Travel, Beginner.
 function label(file){const LEVEL=/\b(?:(?:pre|upper|lower|high|low)[- ]?)?(?:beginner|elementary|intermediate|advanced)\b|\b[ABC][12]\b/i;
   const n=file.replace(/\.pdf$/i,"").replace(/_/g," ").replace(/(\s*\(\d+\))+\s*$/,"").trim(),who=/\b(kid|teen|adult)/i.exec(n)?.[1],inside=LEVEL.exec((n.match(/\([^)]*\)/g)||[]).join(" "))?.[0];
@@ -482,7 +482,7 @@ listen(sheetSf);
 
 (async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,...Object.fromEntries(KEEP.map(k=>[k,setup?.[k]]))};if(old?.sheets?.length)S={...S,...old,hold:{...S.hold,...old.hold}};if(S.view!=="board")S.view="pdf";tidy().catch(()=>{})}catch{oops()}
   if(dead)return;
-  theme(S.theme);if(!LANGS.some(l=>l[0]===S.lang))S.lang=LANGS[0][0];if(!WHO.some(w=>w[0]===S.who))S.who="adults";words();layout();tabs();board();for(const e of["pd","bs"])ro.observe($(e));
+  theme(S.theme);if(!LANGS.some(l=>l[0]===S.lang))S.lang=LANGS[0][0];if(!WHO.some(w=>w[0]===S.who))S.who="kids";words();layout();tabs();board();for(const e of["pd","bs"])ro.observe($(e));
   document.fonts?.ready.then(()=>{if(!dead)paintAll()});
   if(S.cur&&doc())await openDoc(S.cur)})();
 const unmount=()=>{endText();dead=true;stop.abort();ro.disconnect();if(timer)flush();try{sessionStorage.removeItem(SID)}catch{/* private window */}unlock?.();clearTimeout(tt);clearTimeout(gone);clearTimeout(tipAt);clearTimeout(sharp);for(const f of frames.values()){f.seen?.disconnect();clearTimeout(f.wait)}job++;pdf?.destroy();root.replaceChildren()};
