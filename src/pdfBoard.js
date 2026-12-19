@@ -3,7 +3,7 @@
 // PDFs and writing are saved only in this browser (IndexedDB "sentenco-board"); nothing is uploaded,
 // except the trial class PDFs: those are kept in the owner's account (trialStore.js).
 
-import { LANGS, SLIDES, slide } from "./trialClass";
+import { folders, LANGS, SLIDES, slide, WHO } from "./trialClass";
 import { PLAYER_START } from "./playerWindow";
 
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
@@ -67,10 +67,9 @@ const HTML = `<header>
       <p>PDFs and writing stay on this computer.</p>
     </div>
     <div id="folder" hidden>
-      <h1>Choose your trial lesson</h1>
+      <div class="ftop"><h1>Choose your trial lesson</h1><div class="seg" id="who" role="group" aria-label="Who the lesson is for">${WHO.map(([k,n])=>`<button data-who="${k}">${n.replace("&","&amp;")}</button>`).join("")}</div></div>
       <div id="trials"></div>
-      <div class="langrow"><span>Translate to</span><div class="langs" role="group" aria-label="Translation language"></div></div>
-      <p id="tsave" aria-live="polite"></p>
+      <div class="ftop"><button id="tadd"><i aria-hidden="true">add</i>Add PDF</button><p id="tsave"><i aria-hidden="true">cloud_done</i><span aria-live="polite"></span></p><div class="langrow"><span>Translate to</span><div class="langs" role="group" aria-label="Translation language"></div></div></div>
     </div>
   </section>
   <section class="pane" id="bd" aria-label="Whiteboard">
@@ -99,13 +98,13 @@ const COLORS=[["Navy","#1B2A4A"],["Red","#E0362C"],["Blue","#2563EB"],["Green","
 const SIZES={pen:[2.5,5,10],mark:[16,26,42],text:[24,34,52]}, PAPERS=["","lines","dots"];
 // Everything that is saved. Drawings are measured in thousandths of the page width, so they fit any window size.
 let S={view:"pdf",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",theme:"coral",
-  hold:{lesson:"hand",pdf:"pen",board:"pen",feedback:"text"},lang:"he",tr:false,win:null,before:""};
+  hold:{lesson:"hand",pdf:"pen",board:"pen",feedback:"text"},lang:"he",who:"adults",tr:false,win:null,before:""};
 
 /* ---- saving in this browser ----
    Opening the board always starts clean. Only a refresh brings the work back, so an accident in class loses nothing.
    Each window saves under its own id (sid); what closed windows left behind is deleted the next time the board opens.
    The theme, the translation language and the window size for teaching are the teacher's choice, so they are remembered. */
-const SID="sentenco-board", KEEP=["theme","win","lang"];
+const SID="sentenco-board", KEEP=["theme","win","lang","who"];
 let sid="", again=false, unlock;
 try{sid=sessionStorage.getItem(SID)||"";again=!!sid&&performance.getEntriesByType("navigation")[0]?.type==="reload"}catch{/* private window: every opening starts clean */}
 if(!again)sid=uid();
@@ -254,18 +253,17 @@ const split=l=>(l||[]).map(t=>{const m=/^(Kids|Teens|Adults), (.+)$/.exec(t.leve
 const folder=async()=>split(await kv("readonly",s=>s.get("trial")));
 // Changes the list in one step, so two windows can't undo each other's changes.
 const relist=f=>kv("readwrite",s=>{const r=s.get("trial");r.onsuccess=()=>s.put(f(split(r.result)),"trial");return r});
-const SAVED={busy:"Saving your PDFs to your account…",ok:"Saved in your account. They open on any computer.",no:"Not in your account yet. They still open on this computer."};
-function showSaved(is){if(is!==undefined)saved=is;$("tsave").textContent=SAVED[saved]||""}
+const SAVED={ok:"Saved in your account",no:"Not in your account yet. They still open on this computer."};
+function showSaved(is){if(is!==undefined)saved=is;$("tsave").lastChild.textContent=SAVED[saved]||saved;$("tsave").firstChild.hidden=saved!=="ok"}
 // Brings this browser and the account in step: new PDFs go up, removed ones are deleted, and the rest is listed here.
 function sync(){const to=store;if(!to||dead)return;syncing??=(async()=>{const run=()=>syncNow(to);await(navigator.locks?navigator.locks.request("trial-sync",run):run())})()
     .catch(()=>{if(!dead)showSaved("no")}).finally(()=>{syncing=null;if(!dead&&store!==to)sync()});return syncing}
-async function syncNow(to){let l=await folder(),failed=false;const there=await to.list(),has=new Set(there.map(t=>t.id)),news=l.filter(t=>!t.up&&!t.gone);
-  if(news.some(t=>!has.has(t.id)))showSaved("busy");
-  for(const t of news){if(dead)return;try{if(!has.has(t.id)){const file=await kv("readonly",s=>s.get("trial/"+t.id));if(!file)continue;await to.add(t,file);has.add(t.id);there.push(t)}await relist(l=>l.map(x=>x.id===t.id?{...x,up:true}:x))}catch{failed=true}}
+async function syncNow(to){let l=await folder(),big="",n=0;const failed=[],there=await to.list(),has=new Set(there.map(t=>t.id)),news=l.filter(t=>!t.up&&!t.gone);
+  for(const t of news){if(dead)return;try{if(!has.has(t.id)){showSaved(`Saving to your account, ${++n} of ${news.length}…`);const file=await kv("readonly",s=>s.get("trial/"+t.id));if(!file)continue;await to.add(t,file);has.add(t.id);there.push(t)}await relist(l=>l.map(x=>x.id===t.id?{...x,up:true}:x))}catch(e){failed.push(t);if(/maximum allowed size|too large/i.test(e?.message))big=t.name}}
   // A PDF that was replaced is only deleted once the new one is safe in the account.
-  if(!failed)for(const t of l.filter(t=>t.gone&&Date.now()-t.gone>=UNDO)){const now=(await folder()).find(x=>x.id===t.id);if(!now?.gone)continue;if(has.has(t.id))await to.remove(there.find(x=>x.id===t.id));has.delete(t.id);await relist(l=>l.filter(x=>x.id!==t.id))}
+  for(const t of l.filter(t=>t.gone&&Date.now()-t.gone>=UNDO&&!failed.some(f=>f.name===t.name))){const now=(await folder()).find(x=>x.id===t.id);if(!now?.gone)continue;if(has.has(t.id))await to.remove(there.find(x=>x.id===t.id));has.delete(t.id);await relist(l=>l.filter(x=>x.id!==t.id))}
   await relist(l=>{const here=new Set(l.map(t=>t.id));return[...l.filter(t=>!t.up||has.has(t.id)),...there.filter(t=>has.has(t.id)&&!here.has(t.id)).map(t=>({...t,up:true}))]});
-  l=(await folder()).filter(t=>!t.gone);if(dead)return;showSaved(failed?"no":l.length?"ok":"");if(!$("folder").hidden)showFolder()}
+  l=(await folder()).filter(t=>!t.gone);if(dead)return;showSaved(big?`${big} is too big for your account. Add a lighter copy.`:failed.length?"no":l.length?"ok":"");if(!$("folder").hidden)showFolder()}
 function openTrial(){let d=S.docs.find(x=>x.trial);const f=S.docs.find(x=>x.feedback);
   if(!d){d={id:uid(),trial:true,folder:true,name:"Trial class",ink:{},zoom:1,pos:[0,0]};S.docs.push(d)}
   if(!f)S.docs.splice(S.docs.indexOf(d)+1,0,{id:uid(),feedback:true,name:"Feedback",ink:{},zoom:1,pos:[0,0]});
@@ -276,16 +274,23 @@ function label(file){const LEVEL=/\b(?:(?:pre|upper|lower|high|low)[- ]?)?(?:beg
   let t=n.replace(/\([^)]*\)/g," ").replace(/\bI-?Fal\b/gi," ").replace(/(?:\b(?:kid|teen|adult)(?:['’]?s)?['’]?\s+)?\btrial (?:class|lesson)(?: lesson)?\b/gi," ");
   const level=inside||LEVEL.exec(t)?.[0]||"";if(!inside&&level)t=t.replace(level," ");
   t=t.replace(/\s+/g," ").replace(/^[\s,:-]+|[\s,:-]+$/g,"");return{name:t||n,level:level&&level[0].toUpperCase()+level.slice(1),who:who?who[0].toUpperCase()+who.slice(1).toLowerCase()+"s":""}}
-async function addTrial(files){let n=0;for(const f of files){if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast("Please choose a PDF file.");continue}
+async function addTrial(files){let n=0;const who=new Set();for(const f of files){if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast("Please choose a PDF file.");continue}
     const t={id:uid(),...label(f.name)},same=x=>!x.gone&&x.name===t.name&&x.level===t.level&&(x.who||"")===t.who;
-    try{const file=new Blob([f],{type:"application/pdf"});await kv("readwrite",s=>s.put(file,"trial/"+t.id));await relist(l=>{const i=l.findIndex(same);return i<0?[...l,t]:[...l.with(i,t),{...l[i],gone:1}]});n++}catch{toast(`${t.name} couldn't be saved. This browser may be out of space.`)}}
-  if(n)navigator.storage?.persist?.().catch(()=>{});if(!dead){showFolder();if(n)(syncing||Promise.resolve()).then(sync)}}
+    try{const file=new Blob([f],{type:"application/pdf"});await kv("readwrite",s=>s.put(file,"trial/"+t.id));await relist(l=>{const i=l.findIndex(same);return i<0?[...l,t]:[...l.with(i,t),{...l[i],gone:1}]});n++;who.add(t.who==="Adults"?"adults":t.who?"kids":S.who)}catch{toast(`${t.name} couldn't be saved. This browser may be out of space.`)}}
+  if(n)navigator.storage?.persist?.().catch(()=>{});if(!dead){if(who.size===1){S.who=[...who][0];save()}showFolder();if(n)(syncing||Promise.resolve()).then(sync)}}
 async function showFolder(){const l=(await folder().catch(()=>[])).filter(t=>!t.gone);if(dead)return;showSaved();
-  const btn=(cls,icon,name,small,go)=>{const b=document.createElement("button"),i=document.createElement("i"),t=document.createElement("b"),s=document.createElement("small");b.className=cls;i.ariaHidden="true";i.textContent=icon;t.textContent=name;s.textContent=small;b.append(i,t,s);b.onclick=go;return b};
-  $("trials").replaceChildren(...l.map(t=>{const w=document.createElement("div"),x=document.createElement("button");w.className="slot";x.className="x";x.title="Remove from the folder";x.setAttribute("aria-label",`Remove ${t.name}`);x.innerHTML='<i aria-hidden="true">close</i>';
-    // The file itself is only deleted the next time the player opens, so Undo can bring it back.
-    x.onclick=async()=>{const set=at=>relist(l=>l.map(y=>{if(y.id!==t.id)return y;const z={...y};delete z.gone;return at?{...z,gone:at}:z})).then(showFolder,oops);await set(Date.now());toast(`Removed ${t.name}`,"Undo",()=>set(0));clearTimeout(gone);gone=setTimeout(sync,UNDO+500)};
-    w.append(btn("card","description",t.name,t.level,()=>pickTrial(t)),x);return w}),btn("card plus","add",l.length?"Add PDF":"Add your PDFs",l.length?"":"You only do this once",()=>$("tfile").click()))}
+  for(const b of $("who").children)b.setAttribute("aria-pressed",b.dataset.who===S.who);
+  const el=(tag,cls,text="")=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
+  $("trials").replaceChildren(...folders(l,S.who).map(f=>{const box=el("section","lvl"),pics=el("div","pics"),front=el("div","front");
+    pics.append(...f.pics.map(src=>{const p=new Image();p.alt="";p.draggable=false;p.src=src;return p}));front.append(el("h2","",f.name));
+    front.append(...f.list.map(t=>{const w=el("div","slot"),b=el("button","go"),x=el("button","x");b.append(el("b","",t.name));if(t.level!==f.name)b.append(el("small","",t.level));b.onclick=()=>pickTrial(t);
+      x.title="Remove from the folder";x.setAttribute("aria-label",`Remove ${t.name}`);x.innerHTML='<i aria-hidden="true">close</i>';
+      // The file itself is only deleted a little later, so Undo can bring it back.
+      x.onclick=async()=>{const set=at=>relist(l=>l.map(y=>{if(y.id!==t.id)return y;const z={...y};delete z.gone;return at?{...z,gone:at}:z})).then(showFolder,oops);await set(Date.now());toast(`Removed ${t.name}`,"Undo",()=>set(0));clearTimeout(gone);gone=setTimeout(sync,UNDO+500)};
+      w.append(b,x);return w}));
+    if(!f.list.length)front.append(el("p","none","No lessons yet"));box.append(pics,front);return box}))}
+for(const b of $("who").children)b.onclick=()=>{S.who=b.dataset.who;showFolder();save()};
+$("tadd").onclick=()=>$("tfile").click();
 async function pickTrial(t){const d=doc(),me=++pickAt;if(!d?.folder)return;let buf;try{let file=await kv("readonly",s=>s.get("trial/"+t.id));
       if(!file&&store){toast(`Getting ${t.name} from your account…`);file=await store.open(t);await kv("readwrite",s=>s.put(file,"trial/"+t.id)).catch(()=>{});$("toast").hidden=true}buf=await file.arrayBuffer()}
     catch{return toast(t.up?`${t.name} couldn't be opened. Check your internet and try again.`:`${t.name} couldn't be opened. Add the PDF again.`)}
@@ -475,9 +480,9 @@ window.addEventListener("keydown",e=>{const cmd=e.metaKey||e.ctrlKey;if(/INPUT|T
   const m={arrowright:1,pagedown:1,arrowleft:-1,pageup:-1}[k];if(m){e.preventDefault();if(S.view==="board")goSheet(S.sheet+m);else if(pages.length)goPage(pg()+m)}},{signal});
 listen(sheetSf);
 
-(async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,theme:setup?.theme,win:setup?.win,lang:setup?.lang};if(old?.sheets?.length)S={...S,...old,hold:{...S.hold,...old.hold}};if(S.view!=="board")S.view="pdf";tidy().catch(()=>{})}catch{oops()}
+(async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,...Object.fromEntries(KEEP.map(k=>[k,setup?.[k]]))};if(old?.sheets?.length)S={...S,...old,hold:{...S.hold,...old.hold}};if(S.view!=="board")S.view="pdf";tidy().catch(()=>{})}catch{oops()}
   if(dead)return;
-  theme(S.theme);if(!LANGS.some(l=>l[0]===S.lang))S.lang=LANGS[0][0];words();layout();tabs();board();for(const e of["pd","bs"])ro.observe($(e));
+  theme(S.theme);if(!LANGS.some(l=>l[0]===S.lang))S.lang=LANGS[0][0];if(!WHO.some(w=>w[0]===S.who))S.who="adults";words();layout();tabs();board();for(const e of["pd","bs"])ro.observe($(e));
   document.fonts?.ready.then(()=>{if(!dead)paintAll()});
   if(S.cur&&doc())await openDoc(S.cur)})();
 const unmount=()=>{endText();dead=true;stop.abort();ro.disconnect();if(timer)flush();try{sessionStorage.removeItem(SID)}catch{/* private window */}unlock?.();clearTimeout(tt);clearTimeout(gone);clearTimeout(tipAt);clearTimeout(sharp);for(const f of frames.values()){f.seen?.disconnect();clearTimeout(f.wait)}job++;pdf?.destroy();root.replaceChildren()};
