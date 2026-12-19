@@ -2,6 +2,8 @@
 // Plain JavaScript on purpose: it draws on canvases and keeps lesson frames alive between tabs. PdfBoard.jsx mounts it.
 // PDFs and writing are saved only in this browser (IndexedDB "sentenco-board"); nothing is uploaded.
 
+import { AFTER, BEFORE, CENTERED, LANGS, PLAN, SLIDES, slide } from "./trialClass";
+
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
 let lib;
 // The PDF reader is loaded only when the first PDF is opened.
@@ -17,6 +19,7 @@ function pdfLib() {
   }));
 }
 
+const mins = (m) => String(m).padStart(2, "0") + ":00";
 const THEMES = ["coral", "navy", "sky", "sage", "rose"];
 const HTML = `<header>
   <img id="logo" src="/logo-sentenco.png" alt="Sentenco">
@@ -24,6 +27,7 @@ const HTML = `<header>
   <div id="tabs"></div>
   <button id="plus" title="New tab" aria-label="New tab"><i aria-hidden="true">add</i></button>
   <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
+  <input id="tfile" type="file" accept="application/pdf,.pdf" multiple hidden>
 </header>
 <div id="bars">
   <div class="bar" id="lbar" hidden>
@@ -33,8 +37,10 @@ const HTML = `<header>
     <button id="lclear" title="Clear my writing on this slide" aria-label="Clear my writing on this slide"><i aria-hidden="true">delete_sweep</i></button>
   </div>
   <div class="bar" id="pbar" hidden>
+    <button id="pback" title="Choose another trial lesson" aria-label="Choose another trial lesson"><i aria-hidden="true">apps</i></button>
     <button id="pprev" title="Previous page" aria-label="Previous page"><i aria-hidden="true">chevron_left</i></button><button id="pnext" title="Next page" aria-label="Next page"><i aria-hidden="true">chevron_right</i></button>
-    <label class="field"><i aria-hidden="true">description</i><b id="pname"></b><input id="pnum" inputmode="numeric" aria-label="Page number"><span id="ptot"></span></label>
+    <label class="field"><i aria-hidden="true" id="picon">description</i><b id="pname"></b><input id="pnum" inputmode="numeric" aria-label="Page number"><span id="ptot"></span></label>
+    <div class="langs" role="group" aria-label="Language"></div>
     <button id="zout" title="Zoom out" aria-label="Zoom out"><i aria-hidden="true">remove</i></button><button id="zfit" title="Show the whole page">100%</button><button id="zin" title="Zoom in" aria-label="Zoom in"><i aria-hidden="true">add</i></button>
     <button id="pclear" title="Clear my writing on this page" aria-label="Clear my writing on this page"><i aria-hidden="true">delete_sweep</i></button>
   </div>
@@ -44,6 +50,12 @@ const HTML = `<header>
     <button id="snew" title="New board" aria-label="New board"><i aria-hidden="true">note_add</i></button><button id="paper" title="Plain, lines or dots" aria-label="Plain, lines or dots"><i aria-hidden="true">grid_on</i></button><button id="sclear" title="Clear this board" aria-label="Clear this board"><i aria-hidden="true">delete_sweep</i></button><button id="sdel" title="Delete this board" aria-label="Delete this board"><i aria-hidden="true">delete</i></button>
   </div>
 </div>
+<div id="plan" role="group" aria-label="Trial class time" hidden>
+  <button id="tgo"><i aria-hidden="true">play_arrow</i><b></b></button>
+  <div id="steps">${PLAN.map((p,i)=>`<button data-step="${i}"><b>${p.name}</b><small>${mins(p.from)} to ${mins(p.to)}</small></button>`).join("")}</div>
+  <button id="tzero" title="Start the time again" aria-label="Start the time again"><i aria-hidden="true">replay</i></button><button id="tend" title="Hide the time" aria-label="Hide the time"><i aria-hidden="true">close</i></button>
+</div>
+<div id="todo" role="dialog" aria-label="What to do" hidden><h3></h3><ul></ul><button></button></div>
 <main id="stage">
   <section class="pane" id="pd" aria-label="Page">
     <div class="scroll" id="ps"><div id="pages"></div></div>
@@ -55,8 +67,15 @@ const HTML = `<header>
         <button class="card" id="lessons2"><i aria-hidden="true">school</i><b>Sentenco lesson</b><small>Pick from your lessons</small></button>
         <button class="card" id="open2"><i aria-hidden="true">description</i><b>PDF</b><small>Open it or drop it here</small></button>
         <button class="card" id="addTr"><i aria-hidden="true">translate</i><b>Google Translate</b><small>Opens in a small window</small></button>
+        <button class="card" id="trial" hidden><i aria-hidden="true">co_present</i><b>Trial class</b><small>Lesson, time and feedback</small></button>
       </div>
       <p>PDFs and writing stay on this computer.</p>
+    </div>
+    <div id="folder" hidden>
+      <h1>Choose your trial lesson</h1>
+      <div id="trials"></div>
+      <div class="langrow"><span>Feedback in</span><div class="langs" role="group" aria-label="Feedback language"></div></div>
+      <p>${BEFORE}</p>
     </div>
   </section>
   <section class="pane" id="bd" aria-label="Whiteboard">
@@ -76,7 +95,7 @@ const HTML = `<header>
 <div id="tip" aria-hidden="true" hidden></div>
 <div id="toast" role="status" hidden><span></span><button></button></div>`;
 
-export function mountPdfBoard(root, { onHome }) {
+export function mountPdfBoard(root, { onHome, trial = false }) {
 const stop=new AbortController(), signal=stop.signal;
 root.innerHTML=HTML;
 const $=i=>root.querySelector("#"+i), all=q=>root.querySelectorAll(q), U=1000, AIR=28, uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -85,7 +104,7 @@ const COLORS=[["Navy","#1B2A4A"],["Red","#E0362C"],["Blue","#2563EB"],["Green","
 const SIZES={pen:[2.5,5,10],mark:[16,26,42],text:[24,34,52]}, PAPERS=["","lines","dots"];
 // Everything that is saved. Drawings are measured in thousandths of the page width, so they fit any window size.
 let S={view:"pdf",tool:"pen",color:{pen:"#1B2A4A",mark:"#FFD400",text:"#1B2A4A"},size:{pen:1,mark:1,text:1},docs:[],cur:"",sheets:[{id:uid(),items:[]}],sheet:0,paper:"",theme:"coral",
-  hold:{lesson:"hand",pdf:"pen",board:"pen"}};
+  hold:{lesson:"hand",pdf:"pen",board:"pen",feedback:"text"},lang:"en",trial:null};
 
 /* ---- saving in this browser ----
    Opening the board always starts clean. Only a refresh brings the work back, so an accident in class loses nothing.
@@ -97,8 +116,9 @@ try{sid=sessionStorage.getItem(SID)||"";again=!!sid&&performance.getEntriesByTyp
 if(!again)sid=uid();
 try{sessionStorage.setItem(SID,sid)}catch{/* private window */}
 navigator.locks?.request("board:"+sid,()=>new Promise(ok=>unlock=ok));
-async function tidy(){const open=new Set([sid]);for(const l of(await navigator.locks?.query())?.held||[])if(l.name.startsWith("board:"))open.add(l.name.slice(6));
-  const old=(await kv("readonly",s=>s.getAllKeys())).filter(k=>k!=="setup"&&!open.has(k.split("/")[0]));if(old.length)await kv("readwrite",s=>{for(const k of old)s.delete(k);return s.count()})}
+async function tidy(){const open=new Set([sid,"trial"]);for(const l of(await navigator.locks?.query())?.held||[])if(l.name.startsWith("board:"))open.add(l.name.slice(6));
+  const old=(await kv("readonly",s=>s.getAllKeys())).filter(k=>k!=="setup"&&!open.has(k.split("/")[0]));const mine=new Set((await folder()).map(t=>"trial/"+t.id));old.push(...(await kv("readonly",s=>s.getAllKeys())).filter(k=>k.startsWith("trial/")&&!mine.has(k)));
+  if(old.length)await kv("readwrite",s=>{for(const k of old)s.delete(k);return s.count()})}
 let dead=false, dbp, warned=false, timer=0;
 const db=()=>dbp??=new Promise((ok,no)=>{const r=indexedDB.open("sentenco-board",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const kv=async(mode,f)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction("kv",mode),r=f(t.objectStore("kv"));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
@@ -110,7 +130,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden&&timer)flus
 window.addEventListener("pagehide",()=>{if(timer)flush()},{signal});
 
 let tt;
-function toast(msg,act,fn){const t=$("toast"),[s,b]=t.children;s.textContent=msg;b.textContent=act||"OK";b.onclick=()=>{t.hidden=true;fn?.()};t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,7000)}
+function toast(msg,act,fn,ms=7000){const t=$("toast"),[s,b]=t.children;s.textContent=msg;b.textContent=act||"OK";b.onclick=()=>{t.hidden=true;fn?.()};t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,ms)}
 
 /* ---- drawing ---- */
 const paths=new WeakMap(), font=s=>`500 ${s}px Figtree, system-ui, sans-serif`, meas=document.createElement("canvas").getContext("2d");
@@ -122,7 +142,9 @@ function box(it){meas.font=font(it.s);const l=it.t.split("\n");return[it.x,it.y,
 const sheetSf={el:$("sheet"),ink:$("sheet").firstElementChild,where:()=>({sheet:S.sheets[S.sheet].id})};
 let pages=[];
 const doc=()=>S.docs.find(d=>d.id===S.cur);
-function items(w){return w.sheet?S.sheets.find(s=>s.id===w.sheet)?.items||[]:S.docs.find(d=>d.id===w.doc)?.ink[w.page]||[]}
+// An empty page always gives the same empty list, so "did anything change?" is answered correctly on the first click.
+const NONE=Object.freeze([]);
+function items(w){return(w.sheet?S.sheets.find(s=>s.id===w.sheet)?.items:S.docs.find(d=>d.id===w.doc)?.ink[w.page])||NONE}
 function setItems(w,v){if(w.sheet){const s=S.sheets.find(x=>x.id===w.sheet);if(s)s.items=v}else{const d=S.docs.find(x=>x.id===w.doc);if(d)d.ink[w.page]=v}}
 function paint(sf,live){const W=sf.el.clientWidth,H=sf.el.clientHeight,c=sf.ink;if(!W||sf.away)return;
   const r=Math.min(DPR(),4096/W,8192/H),w=Math.round(W*r),h=Math.round(H*r);if(c.width!==w||c.height!==h){c.width=w;c.height=h}
@@ -184,14 +206,14 @@ function endText(){if(!editing)return;const{sf,w,it,a,x,y,s,c}=editing,t=a.value
 
 /* ---- PDF ---- */
 let pdf=null, job=0;
-const size=p=>{const s=$("ps");p.w=Math.max(80,Math.floor(Math.min(s.offsetWidth-AIR,(s.offsetHeight-AIR)/p.ratio)*doc().zoom));p.el.style.width=p.w+"px";p.el.style.height=Math.floor(p.w*p.ratio)+"px"};
+const size=p=>{const s=$("ps");p.w=Math.max(80,Math.floor(Math.min(s.offsetWidth-AIR,(s.offsetHeight-AIR)/p.ratio)*doc().zoom));p.el.style.width=p.w+"px";p.el.style.height=Math.floor(p.w*p.ratio)+"px";p.el.style.setProperty("--w",p.w+"px")};
 async function draw(p){if(p.away||!p.page)return;const W=p.w;if(!W||p.done===W)return;p.task?.cancel();
   const v1=p.page.getViewport({scale:1}),r=Math.min(DPR(),5000/W,5000/(W*p.ratio)),v=p.page.getViewport({scale:W*r/v1.width}),c=document.createElement("canvas");
   c.width=Math.round(v.width);c.height=Math.round(v.height);const t=p.task=p.page.render({canvasContext:c.getContext("2d"),viewport:v});
   try{await t.promise;if(p.task!==t)return;p.task=null;p.done=W;p.pic?.remove();p.pic=c;p.el.prepend(c)}catch(e){if(e?.name!=="RenderingCancelledException")console.error(e)}}
 function drop(p){p.away=true;p.task?.cancel();p.task=null;p.done=0;p.pic?.remove();p.pic=null;p.ink.width=p.ink.height=1}
 async function openDoc(id){endText();const me=++job;pages.forEach(drop);pages=[];$("pages").replaceChildren();const old=pdf;pdf=null;old?.destroy();
-  S.cur=id;save();tabs();const d=doc();$("ptot").textContent="";showLesson();if(!d||d.lesson)return;
+  S.cur=id;save();tabs();const d=doc();$("ptot").textContent="";showLesson();if(!d||d.lesson||d.folder)return;if(d.feedback)return feedback(d);
   let buf=fresh.get(id);
   try{buf??=await kv("readonly",s=>s.get(sid+"/pdf:"+id));if(!buf)throw Error("missing");
     const LIB=await pdfLib();const got=await LIB.getDocument({data:new Uint8Array(buf.slice(0)),isEvalSupported:false}).promise;if(me!==job)return got.destroy();
@@ -210,7 +232,7 @@ async function visit(id){if(S.view==="board")setView("pdf");if(S.cur!==id)await 
 function closeDoc(id){if(S.docs.find(d=>d.id===id)?.lesson)return closeLesson(id);const i=S.docs.findIndex(d=>d.id===id),d=S.docs[i],kept=fresh.get(id);
   (kept?Promise.resolve(kept):kv("readonly",s=>s.get(sid+"/pdf:"+id)).catch(()=>null)).then(buf=>{
     S.docs.splice(S.docs.indexOf(d),1);del(sid+"/pdf:"+id);fresh.delete(id);save();if(S.cur===id)openDoc((S.docs[i]||S.docs[i-1])?.id||"");else tabs();
-    toast(`Closed ${d.name}`,"Undo",()=>{if(!buf)return;fresh.set(id,buf);put(sid+"/pdf:"+id,buf);S.docs.splice(i,0,d);visit(id)})})}
+    toast(`Closed ${d.name}`,"Undo",()=>{if(buf){fresh.set(id,buf);put(sid+"/pdf:"+id,buf)}else if(!d.folder&&!d.feedback)return;S.docs.splice(i,0,d);visit(id)})})}
 // One page at a time. The pages before and after are drawn ahead, so turning is instant.
 const pg=()=>clamp(doc()?.pos[0]||0,0,Math.max(0,pages.length-1)), onScreen=i=>i===pg();
 function show(){if(!pages.length)return;const n=pg();pages.forEach((p,i)=>{p.el.hidden=i!==n;if(Math.abs(i-n)>1){if(!p.away)drop(p)}else{p.away=false;size(p)}});
@@ -222,8 +244,61 @@ function fitPdf(){if(doc()?.lesson)return fitLesson();if(!doc()||!pages.length)r
   for(const p of pages)if(!p.away)size(p);s.scrollLeft=x*s.scrollWidth-s.clientWidth/2;s.scrollTop=y*s.scrollHeight-s.clientHeight/2;paint(pages[pg()]);where();clearTimeout(sharp);sharp=setTimeout(()=>{if(!dead)show()},120)}
 function zoom(z){const d=doc();if(!d)return;d.zoom=clamp(Math.round(z*100)/100,.5,5);fitPdf();save()}
 // The move tool drags a zoomed page around.
-for(const id of["ps","bs","ls"])$(id).addEventListener("pointerdown",e=>{if(S.tool!=="hand"||e.button||e.pointerType==="touch")return;const s=$(id),x=e.clientX+s.scrollLeft,y=e.clientY+s.scrollTop;try{s.setPointerCapture(e.pointerId)}catch{/* not available in this browser */}
+for(const id of["ps","bs","ls"])$(id).addEventListener("pointerdown",e=>{if(S.tool!=="hand"||e.button||e.pointerType==="touch"||e.target.closest("button"))return;const s=$(id),x=e.clientX+s.scrollLeft,y=e.clientY+s.scrollTop;try{s.setPointerCapture(e.pointerId)}catch{/* not available in this browser */}
   s.onpointermove=m=>{s.scrollLeft=x-m.clientX;s.scrollTop=y-m.clientY};s.onpointerup=s.onpointercancel=()=>{s.onpointermove=null}});
+
+/* ---- trial class ----
+   Only for the site owner. One click opens two tabs next to the board: the folder of trial PDFs and the Feedback slides.
+   The PDFs are added once and stay in this browser under "trial/", so they are there every time. */
+const folder=async()=>await kv("readonly",s=>s.get("trial"))||[];
+function openTrial(){let d=S.docs.find(x=>x.trial);const f=S.docs.find(x=>x.feedback);
+  if(!d){d={id:uid(),trial:true,folder:true,name:"Trial class",ink:{},zoom:1,pos:[0,0]};S.docs.push(d)}
+  if(!f)S.docs.splice(S.docs.indexOf(d)+1,0,{id:uid(),feedback:true,name:"Feedback",ink:{},zoom:1,pos:[0,0]});
+  S.trial??={at:0,ran:0,said:0};visit(d.id);time();save()}
+// "Greetings (Adults, Pre-Beginner).pdf" and I-Fal's own file names both become a title and a level.
+function label(file){const n=file.replace(/\.pdf$/i,"").trim(),a=/^\((.+?)\) I-Fal (\w+)'s Trial Class Lesson_? *(.+?)(?: ?\(\d+\))?$/i.exec(n),b=/^(.+?) \((.+)\)$/.exec(n);
+  return a?{name:a[3].trim(),level:a[2]+"s, "+a[1]}:b?{name:b[1],level:b[2]}:{name:n,level:""}}
+async function addTrial(files){const l=await folder();let n=0;for(const f of files){if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast("Please choose a PDF file.");continue}
+    const t={id:uid(),...label(f.name)},i=l.findIndex(x=>x.name===t.name&&x.level===t.level),next=i<0?[...l,t]:l.with(i,t);
+    try{const file=new Blob([f],{type:"application/pdf"});await kv("readwrite",s=>{s.put(file,"trial/"+t.id);return s.put(next,"trial")});l.splice(0,l.length,...next);n++}catch{toast(`${t.name} couldn't be saved. This browser may be out of space.`)}}
+  if(n)navigator.storage?.persist?.().catch(()=>{});if(!dead)showFolder()}
+async function showFolder(){const l=await folder().catch(()=>[]);if(dead)return;
+  const btn=(cls,icon,name,small,go)=>{const b=document.createElement("button"),i=document.createElement("i"),t=document.createElement("b"),s=document.createElement("small");b.className=cls;i.ariaHidden="true";i.textContent=icon;t.textContent=name;s.textContent=small;b.append(i,t,s);b.onclick=go;return b};
+  $("trials").replaceChildren(...l.map(t=>{const w=document.createElement("div"),x=document.createElement("button");w.className="slot";x.className="x";x.title="Remove from the folder";x.setAttribute("aria-label",`Remove ${t.name}`);x.innerHTML='<i aria-hidden="true">close</i>';
+    // The file itself is only deleted the next time the player opens, so Undo can bring it back.
+    x.onclick=async()=>{const was=await folder(),set=v=>kv("readwrite",s=>s.put(v,"trial")).then(showFolder,oops);await set(was.filter(y=>y.id!==t.id));toast(`Removed ${t.name}`,"Undo",()=>set(was))};
+    w.append(btn("card","description",t.name,t.level,()=>pickTrial(t)),x);return w}),btn("card plus","add",l.length?"Add PDF":"Add your PDFs",l.length?"":"You only do this once",()=>$("tfile").click()))}
+async function pickTrial(t){const d=doc();if(!d?.folder)return;let buf;try{buf=await(await kv("readonly",s=>s.get("trial/"+t.id))).arrayBuffer()}catch{return toast(`${t.name} couldn't be opened. Add the PDF again.`)}
+  if(dead||doc()!==d)return;fresh.set(d.id,buf);put(sid+"/pdf:"+d.id,buf);if(d.pick!==t.id){d.ink={};d.pos=[0,0];d.zoom=1;d.pick=t.id}d.name=t.name;d.folder=false;await openDoc(d.id)}
+function backToFolder(){const d=doc();d.folder=true;d.name="Trial class";openDoc(d.id)}
+/* the Feedback slides */
+function feedback(d){pages=Array.from({length:SLIDES},(_,i)=>{const el=document.createElement("div"),s=document.createElement("div"),ink=document.createElement("canvas");el.className="sf";ink.className="ink";el.append(s,ink);
+    const p={el,ink,slide:s,ratio:9/16,away:true,where:()=>({doc:d.id,page:i})};listen(p);size(p);return p});
+  words();$("pages").replaceChildren(...pages.map(p=>p.el));show()}
+function words(){const d=doc();for(const b of all("[data-lang]"))b.setAttribute("aria-pressed",b.dataset.lang===S.lang);
+  if(d?.feedback)pages.forEach((p,i)=>{p.slide.className="slide"+(CENTERED.includes(i)?" mids":"");p.slide.lang=S.lang;p.slide.dir=S.lang==="he"?"rtl":"ltr";p.slide.innerHTML=slide(i,S.lang,d.rate)})}
+$("pages").addEventListener("click",e=>{const b=e.target.closest("[data-rate]"),d=doc();if(!b||!d?.feedback)return;const n=+b.dataset.rate;d.rate=d.rate===n?0:n;for(const x of all("[data-rate]"))x.setAttribute("aria-pressed",+x.dataset.rate===d.rate);save()});
+async function openFeedback(n){let f=S.docs.find(x=>x.feedback);if(!f){f={id:uid(),feedback:true,name:"Feedback",ink:{},zoom:1,pos:[0,0]};S.docs.push(f)}
+  if(n!=null)f.pos=[n,0];if(S.cur===f.id){setView("pdf");show()}else await visit(f.id)}
+/* the 20 minutes: the step you are in is filled, and each new step shows a reminder */
+let clock=0;
+const ran=()=>S.trial.ran+(S.trial.at?Date.now()-S.trial.at:0), stepAt=ms=>{const i=PLAN.findIndex(p=>ms<p.to*60000);return i<0?PLAN.length:i};
+const goStep=p=>p.open==="lesson"?(()=>{const d=S.docs.find(x=>x.trial);if(d)visit(d.id);else openTrial()})():openFeedback(p.open);
+function time(){clearTimeout(clock);const t=S.trial;$("plan").hidden=!t;if(!t){$("todo").hidden=true;return}
+  const ms=ran(),on=t.at>0,begun=ms>0||on,n=stepAt(ms),sec=Math.floor(ms/1000),g=$("tgo");
+  g.children[0].textContent=on?"pause":"play_arrow";g.children[1].textContent=begun?String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0"):"Start";
+  const nm=on?"Pause the time":begun?"Go on":"Start the 20 minutes";if(g.ariaLabel!==nm){g.ariaLabel=nm;g.title=nm;delete g.dataset.tip}g.classList.toggle("late",n===PLAN.length);$("tzero").disabled=!begun;
+  [...$("steps").children].forEach((b,i)=>{const p=PLAN[i];b.classList.toggle("now",begun?i===Math.min(n,PLAN.length-1):i===0);b.classList.toggle("past",begun&&i<n);b.style.setProperty("--p",clamp((ms/60000-p.from)/(p.to-p.from),0,1)*100+"%")});
+  if(on&&n>t.said){t.said=n;save();const p=PLAN[n]||AFTER;toast(`${mins(p.from??PLAN.at(-1).to)}  ${p.say}`,PLAN[n]?"Open":"What's next",()=>PLAN[n]?goStep(p):todo(n),15000)}
+  if(on)clock=setTimeout(time,1000-ms%1000+5)}
+function todo(i){const p=PLAN[i]||AFTER,t=$("todo"),[h,ul,b]=t.children,same=!t.hidden&&t.dataset.i===String(i);t.hidden=same;if(same)return;t.dataset.i=i;h.textContent=p.name;
+  ul.replaceChildren(...p.list.map(x=>{const l=document.createElement("li");l.textContent=x;return l}));b.hidden=p.open==null;b.textContent=p.open==="lesson"?"Open the lesson":"Open the slide";b.onclick=()=>{t.hidden=true;goStep(p)};
+  const a=($("steps").children[i]?.offsetWidth?$("steps").children[i]:$("tgo")).getBoundingClientRect();t.style.top=$("plan").getBoundingClientRect().bottom+4+"px";t.style.left=clamp(a.left,12,Math.max(12,innerWidth-t.offsetWidth-12))+"px"}
+function startStop(){const t=S.trial;if(t.at){t.ran=ran();t.at=0}else t.at=Date.now();time();save()}
+for(const b of all("[data-step]"))b.onclick=()=>todo(stepAt(ran())===PLAN.length&&+b.dataset.step===PLAN.length-1?PLAN.length:+b.dataset.step);
+for(const g of all(".langs")){g.innerHTML=LANGS.map(([k,n,s])=>`<button data-lang="${k}" aria-label="${n}"><span>${n}</span><em>${s}</em></button>`).join("");for(const b of g.children)b.onclick=()=>{endText();S.lang=b.dataset.lang;words();save()}}
+root.addEventListener("pointerdown",e=>{if(!e.target.closest("#todo,#steps,#toast"))$("todo").hidden=true},{signal});
+window.addEventListener("blur",()=>$("todo").hidden=true,{signal});
 
 /* ---- Sentenco lessons ----
    Sentenco itself opens inside the pane. A lesson that would open in its own window opens here instead, at the
@@ -297,12 +372,14 @@ function goSheet(i){endText();S.sheet=clamp(i,0,S.sheets.length-1);$("bs").scrol
 function newSheet(){endText();const s={id:uid(),items:[]},i=S.sheet+1;S.sheets.splice(i,0,s);goSheet(i);did({undo(){S.sheets=S.sheets.filter(x=>x!==s);S.sheet=i-1},redo(){S.sheets.splice(i,0,s);S.sheet=i}})}
 function delSheet(){endText();const i=S.sheet,s=S.sheets[i];S.sheets.splice(i,1);goSheet(Math.min(i,S.sheets.length-1));did({w:{sheet:s.id},undo(){S.sheets.splice(i,0,s)},redo(){S.sheets=S.sheets.filter(x=>x!==s);S.sheet=Math.max(0,i-1)}});toast("Board deleted","Undo",undo)}
 
+const kind=()=>{const d=doc();return S.view==="board"?"board":d?.lesson?"lesson":d?.feedback?"feedback":"pdf"};
 /* ---- layout ----
    One thing at a time: the start page, a lesson, a PDF or the board. Each has its own bar under the tabs.
    Every kind keeps its own tool. Lessons start with the pointer, so their buttons work; any other tool writes on them. */
-function layout(){const d=doc(),b=S.view==="board",start=!b&&(!d||picking(d));
-  S.tool=S.hold[b?"board":d?.lesson?"lesson":"pdf"];
-  $("pd").classList.toggle("off",b);$("bd").classList.toggle("off",!b);$("empty").hidden=b||!!d;
+function layout(){const d=doc(),b=S.view==="board",start=!b&&(!d||picking(d)||!!d.folder);
+  S.tool=S.hold[kind()];
+  $("pd").classList.toggle("off",b);$("bd").classList.toggle("off",!b);$("empty").hidden=b||!!d;$("folder").hidden=b||!d?.folder;if(!$("folder").hidden)showFolder();$("todo").hidden=true;
+  $("pback").hidden=!d?.trial;$("pbar").querySelector(".langs").hidden=!d?.feedback;$("picon").textContent=d?.feedback?"reviews":"description";
   $("bars").hidden=$("dock").hidden=start;$("bbar").hidden=!b;$("lbar").hidden=b||!d?.lesson;$("pbar").hidden=b||!d||!!d.lesson;tools()}
 function setView(v){if(S.view===v)return;endText();S.view=v;layout();tabs();save()}
 const ro=new ResizeObserver(l=>{for(const e of l)if(e.target===$("pd"))fitPdf();else{if(editing?.sf===sheetSf)endText();board()}});
@@ -318,10 +395,10 @@ function tools(){const k=S.tool,o=SIZES[k]?k:"pen",off=!SIZES[k];root.classList.
 function tabs(){const b=S.view==="board",make=(name,icon,on,go,close)=>{const t=document.createElement("div"),a=document.createElement("button"),n=document.createElement("span"),q=document.createElement("i");
     t.className="tab"+(on?" on":"");n.textContent=name;a.title=name;q.textContent=icon;q.ariaHidden="true";a.append(q,n);a.onclick=go;if(on)a.setAttribute("aria-current","page");t.append(a);
     if(close){const x=document.createElement("button"),i=document.createElement("i");i.textContent="close";i.ariaHidden="true";x.className="x";x.append(i);x.title="Close";x.setAttribute("aria-label","Close "+name);x.onclick=close;t.append(x)}return t};
-  const l=[make("Board","draw",b,()=>setView("board")),...S.docs.map(d=>make(d.name,d.lesson?"school":"description",!b&&d.id===S.cur,()=>visit(d.id),()=>closeDoc(d.id)))];l[0].classList.add("pin");
+  const l=[make("Board","draw",b,()=>setView("board")),...S.docs.map(d=>make(d.name,d.lesson?"school":d.folder?"folder_open":d.feedback?"reviews":"description",!b&&d.id===S.cur,()=>visit(d.id),()=>closeDoc(d.id)))];l[0].classList.add("pin");
   if(!doc())l.push(make("New tab","add_circle",!b,()=>visit(""),S.docs.length?()=>visit(S.docs.at(-1).id):null));
   $("tabs").replaceChildren(...l);$("lname").textContent=$("pname").textContent=doc()?.name||"";$("tabs").querySelector(".on")?.scrollIntoView({block:"nearest",inline:"nearest"})}
-const tool=t=>{endText();S.tool=S.hold[S.view==="board"?"board":doc()?.lesson?"lesson":"pdf"]=t;tools();save()};
+const tool=t=>{endText();S.tool=S.hold[kind()]=t;tools();save()};
 $("cols").innerHTML=COLORS.map(([n,c])=>`<button class="c" style="--c:${c}" title="${n}" aria-label="${n}"></button>`).join("");
 [...$("cols").children].forEach((b,i)=>b.onclick=()=>{endText();if(!SIZES[S.tool])tool("pen");S.color[S.tool]=COLORS[i][1];tools();save()});
 for(const b of all("[data-t]"))b.onclick=()=>tool(b.dataset.t);
@@ -345,17 +422,19 @@ function translate(){const w=480,h=Math.min(680,screen.availHeight-80),left=Math
   const t=window.open("https://translate.google.com/","sentencoTranslate",`width=${w},height=${h},left=${left},top=${window.screenY+90}`);if(t)t.focus();else toast("Your browser blocked the Google Translate window. Allow pop-ups for Sentenco, then try again.")}
 const on={undo,redo,pprev:()=>goPage(pg()-1),pnext:()=>goPage(pg()+1),zin:()=>zoom(doc().zoom*1.2),zout:()=>zoom(doc().zoom/1.2),zfit:()=>zoom(1),pclear:()=>clear({doc:S.cur,page:pg()}),
   sprev:()=>goSheet(S.sheet-1),snext:()=>goSheet(S.sheet+1),snew:newSheet,sdel:delSheet,sclear:()=>clear(sheetSf.where()),paper(){S.paper=PAPERS[(PAPERS.indexOf(S.paper)+1)%3];board();save()},
-  open2:()=>$("file").click(),lessons2:newLesson,addTr:translate,plus:()=>visit(""),home:onHome,size(){S.size[S.tool]=(S.size[S.tool]+1)%3;tools();save()},
+  open2:()=>$("file").click(),lessons2:newLesson,addTr:translate,plus:()=>visit(""),home:onHome,trial:openTrial,pback:backToFolder,tgo:startStop,tzero(){S.trial={at:S.trial.at&&Date.now(),ran:0,said:0};time();save()},tend(){S.trial=null;time();save()},size(){S.size[S.tool]=(S.size[S.tool]+1)%3;tools();save()},
   back:()=>pickLesson(doc()),lin:()=>zoomL(1.2),lout:()=>zoomL(1/1.2),lfit:()=>zoomL(0),lclear:()=>clear(frameOf(doc()).where())};
 for(const k in on)$(k).onclick=on[k];
 // The player has its own window. The home button is only for when it opened as a normal page.
 $("home").hidden=window.name==="sentencoPlayer";
+$("trial").hidden=!trial;$("cards").classList.toggle("four",trial);
+$("tfile").onchange=e=>{const f=[...e.target.files];e.target.value="";addTrial(f)};
 $("file").onchange=e=>{const f=[...e.target.files];e.target.value="";add(f)};
 $("pnum").onchange=e=>{const n=parseInt(e.target.value,10);e.target.blur();if(n)goPage(n-1);where()};
 $("snum").onchange=e=>{const n=parseInt(e.target.value,10);e.target.blur();if(n)goSheet(n-1);else board()};$("pnum").onfocus=$("snum").onfocus=e=>e.target.select();
 window.addEventListener("dragover",e=>{e.preventDefault();root.classList.add("drop")},{signal});
 window.addEventListener("dragleave",e=>{if(!e.relatedTarget)root.classList.remove("drop")},{signal});
-window.addEventListener("drop",e=>{e.preventDefault();root.classList.remove("drop");add([...e.dataTransfer.files])},{signal});
+window.addEventListener("drop",e=>{e.preventDefault();root.classList.remove("drop");const f=[...e.dataTransfer.files];if(S.view!=="board"&&doc()?.folder)addTrial(f);else add(f)},{signal});
 window.addEventListener("keydown",e=>{const cmd=e.metaKey||e.ctrlKey;if(/INPUT|TEXTAREA/.test(e.target.tagName))return;
   if(cmd&&e.key.toLowerCase()==="z"){e.preventDefault();return e.shiftKey?redo():undo()}
   if(cmd||e.altKey)return;const k=e.key.toLowerCase(),t={v:"hand",p:"pen",h:"mark",t:"text",e:"erase"}[k];
@@ -363,10 +442,10 @@ window.addEventListener("keydown",e=>{const cmd=e.metaKey||e.ctrlKey;if(/INPUT|T
   const m={arrowright:1,pagedown:1,arrowleft:-1,pageup:-1}[k];if(m){e.preventDefault();if(S.view==="board")goSheet(S.sheet+m);else if(pages.length)goPage(pg()+m)}},{signal});
 listen(sheetSf);
 
-(async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,theme:setup?.theme};if(old?.sheets?.length)S={...S,...old,hold:{...S.hold,...old.hold}};if(S.view!=="board")S.view="pdf";tidy().catch(()=>{})}catch{oops()}
+(async()=>{try{const setup=await kv("readonly",s=>s.get("setup")),old=again&&await kv("readonly",s=>s.get(sid+"/state"));S={...S,theme:setup?.theme};if(old?.sheets?.length)S={...S,...old,hold:{...S.hold,...old.hold}};if(S.view!=="board")S.view="pdf";if(!trial)S.trial=null;tidy().catch(()=>{})}catch{oops()}
   if(dead)return;
-  theme(S.theme);layout();tabs();board();for(const e of["pd","bs"])ro.observe($(e));
+  theme(S.theme);words();time();layout();tabs();board();for(const e of["pd","bs"])ro.observe($(e));
   document.fonts?.ready.then(()=>{if(!dead)paintAll()});
   if(S.cur&&doc())await openDoc(S.cur)})();
-return()=>{endText();dead=true;stop.abort();ro.disconnect();if(timer)flush();try{sessionStorage.removeItem(SID)}catch{/* private window */}unlock?.();clearTimeout(tt);clearTimeout(tipAt);clearTimeout(sharp);for(const f of frames.values()){f.seen?.disconnect();clearTimeout(f.wait)}job++;pdf?.destroy();root.replaceChildren()};
+return()=>{endText();dead=true;stop.abort();ro.disconnect();if(timer)flush();try{sessionStorage.removeItem(SID)}catch{/* private window */}unlock?.();clearTimeout(tt);clearTimeout(tipAt);clearTimeout(sharp);clearTimeout(clock);for(const f of frames.values()){f.seen?.disconnect();clearTimeout(f.wait)}job++;pdf?.destroy();root.replaceChildren()};
 }
