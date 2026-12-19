@@ -1,9 +1,9 @@
 // Styles for the Sentenco player (src/pdfBoard.js). Everything sits under .pb so it can't touch other pages.
 // The look: a small, calm browser. Tabs joined to one bar, nothing around the page, five themes.
 export const PDF_BOARD_CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Figtree:wght@500&family=Quicksand:wght@600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Figtree:wght@500&family=Quicksand:wght@600;700&family=Rubik:wght@500;700&display=swap');
 /* only the icons the player uses, in A to Z order; a new icon has to be added here too */
-@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=add,add_circle,apps,arrow_selector_tool,chevron_left,chevron_right,close,delete,delete_sweep,description,draw,edit,grid_on,home,ink_eraser,ink_highlighter,note_add,redo,remove,school,title,translate,undo&display=block');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=add,add_circle,apps,arrow_selector_tool,assignment,calendar_month,chevron_left,chevron_right,close,co_present,delete,delete_sweep,description,draw,edit,folder_open,forum,grid_on,home,ink_eraser,ink_highlighter,note_add,pause,play_arrow,redo,remove,replay,reviews,schedule,school,title,translate,undo&display=block');
 /* themes: the strip behind the tabs, the page, the bar's field, the tool in your hand */
 :is(.pb,.th)[data-look=coral]{--strip:linear-gradient(100deg,#FF8466,#FFB391);--on:#1B2A4A;--page:#FFF9F5;--field:#FCEBE2;--acc:linear-gradient(130deg,#FF6B4A,#FF9A62);--accink:#1B2A4A;--icon:#D4451F}
 :is(.pb,.th)[data-look=navy]{--strip:linear-gradient(100deg,#1B2A4A,#344C86);--on:#fff;--page:#F7F9FD;--field:#E8EDF7;--acc:linear-gradient(130deg,#FF6B4A,#FF9A62);--accink:#1B2A4A;--icon:#2F4A8A}
@@ -11,7 +11,7 @@ export const PDF_BOARD_CSS = `
 :is(.pb,.th)[data-look=sage]{--strip:linear-gradient(100deg,#B7DCC4,#E0EBBD);--on:#1F4433;--page:#FAFDF8;--field:#E7F2E7;--acc:linear-gradient(130deg,#23704F,#47875A);--accink:#fff;--icon:#23704F}
 :is(.pb,.th)[data-look=rose]{--strip:linear-gradient(100deg,#FBC1D3,#FFDCC4);--on:#5B1F3A;--page:#FFFAFB;--field:#FDEAF0;--acc:linear-gradient(130deg,#C2376C,#D65A68);--accink:#fff;--icon:#B93164}
 .pb,.pb *{box-sizing:border-box;min-width:0}
-.pb{--navy:#1B2A4A;--soft:#46557C;--sh:0 1px 2px #1b2a4a14,0 8px 24px #1b2a4a17;color-scheme:light;position:fixed;inset:0;overflow:hidden;letter-spacing:0;text-align:left;display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);background:var(--page,#fff);color:var(--navy);font:600 15px/1.4 Quicksand,system-ui,sans-serif}
+.pb{--navy:#1B2A4A;--soft:#46557C;--sh:0 1px 2px #1b2a4a14,0 8px 24px #1b2a4a17;color-scheme:light;position:fixed;inset:0;overflow:hidden;letter-spacing:0;text-align:left;display:grid;grid-template:auto auto auto minmax(0,1fr) auto/minmax(0,1fr);background:var(--page,#fff);color:var(--navy);font:600 15px/1.4 Quicksand,system-ui,sans-serif}
 .pb [hidden]{display:none!important}
 .pb button{font:inherit;color:inherit;background:none;border:0;border-radius:99px;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;flex:none;transition:background-color .15s,transform .15s}
 .pb button:disabled{opacity:.35;cursor:default}
@@ -55,7 +55,8 @@ export const PDF_BOARD_CSS = `
 .pb label.field{cursor:text}
 
 /* the page */
-.pb #stage{grid-row:3;position:relative}
+.pb #bars{grid-row:2}
+.pb #stage{grid-row:4;position:relative}
 .pb .pane{position:absolute;inset:0}
 .pb #bd{inset:5px 18px 14px;border-radius:16px;box-shadow:var(--sh)}
 .pb .pane.off{visibility:hidden;z-index:-1}
@@ -105,8 +106,78 @@ export const PDF_BOARD_CSS = `
 .pb .card b{font-size:16px;font-weight:700}
 .pb .card small{font-size:13.5px;color:var(--soft)}
 
+.pb #cards.four{gap:14px}
+.pb .four .card{width:158px}
+
+/* trial class: the folder */
+.pb #folder{position:absolute;inset:0;margin:auto;height:max-content;max-height:100%;overflow:auto;display:grid;justify-items:center;text-align:center;padding:18px 16px}
+.pb #folder h1{font:700 36px/1.1 "Baloo 2",system-ui,sans-serif;margin:0 0 24px;color:var(--navy)}
+.pb #folder p{margin:24px 0 0;font-size:14px;color:var(--soft);max-width:520px;text-wrap:balance}
+.pb #trials{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;max-width:720px}
+.pb .slot{position:relative}
+.pb #trials .card{width:158px;height:142px;align-content:center;padding:12px 8px}
+.pb #trials .card b{max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pb #trials .plus{background:none;box-shadow:inset 0 0 0 2px var(--field)}
+.pb #trials .plus:hover{background:#fff}
+.pb #trials .x{position:absolute;right:5px;top:6px;margin:0;color:var(--soft);opacity:0}
+.pb .slot:hover .x,.pb #trials .x:focus-visible{opacity:1}
+@media(hover:none){.pb #trials .x{opacity:1}}
+.pb .langrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:28px;color:var(--soft)}
+.pb .langs{display:flex;flex:none;background:var(--field);border-radius:99px;padding:3px}
+.pb .langs button{height:32px;min-width:0;padding:0 13px;font-size:14px;color:var(--soft)}
+.pb .langs button:hover{color:var(--navy)}
+.pb .langs button[aria-pressed=true]{background:#fff;color:var(--navy);font-weight:700;box-shadow:0 1px 3px #1b2a4a26}
+.pb .langs em{display:none;font-style:normal}
+
+/* trial class: the time */
+.pb #plan{grid-row:3;display:flex;align-items:center;gap:6px;margin:5px 18px 3px;color:var(--soft)}
+.pb #bars[hidden]+#plan{margin-top:12px}
+.pb #plan>button{width:38px;height:38px}
+.pb #plan>button:hover:not(:disabled){background:var(--field);color:var(--navy)}
+.pb #plan #tgo{width:auto;min-width:98px;padding:0 15px 0 9px;gap:4px;background:var(--acc);color:var(--accink);font-variant-numeric:tabular-nums}
+.pb #plan #tgo:hover{background:var(--acc);filter:brightness(1.05)}
+.pb #plan #tgo.late{background:#C62F25;color:#fff}
+.pb #tgo i{font-variation-settings:"FILL" 1}
+.pb #steps{flex:1;display:flex;gap:5px}
+.pb #steps button{position:relative;flex:1 1 0;height:42px;border-radius:13px;background:var(--field);flex-direction:column;gap:0;line-height:1.2;overflow:hidden;box-shadow:inset 0 0 0 2px #0000}
+.pb #steps b{font-size:14px;font-weight:700}
+.pb #steps small{font-size:12px;font-variant-numeric:tabular-nums}
+.pb #steps button::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:var(--p,0);background:var(--icon)}
+.pb #steps .now{background:#fff;color:var(--navy);box-shadow:inset 0 0 0 2px var(--icon)}
+.pb #steps .past{opacity:.78}
+.pb #todo{position:fixed;z-index:9;width:340px;max-width:calc(100vw - 24px);background:#fff;border-radius:18px;box-shadow:0 2px 4px #1b2a4a1a,0 14px 40px #1b2a4a33;padding:15px 18px 16px}
+.pb #todo h3{font:700 20px/1.2 "Baloo 2",system-ui,sans-serif;margin:0 0 6px;color:var(--navy)}
+.pb #todo ul{margin:0;padding:0 0 0 18px;display:grid;gap:6px}
+.pb #todo li::marker{color:var(--icon)}
+.pb #todo button{margin-top:13px;height:36px;padding:0 16px;background:var(--field);font-weight:700}
+
+/* trial class: the Feedback slides, measured in hundredths of the slide's width */
+.pb .slide{position:absolute;inset:0;font-size:calc(var(--w)/100);display:flex;flex-direction:column;padding:4.2em 5em;color:var(--navy)}
+.pb #pages .sf:has(.slide){border-radius:16px}
+.pb .slide:lang(he){font-family:Rubik,"Arial Hebrew",Arial,sans-serif}
+.pb .slide :is(h1,h2){font-family:"Baloo 2",system-ui,sans-serif;font-weight:700;line-height:1.2;margin:0;text-wrap:balance;color:var(--navy)}
+.pb .slide:lang(he) :is(h1,h2){font-family:Rubik,"Arial Hebrew",Arial,sans-serif}
+.pb .slide h1{font-size:9em}
+.pb .slide h2{font-size:3.7em}
+.pb .slide p{font-size:2.5em;margin:1em 0 0;color:var(--soft)}
+.pb .mids{justify-content:center;align-items:center;text-align:center}
+.pb .slide h2.mid{font-size:4.6em}
+.pb .room{flex:1;margin:1.1em 0 2em;background:var(--field);border-radius:2em}
+.pb .room.big{flex:1.7}
+.pb .room:last-child{margin-bottom:0}
+.pb .rate{display:flex;gap:1.1em;margin-top:4.5em}
+.pb .rate button{position:relative;z-index:1;width:calc(var(--w)*.072);height:calc(var(--w)*.072);border-radius:50%;background:var(--field);padding:0;font-size:0;color:var(--navy);overflow:hidden}
+.pb .rate button::before{content:attr(data-rate);font:700 calc(var(--w)*.034)/1 "Baloo 2",system-ui,sans-serif;padding-top:.1em}
+.pb .rate button:hover{transform:translateY(-3px)}
+.pb .rate button[aria-pressed=true]{background:var(--acc);color:var(--accink)}
+.pb .info{display:grid;grid-template-columns:1fr 1fr;gap:1.8em;margin-top:3em;width:100%;text-align:start}
+.pb .info div{display:grid;grid-template-columns:auto 1fr;column-gap:1.8em;align-items:center;background:var(--field);border-radius:2em;padding:2em 2.4em}
+.pb .info i{grid-row:1/3;font-size:5.4em;width:1em;color:var(--icon)}
+.pb .info b{font-size:2.5em;font-weight:700;align-self:end}
+.pb .info span{font-size:1.95em;line-height:1.35;align-self:start}
+
 /* the writing tools */
-.pb #dock{grid-row:4;justify-self:center;display:flex;align-items:center;gap:3px;margin:0 16px 15px;padding:6px 10px;background:#fff;border-radius:99px;box-shadow:0 1px 2px #1b2a4a14,0 8px 28px #1b2a4a21;max-width:calc(100% - 32px);overflow-x:auto;scrollbar-width:none;z-index:2}
+.pb #dock{grid-row:5;justify-self:center;display:flex;align-items:center;gap:3px;margin:0 16px 15px;padding:6px 10px;background:#fff;border-radius:99px;box-shadow:0 1px 2px #1b2a4a14,0 8px 28px #1b2a4a21;max-width:calc(100% - 32px);overflow-x:auto;scrollbar-width:none;z-index:2}
 .pb #dock button{width:42px;height:42px}
 .pb #dock button:hover:not(:disabled){background:var(--field)}
 .pb #dock [data-t][aria-pressed=true]{background:var(--acc);color:var(--accink)}
@@ -131,7 +202,14 @@ export const PDF_BOARD_CSS = `
 @media(max-height:620px){
 .pb #themes{margin-bottom:18px}
 .pb #empty h1{margin-bottom:16px;font-size:30px}
-.pb #empty p{display:none}
+.pb :is(#empty,#folder) p{display:none}
+.pb #folder h1{margin-bottom:14px;font-size:30px}
+.pb .langrow{margin-top:16px}
+}
+@media(max-width:800px){
+.pb #pbar .langs span{display:none}
+.pb #pbar .langs em{display:inline}
+.pb #pbar .langs button{padding:0 10px}
 }
 @media(max-width:600px){
 .pb header{padding:8px 8px 0 6px;gap:2px}
@@ -148,6 +226,14 @@ export const PDF_BOARD_CSS = `
 .pb #cards{gap:12px}
 .pb .card{width:142px;padding:16px 6px}
 .pb .card small{display:none}
+.pb :is(.four,#trials) .card{width:142px}
+.pb #trials .card{height:124px}
+.pb #trials .card small{display:block}
+.pb #folder h1{font-size:28px;margin-bottom:18px}
+.pb #pbar .langs button{padding:0 7px;height:30px}
+.pb #pbar:has(.langs:not([hidden])) #pname{display:none}
+.pb #plan{margin:4px 10px 2px;gap:3px}
+.pb #steps button:not(.now){display:none}
 }
 @media(prefers-reduced-motion:reduce){.pb *{transition:none!important}}
 `;
