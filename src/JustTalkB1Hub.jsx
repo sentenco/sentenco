@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import JustTalkLevelTabs from "./JustTalkLevelTabs.jsx";
+import { openBoardWindow } from "./justTalkWindow.js";
 import { useAuth } from "./AuthContext";
 import { TLP_STYLES } from "./trackLevelStyles";
 import { B1_STAGES, B1_THEMES, b1Slug } from "./justTalkB1Data";
@@ -13,12 +14,7 @@ const COLORS = { B1: { color: "#2C7A6E", light: "#DDF1EC" }, B2: { color: "#5B3F
 const chevron = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>;
 const arrow = <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>;
 
-function openBoard(key) {
-  const sw = window.screen.availWidth || 1600;
-  const sh = window.screen.availHeight || 900;
-  const w = Math.min(1000, sw - 40);
-  window.open(`/library/just-talk-b1/${key}/board`, "justTalkBoard", `width=${w},height=${sh - 40},left=${Math.max(0, Math.floor((sw - w) / 2))},top=10,toolbar=no,location=no,menubar=no,status=no,scrollbars=yes,resizable=yes`);
-}
+function openBoard(key) { openBoardWindow(`/library/just-talk-b1/${key}/board`); }
 
 const CSS = `
 .tlp-toc.jt-toc { margin-bottom: 22px; }
@@ -26,14 +22,10 @@ const CSS = `
 .jt-lmain .tlp-toc-lesson-title { white-space: normal; }
 .jt-lmain .tlp-toc-lesson-focus { line-height: 1.45; white-space: normal; }
 .jt-gram { color: #2C7A6E; font-weight: 700; }
-.jt-levels { display: inline-flex; gap: 4px; background: #fff; border-radius: 12px; padding: 4px; box-shadow: 0 1px 3px rgba(27,42,74,.10); margin: 0 0 16px; }
-.jt-levels button { border: 0; background: none; border-radius: 9px; padding: 7px 14px; font: 700 13px Inter, system-ui, sans-serif; color: #6B6880; cursor: pointer; }
-.jt-levels button.on { background: #1B2A4A; color: #fff; }
 .jt-theme { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #6B6880; background: #F1EFF7; border-radius: 6px; padding: 2px 7px; margin-left: 8px; vertical-align: middle; }
 `;
 
 export default function JustTalkB1Hub() {
-  const navigate = useNavigate();
   const { user, loading } = useAuth();
   const [open, setOpen] = useState(null);
   useEffect(() => {
@@ -59,18 +51,16 @@ export default function JustTalkB1Hub() {
       <div className="tlp-blob tlp-blob--a" />
       <div className="tlp-blob tlp-blob--b" />
       <div className="tlp-stage">
-        <button type="button" className="tlp-breadcrumb" onClick={() => navigate("/library/curriculum")}>
-          Curriculum <span className="tlp-crumb-sep">&rsaquo;</span> Just Talk <span className="tlp-crumb-sep">&rsaquo;</span> <span style={{ color: "#2C7A6E" }}>B1-B2 &middot; Speaking</span>
-        </button>
-        <div><div className="jt-levels"><button type="button" onClick={() => navigate("/library/just-talk")}>A1-A2</button><button type="button" className="on">B1-B2</button></div></div>
+        <div className="tlp-breadcrumb" style={{ color: "#2C7A6E", cursor: "default" }}>Just Talk</div>
 
-        <div className="tlp-banner-hero" style={{ background: "#DDF1EC" }}>
+        <div className="tlp-banner-hero" style={{ background: "#DDF1EC url(/curriculum/just-talk-b1-banner.png) right center / cover no-repeat" }}>
           <div className="tlp-cefr-tag" style={{ color: "#2C7A6E" }}>Speaking &middot; CEFR B1-B2 &middot; Only you can see this</div>
           <div className="tlp-banner-title">
             <span className="tlp-level-code" style={{ color: "#2C7A6E" }}>B1-B2</span>
             <span className="tlp-level-name">Just Talk</span>
           </div>
-          <p className="tlp-description">For students who can already hold a conversation: a surprising new topic every lesson, a grammar takeaway, and 30 minutes of real talk.</p>
+          <p className="tlp-description">For students who can already hold a conversation: a surprising new topic every lesson, a grammar takeaway, and 25 minutes of real talk.</p>
+          <JustTalkLevelTabs active="b1" />
         </div>
 
         <div className="tlp-stats-strip">

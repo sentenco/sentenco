@@ -485,4 +485,12 @@ export const T3 = {
   "Are you like that?": ["את/ה כזה/כזאת?", "Jesteś taki(-a)?"],
   "Is it working?": ["זה עובד?", "Czy to działa?"],
   "Tell me 3 sentences about people and places in your life.": ["אמור/אמרי לי 3 משפטים על אנשים ומקומות בחיים שלך.", "Powiedz mi 3 zdania o ludziach i miejscach w twoim życiu."],
+  "What clothes do you never wear?": ["אילו בגדים את/ה אף פעם לא לובש/ת?", "Jakich ubrań nigdy nie nosisz?"],
+  "Why not?": ["למה לא?", "Dlaczego nie?"],
+  "What does a teacher do? And a chef?": ["מה עושה מורה? ומה עושה שף?", "Co robi nauczyciel? A kucharz?"],
+  "What kind of movie is Titanic?": ["איזה סוג של סרט הוא טיטניק?", "Jakim rodzajem filmu jest Titanic?"],
+  "What time does the movie start?": ["באיזו שעה מתחיל הסרט?", "O której zaczyna się film?"],
+  "What is a big city in your country like?": ["איך זה בעיר גדולה במדינה שלך?", "Jakie jest duże miasto w twoim kraju?"],
+  "What do you wear to a party?": ["מה את/ה לובש/ת למסיבה?", "Co zakładasz na imprezę?"],
+  "Describe your favorite outfit.": ["תאר/י את הבגדים האהובים עליך.", "Opisz swój ulubiony strój."],
 };
