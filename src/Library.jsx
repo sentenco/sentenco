@@ -2061,7 +2061,7 @@ export default function Library() {
                     {avatarUrl ? <img src={avatarUrl} alt="" className="avatar-btn-img" /> : <UserIcon />}
                   </button>
                   {menuOpen && (
-                    <AccountMenu user={user} planInfo={planInfo} isAdmin={isAdmin} navigate={navigate} onClose={() => setMenuOpen(false)} onSignOut={signOut} />
+                    <AccountMenu user={user} planInfo={planInfo} isAdmin={isAdmin} navigate={navigate} onClose={() => setMenuOpen(false)} onCustomLessons={() => changeCategory("Customized Lessons")} onSignOut={signOut} />
                   )}
                 </div>
               </>
@@ -2087,6 +2087,16 @@ export default function Library() {
               Spark Class
             </a>
             <span className="gc-editions-sep" />
+            {/* Just Talk is the owner's private course, so only the owner sees it here */}
+            {isAdmin && (
+              <>
+                <button className="gc-ed-curr" onClick={() => navigate("/library/just-talk")}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>
+                  Just Talk
+                </button>
+                <span className="gc-editions-sep" />
+              </>
+            )}
             <button
               className={`gc-ed-curr ${isCurriculum && !curriculumLevel ? "is-active" : ""}`}
               onClick={() => goToSidebar("curriculum", null)}
@@ -2106,14 +2116,6 @@ export default function Library() {
                 </button>
               ))}
             </div>
-            <span className="gc-editions-sep" />
-            <button
-              className={`gc-ed-custom ${!isCurriculum && !isSpark && category === "Customized Lessons" ? "is-active" : ""}`}
-              onClick={() => changeCategory("Customized Lessons")}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 5.8L20 9l-4.6 4 1.4 6-4.8-3.4L7.2 19l1.4-6L4 9l5.8-1.2z" /></svg>
-              Custom Lessons
-            </button>
           </div>
         </div>
       </header>
@@ -2777,8 +2779,8 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
 .gc-sec-tab.is-active { background: var(--ink); color: #FFFFFF; }
 
 .gc-nav-divider { height: 1px; background: var(--hair); margin: 1px 0; }
-.gc-sec-tab, .gc-ed-spark, .gc-ed-curr, .gc-ed-custom, .gc-ed-tab { outline: none; }
-.gc-sec-tab:focus-visible, .gc-ed-spark:focus-visible, .gc-ed-curr:focus-visible, .gc-ed-custom:focus-visible, .gc-ed-tab:focus-visible { box-shadow: 0 0 0 2px rgba(255,107,74,0.35); }
+.gc-sec-tab, .gc-ed-spark, .gc-ed-curr, .gc-ed-tab { outline: none; }
+.gc-sec-tab:focus-visible, .gc-ed-spark:focus-visible, .gc-ed-curr:focus-visible, .gc-ed-tab:focus-visible { box-shadow: 0 0 0 2px rgba(255,107,74,0.35); }
 
 .gc-editions { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 0 2px; flex-wrap: wrap; }
 .gc-editions-sep { width: 1px; height: 18px; background: var(--hair); flex-shrink: 0; }
@@ -2798,14 +2800,6 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
 }
 .gc-ed-curr:hover { background: rgba(27,42,74,0.06); color: #1B2A4A; }
 .gc-ed-curr.is-active { background: #1B2A4A; color: #fff; }
-.gc-ed-custom {
-  display: inline-flex; align-items: center; gap: 5px;
-  font-size: 11.5px; font-weight: 800; letter-spacing: 0.02em; padding: 5px 12px;
-  border-radius: 999px; cursor: pointer;
-  color: var(--muted); background: none; border: none;
-}
-.gc-ed-custom:hover { background: rgba(27,42,74,0.06); color: #1B2A4A; }
-.gc-ed-custom.is-active { background: #1B2A4A; color: #fff; }
 .gc-editions-levels { display: inline-flex; align-items: center; gap: 2px; background: rgba(27,42,74,0.045); border-radius: 999px; padding: 2px; }
 .gc-ed-tab { font-size: 11px; font-weight: 800; letter-spacing: 0.02em; padding: 4px 11px; border-radius: 999px; color: var(--muted); background: none; border: none; cursor: pointer; }
 .gc-ed-tab:hover { color: var(--coral); }
@@ -3919,7 +3913,7 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
   .gc-editions { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
   .gc-editions > * { flex-shrink: 0; }
   .gc-editions { gap: 2px; }
-  .gc-ed-spark, .gc-ed-curr, .gc-ed-custom { padding: 5px 9px; gap: 4px; letter-spacing: 0.01em; }
+  .gc-ed-spark, .gc-ed-curr { padding: 5px 9px; gap: 4px; letter-spacing: 0.01em; }
   .gc-ed-tab { padding: 4px 9px; }
 }
 @media (max-width: 900px) {
@@ -4585,7 +4579,7 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
 /* Narrow half-screens: pull the category tabs in a little more so all eight fit without scrolling */
 @media (max-width: 800px) {
   .gc-sec-tab { font-size: 11px; letter-spacing: 0.01em; padding: 6px 6px; }
-  .gc-ed-spark, .gc-ed-curr, .gc-ed-custom { font-size: 11px; padding: 4px 6px; gap: 3px; }
+  .gc-ed-spark, .gc-ed-curr { font-size: 11px; padding: 4px 6px; gap: 3px; }
   .gc-ed-tab { font-size: 10.5px; padding: 3px 7px; }
   .gc-navbar { gap: 0; }
 }
@@ -4622,9 +4616,9 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
 .gc-band .gc-editions > * { flex-shrink: 0; }
 .gc-band .gc-editions > :first-child, .gc-band .gc-editions > :last-child { margin-left: 0; margin-right: 0; }
 .gc-band .gc-editions-sep { height: 16px; margin: 0 4px; }
-.gc-band .gc-ed-spark, .gc-band .gc-ed-curr, .gc-band .gc-ed-custom { font-size: 12.5px; font-weight: 700; letter-spacing: 0; padding: 7px 14px; color: #62668C; transition: background .2s, color .2s; }
-.gc-band .gc-ed-spark:hover, .gc-band .gc-ed-curr:hover, .gc-band .gc-ed-custom:hover { background: rgba(255,255,255,0.85); color: #16203E; }
-.gc-band .gc-ed-spark.is-active, .gc-band .gc-ed-curr.is-active, .gc-band .gc-ed-custom.is-active { background: #fff; color: #E5502F; box-shadow: none; border: 1px solid rgba(22,32,62,0.12); padding: 6px 13px; }
+.gc-band .gc-ed-spark, .gc-band .gc-ed-curr { font-size: 12.5px; font-weight: 700; letter-spacing: 0; padding: 7px 14px; color: #62668C; transition: background .2s, color .2s; }
+.gc-band .gc-ed-spark:hover, .gc-band .gc-ed-curr:hover { background: rgba(255,255,255,0.85); color: #16203E; }
+.gc-band .gc-ed-spark.is-active, .gc-band .gc-ed-curr.is-active { background: #fff; color: #E5502F; box-shadow: none; border: 1px solid rgba(22,32,62,0.12); padding: 6px 13px; }
 .gc-band .gc-editions-levels { background: rgba(22,32,62,0.05); }
 .gc-band .gc-ed-tab { font-size: 12px; font-weight: 700; padding: 5px 11px; }
 .gc-band .gc-ed-tab.is-active { background: #fff; color: #E5502F; box-shadow: none; border: 1px solid rgba(22,32,62,0.12); padding: 4px 10px; }
@@ -4644,6 +4638,6 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
   .gc-band .gc-sec-tab { font-size: 13px; padding: 6px 12px; }
   .gc-band .gc-navbar { max-width: 100%; padding: 4px; }
   .gc-band .gc-editions { padding: 3px; }
-  .gc-band .gc-ed-spark, .gc-band .gc-ed-curr, .gc-band .gc-ed-custom { padding: 5px 11px; }
+  .gc-band .gc-ed-spark, .gc-band .gc-ed-curr { padding: 5px 11px; }
 }
 `;

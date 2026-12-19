@@ -15,7 +15,7 @@ function Icon({ name }) {
     shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
     flag: <><path d="M4 22V3" /><path d="M4 4h13l-2.5 4L17 12H4" /></>,
     wallet: <><rect x="2" y="6" width="20" height="14" rx="3" /><path d="M16 13h2" /><path d="M2 10h20" /><path d="M6 6V4.5A1.5 1.5 0 0 1 7.5 3H18" /></>,
-    chat: <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />,
+    star: <path d="M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z" />,
   };
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -55,7 +55,7 @@ function planBanner(planInfo, isOwner) {
 }
 
 // The account menu under the profile photo: who you are, your plan, four big tiles, and Log out.
-export default function AccountMenu({ user, planInfo, isAdmin, navigate, onClose, onSignOut }) {
+export default function AccountMenu({ user, planInfo, isAdmin, navigate, onClose, onCustomLessons, onSignOut }) {
   const [me, setMe] = useState(null);
   const isOwner = user?.email?.toLowerCase() === OWNER_EMAIL;
 
@@ -95,13 +95,13 @@ export default function AccountMenu({ user, planInfo, isAdmin, navigate, onClose
       <div className="am-tiles">
         <button type="button" className="am-tile" role="menuitem" onClick={go(`/library/teacher/${user.id}`)}><span className="am-ic"><Icon name="user" /></span>My profile</button>
         <button type="button" className="am-tile" role="menuitem" onClick={go("/library/subscription")}><span className="am-ic"><Icon name="card" /></span>Subscription</button>
+        <button type="button" className="am-tile" role="menuitem" onClick={() => { onCustomLessons(); onClose(); }}><span className="am-ic"><Icon name="star" /></span>Custom Lessons</button>
         {isAdmin ? (
           <>
             <button type="button" className="am-tile" role="menuitem" onClick={go("/library/admin/teachers")}><span className="am-ic"><Icon name="users" /></span>Teachers</button>
             <button type="button" className="am-tile" role="menuitem" onClick={go("/library/admin/access")}><span className="am-ic"><Icon name="key" /></span>Access codes</button>
             <button type="button" className="am-tile" role="menuitem" onClick={go("/library/admin/payments")}><span className="am-ic"><Icon name="card" /></span>Payments</button>
             <button type="button" className="am-tile" role="menuitem" onClick={go("/library/admin/reports")}><span className="am-ic"><Icon name="flag" /></span>Reports</button>
-            <button type="button" className="am-tile" role="menuitem" onClick={go("/library/just-talk")}><span className="am-ic"><Icon name="chat" /></span>Just Talk</button>
             {isOwner && <button type="button" className="am-tile" role="menuitem" onClick={go("/library/class-ledger")}><span className="am-ic"><Icon name="wallet" /></span>Class Ledger</button>}
             <a className="am-tile" role="menuitem" href={`mailto:${SUPPORT_EMAIL}`} onClick={onClose}><span className="am-ic"><Icon name="help" /></span>Help &amp; Support</a>
           </>

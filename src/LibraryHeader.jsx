@@ -135,6 +135,7 @@ export default function LibraryHeader() {
   const activeCategory = activeCategoryFor(location.pathname);
   const onConvo = location.pathname.startsWith("/library/messages");
   const onNetwork = location.pathname.startsWith("/library/network");
+  const onJustTalk = location.pathname.startsWith("/library/just-talk");
   const hideNav = onConvo || onNetwork || location.pathname.startsWith("/library/teacher/") || location.pathname.startsWith("/library/admin/reports") || location.pathname.startsWith("/library/subscription");
   const dockMode = hideNav && !!user;
   const onMyProfile = onNetwork || (!!user && location.pathname === `/library/teacher/${user.id}`);
@@ -330,7 +331,7 @@ export default function LibraryHeader() {
           </div>
           <div className="gc-sections">
             <button
-              className={`gc-sec-tab ${activeCategory === null && !onConvo ? "is-active" : ""}`}
+              className={`gc-sec-tab ${activeCategory === null && !onConvo && !onJustTalk ? "is-active" : ""}`}
               onClick={() => navigate("/library")}
             >
               Homeroom
@@ -456,7 +457,7 @@ export default function LibraryHeader() {
                     {avatarUrl ? <img src={avatarUrl} alt="" className="avatar-btn-img" /> : <UserIcon />}
                   </button>
                   {menuOpen && (
-                    <AccountMenu user={user} planInfo={planInfo} isAdmin={isAdmin} navigate={navigate} onClose={() => setMenuOpen(false)} onSignOut={signOut} />
+                    <AccountMenu user={user} planInfo={planInfo} isAdmin={isAdmin} navigate={navigate} onClose={() => setMenuOpen(false)} onCustomLessons={() => changeCategory("Customized Lessons")} onSignOut={signOut} />
                   )}
                 </div>
               </>
@@ -482,14 +483,19 @@ export default function LibraryHeader() {
               Spark Class
             </a>
             <span className="gc-editions-sep" />
+            {/* Just Talk is the owner's private course, so only the owner sees it here */}
+            {isAdmin && (
+              <>
+                <button className={`gc-ed-curr ${onJustTalk ? "is-active" : ""}`} onClick={() => navigate("/library/just-talk")}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>
+                  Just Talk
+                </button>
+                <span className="gc-editions-sep" />
+              </>
+            )}
             <button className="gc-ed-curr" onClick={() => navigate("/library/curriculum")}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 7c-1.6-1.1-4.2-1.6-6.5-1.2v12.5c2.3-.4 4.9.1 6.5 1.2m0-12.5c1.6-1.1 4.2-1.6 6.5-1.2v12.5c-2.3-.4-4.9.1-6.5 1.2M12 7v11"/></svg>
               Curriculum
-            </button>
-            <span className="gc-editions-sep" />
-            <button className="gc-ed-custom" onClick={() => changeCategory("Customized Lessons")}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 5.8L20 9l-4.6 4 1.4 6-4.8-3.4L7.2 19l1.4-6L4 9l5.8-1.2z" /></svg>
-              Custom Lessons
             </button>
           </div>
         </div>
