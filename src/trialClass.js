@@ -31,6 +31,21 @@ const T = {
     bye: "Dziękujemy!", see: "Miło było Cię poznać. Do zobaczenia wkrótce!",
   },
 };
+// The folders of trial lessons, by I-Fal level. Kids and teens share one set. The first rule that fits decides, so the
+// order here matters. "always" folders show even when they are empty. Each has three pictures: public/trial/folders/.
+export const WHO = [["kids", "Kids & Teens"], ["adults", "Adults"]];
+const LEVELS = [["Pre-Beginner", /pre[- ]?beginner/i, "pre"], ["Beginner", /beginner|elementary|\bA[12]\b/i, "beginner"],
+  ["Intermediate", /intermediate|\bB[12]\b/i, "intermediate"], ["Advanced", /advanced|\bC[12]\b/i, "advanced"], ["Other", /(?:)/, ""]];
+export function folders(lessons, who) {
+  const mine = lessons.filter((t) => !t.who || (t.who === "Adults") === (who === "adults"));
+  const at = (t) => LEVELS.findIndex(([, rule]) => rule.test(t.level));
+  return LEVELS.map(([name, , pic], i) => {
+    const list = mine.filter((t) => at(t) === i), level = list[0]?.level;
+    // "Upper-Beginner" goes on the folder when every lesson in it has that level.
+    return { name: level && list.every((t) => t.level === level) ? level : name, list, always: i < (who === "adults" ? 4 : 3),
+      pics: pic && (who === "adults" || i < 3) ? [1, 2, 3].map((n) => `/trial/folders/${who}-${pic}-${n}.jpg`) : [] };
+  }).filter((f) => f.always || f.list.length);
+}
 const ICONS = ["calendar_month", "schedule", "assignment", "forum"];
 
 // One Feedback slide as HTML: a panel in the theme's color on the left, the student's part on the right. With lang, the
