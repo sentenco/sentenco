@@ -1,8 +1,9 @@
 // The Sentenco player: a small browser for class. Lessons, PDFs and the whiteboard are tabs, and + opens a new tab.
 // Plain JavaScript on purpose: it draws on canvases and keeps lesson frames alive between tabs. PdfBoard.jsx mounts it.
-// PDFs and writing are saved only in this browser (IndexedDB "sentenco-board"); nothing is uploaded.
+// PDFs and writing are saved only in this browser (IndexedDB "sentenco-board"); nothing is uploaded,
+// except the trial class PDFs: those are kept in the owner's account (trialStore.js).
 
-import { BEFORE, LANGS, SLIDES, slide } from "./trialClass";
+import { LANGS, SLIDES, slide } from "./trialClass";
 import { PLAYER_START } from "./playerWindow";
 
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
@@ -69,7 +70,7 @@ const HTML = `<header>
       <h1>Choose your trial lesson</h1>
       <div id="trials"></div>
       <div class="langrow"><span>Translate to</span><div class="langs" role="group" aria-label="Translation language"></div></div>
-      <p>${BEFORE}</p>
+      <p id="tsave" aria-live="polite"></p>
     </div>
   </section>
   <section class="pane" id="bd" aria-label="Whiteboard">
@@ -243,31 +244,52 @@ for(const id of["ps","bs","ls"])$(id).addEventListener("pointerdown",e=>{if(S.to
 
 /* ---- trial class ----
    Only for the site owner. One click opens two tabs next to the board: the folder of trial PDFs and the Feedback slides.
-   The PDFs are added once and stay in this browser under "trial/", so they are there every time. */
+   The PDFs are kept in the owner's account (store), with a copy in this browser under "trial/" so they open at once.
+   In the browser's list, "up" means it is in the account, and "gone" is when it was removed: it is hidden, and deleted
+   from the account a little later, so Undo can bring it back. */
+let store=null, syncing=null, saved="", gone=0, pickAt=0;
+const UNDO=8000;
 // The level used to be saved as "Adults, Beginner". Who it is for is kept apart now, because the card shows only the title and the level.
-const folder=async()=>(await kv("readonly",s=>s.get("trial"))||[]).map(t=>{const m=/^(Kids|Teens|Adults), (.+)$/.exec(t.level);return m?{...t,who:m[1],level:m[2]}:t});
+const split=l=>(l||[]).map(t=>{const m=/^(Kids|Teens|Adults), (.+)$/.exec(t.level);return m?{...t,who:m[1],level:m[2]}:t});
+const folder=async()=>split(await kv("readonly",s=>s.get("trial")));
+// Changes the list in one step, so two windows can't undo each other's changes.
+const relist=f=>kv("readwrite",s=>{const r=s.get("trial");r.onsuccess=()=>s.put(f(split(r.result)),"trial");return r});
+const SAVED={busy:"Saving your PDFs to your account…",ok:"Saved in your account. They open on any computer.",no:"Not in your account yet. They still open on this computer."};
+function showSaved(is){if(is!==undefined)saved=is;$("tsave").textContent=SAVED[saved]||""}
+// Brings this browser and the account in step: new PDFs go up, removed ones are deleted, and the rest is listed here.
+function sync(){const to=store;if(!to||dead)return;syncing??=(async()=>{const run=()=>syncNow(to);await(navigator.locks?navigator.locks.request("trial-sync",run):run())})()
+    .catch(()=>{if(!dead)showSaved("no")}).finally(()=>{syncing=null;if(!dead&&store!==to)sync()});return syncing}
+async function syncNow(to){let l=await folder(),failed=false;const there=await to.list(),has=new Set(there.map(t=>t.id)),news=l.filter(t=>!t.up&&!t.gone);
+  if(news.some(t=>!has.has(t.id)))showSaved("busy");
+  for(const t of news){if(dead)return;try{if(!has.has(t.id)){const file=await kv("readonly",s=>s.get("trial/"+t.id));if(!file)continue;await to.add(t,file);has.add(t.id);there.push(t)}await relist(l=>l.map(x=>x.id===t.id?{...x,up:true}:x))}catch{failed=true}}
+  // A PDF that was replaced is only deleted once the new one is safe in the account.
+  if(!failed)for(const t of l.filter(t=>t.gone&&Date.now()-t.gone>=UNDO)){const now=(await folder()).find(x=>x.id===t.id);if(!now?.gone)continue;if(has.has(t.id))await to.remove(there.find(x=>x.id===t.id));has.delete(t.id);await relist(l=>l.filter(x=>x.id!==t.id))}
+  await relist(l=>{const here=new Set(l.map(t=>t.id));return[...l.filter(t=>!t.up||has.has(t.id)),...there.filter(t=>has.has(t.id)&&!here.has(t.id)).map(t=>({...t,up:true}))]});
+  l=(await folder()).filter(t=>!t.gone);if(dead)return;showSaved(failed?"no":l.length?"ok":"");if(!$("folder").hidden)showFolder()}
 function openTrial(){let d=S.docs.find(x=>x.trial);const f=S.docs.find(x=>x.feedback);
   if(!d){d={id:uid(),trial:true,folder:true,name:"Trial class",ink:{},zoom:1,pos:[0,0]};S.docs.push(d)}
   if(!f)S.docs.splice(S.docs.indexOf(d)+1,0,{id:uid(),feedback:true,name:"Feedback",ink:{},zoom:1,pos:[0,0]});
-  visit(d.id);save()}
+  visit(d.id);save();sync()}
 // The title and the level come from the file name: "(Beginner) I-Fal Adult's Trial Class Lesson_ Travel.pdf" is Travel, Beginner.
 function label(file){const LEVEL=/\b(?:(?:pre|upper|lower|high|low)[- ]?)?(?:beginner|elementary|intermediate|advanced)\b|\b[ABC][12]\b/i;
   const n=file.replace(/\.pdf$/i,"").replace(/_/g," ").replace(/(\s*\(\d+\))+\s*$/,"").trim(),who=/\b(kid|teen|adult)/i.exec(n)?.[1],inside=LEVEL.exec((n.match(/\([^)]*\)/g)||[]).join(" "))?.[0];
   let t=n.replace(/\([^)]*\)/g," ").replace(/\bI-?Fal\b/gi," ").replace(/(?:\b(?:kid|teen|adult)(?:['’]?s)?['’]?\s+)?\btrial (?:class|lesson)(?: lesson)?\b/gi," ");
   const level=inside||LEVEL.exec(t)?.[0]||"";if(!inside&&level)t=t.replace(level," ");
   t=t.replace(/\s+/g," ").replace(/^[\s,:-]+|[\s,:-]+$/g,"");return{name:t||n,level:level&&level[0].toUpperCase()+level.slice(1),who:who?who[0].toUpperCase()+who.slice(1).toLowerCase()+"s":""}}
-async function addTrial(files){const l=await folder();let n=0;for(const f of files){if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast("Please choose a PDF file.");continue}
-    const t={id:uid(),...label(f.name)},i=l.findIndex(x=>x.name===t.name&&x.level===t.level&&(x.who||"")===t.who),next=i<0?[...l,t]:l.with(i,t);
-    try{const file=new Blob([f],{type:"application/pdf"});await kv("readwrite",s=>{s.put(file,"trial/"+t.id);return s.put(next,"trial")});l.splice(0,l.length,...next);n++}catch{toast(`${t.name} couldn't be saved. This browser may be out of space.`)}}
-  if(n)navigator.storage?.persist?.().catch(()=>{});if(!dead)showFolder()}
-async function showFolder(){const l=await folder().catch(()=>[]);if(dead)return;
+async function addTrial(files){let n=0;for(const f of files){if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){toast("Please choose a PDF file.");continue}
+    const t={id:uid(),...label(f.name)},same=x=>!x.gone&&x.name===t.name&&x.level===t.level&&(x.who||"")===t.who;
+    try{const file=new Blob([f],{type:"application/pdf"});await kv("readwrite",s=>s.put(file,"trial/"+t.id));await relist(l=>{const i=l.findIndex(same);return i<0?[...l,t]:[...l.with(i,t),{...l[i],gone:1}]});n++}catch{toast(`${t.name} couldn't be saved. This browser may be out of space.`)}}
+  if(n)navigator.storage?.persist?.().catch(()=>{});if(!dead){showFolder();if(n)(syncing||Promise.resolve()).then(sync)}}
+async function showFolder(){const l=(await folder().catch(()=>[])).filter(t=>!t.gone);if(dead)return;showSaved();
   const btn=(cls,icon,name,small,go)=>{const b=document.createElement("button"),i=document.createElement("i"),t=document.createElement("b"),s=document.createElement("small");b.className=cls;i.ariaHidden="true";i.textContent=icon;t.textContent=name;s.textContent=small;b.append(i,t,s);b.onclick=go;return b};
   $("trials").replaceChildren(...l.map(t=>{const w=document.createElement("div"),x=document.createElement("button");w.className="slot";x.className="x";x.title="Remove from the folder";x.setAttribute("aria-label",`Remove ${t.name}`);x.innerHTML='<i aria-hidden="true">close</i>';
     // The file itself is only deleted the next time the player opens, so Undo can bring it back.
-    x.onclick=async()=>{const was=await folder(),set=v=>kv("readwrite",s=>s.put(v,"trial")).then(showFolder,oops);await set(was.filter(y=>y.id!==t.id));toast(`Removed ${t.name}`,"Undo",()=>set(was))};
+    x.onclick=async()=>{const set=at=>relist(l=>l.map(y=>{if(y.id!==t.id)return y;const z={...y};delete z.gone;return at?{...z,gone:at}:z})).then(showFolder,oops);await set(Date.now());toast(`Removed ${t.name}`,"Undo",()=>set(0));clearTimeout(gone);gone=setTimeout(sync,UNDO+500)};
     w.append(btn("card","description",t.name,t.level,()=>pickTrial(t)),x);return w}),btn("card plus","add",l.length?"Add PDF":"Add your PDFs",l.length?"":"You only do this once",()=>$("tfile").click()))}
-async function pickTrial(t){const d=doc();if(!d?.folder)return;let buf;try{buf=await(await kv("readonly",s=>s.get("trial/"+t.id))).arrayBuffer()}catch{return toast(`${t.name} couldn't be opened. Add the PDF again.`)}
-  if(dead||doc()!==d)return;fresh.set(d.id,buf);put(sid+"/pdf:"+d.id,buf);if(d.pick!==t.id){d.ink={};d.pos=[0,0];d.zoom=1;d.pick=t.id}d.name=t.name;d.folder=false;await openDoc(d.id)}
+async function pickTrial(t){const d=doc(),me=++pickAt;if(!d?.folder)return;let buf;try{let file=await kv("readonly",s=>s.get("trial/"+t.id));
+      if(!file&&store){toast(`Getting ${t.name} from your account…`);file=await store.open(t);await kv("readwrite",s=>s.put(file,"trial/"+t.id)).catch(()=>{});$("toast").hidden=true}buf=await file.arrayBuffer()}
+    catch{return toast(t.up?`${t.name} couldn't be opened. Check your internet and try again.`:`${t.name} couldn't be opened. Add the PDF again.`)}
+  if(dead||doc()!==d||!d.folder||me!==pickAt)return;fresh.set(d.id,buf);put(sid+"/pdf:"+d.id,buf);if(d.pick!==t.id){d.ink={};d.pos=[0,0];d.zoom=1;d.pick=t.id}d.name=t.name;d.folder=false;await openDoc(d.id)}
 function backToFolder(){const d=doc();d.folder=true;d.name="Trial class";openDoc(d.id)}
 /* the Feedback slides */
 function feedback(d){pages=Array.from({length:SLIDES},(_,i)=>{const el=document.createElement("div"),s=document.createElement("div"),ink=document.createElement("canvas");el.className="sf";ink.className="ink";el.append(s,ink);
@@ -278,7 +300,7 @@ function words(){const d=doc(),f=!!d?.feedback,b=$("tr");for(const x of all("[da
   b.hidden=!f;b.setAttribute("aria-pressed",S.tr);b.setAttribute("aria-label",S.tr?"Hide the translation":"Show the translation");b.lastChild.textContent=S.tr?"Hide":"Translate";$("pbar").querySelector(".langs").hidden=!f||!S.tr;
   if(f)pages.forEach((p,i)=>{p.slide.className="slide"+(S.tr?" two":"");p.slide.innerHTML=slide(i,S.tr?S.lang:"",d.rate)})}
 $("pages").addEventListener("click",e=>{const b=e.target.closest("[data-rate]"),d=doc();if(!b||!d?.feedback)return;const n=+b.dataset.rate;d.rate=d.rate===n?0:n;for(const x of all("[data-rate]"))x.setAttribute("aria-pressed",+x.dataset.rate===d.rate);for(const x of all("[data-score]"))x.textContent=d.rate||"?";save()});
-function setTrial(on){$("trial").hidden=!on;$("cards").classList.toggle("four",on)}
+function setTrial(to){store=to||null;$("trial").hidden=!to;$("cards").classList.toggle("four",!!to);sync()}
 for(const g of all(".langs")){g.innerHTML=LANGS.map(([k,n,s])=>`<button data-lang="${k}" aria-label="${n}"><span>${n}</span><em>${s}</em></button>`).join("");for(const b of g.children)b.onclick=()=>{endText();S.lang=b.dataset.lang;words();save()}}
 
 /* ---- Sentenco lessons ----
@@ -458,6 +480,6 @@ listen(sheetSf);
   theme(S.theme);if(!LANGS.some(l=>l[0]===S.lang))S.lang=LANGS[0][0];words();layout();tabs();board();for(const e of["pd","bs"])ro.observe($(e));
   document.fonts?.ready.then(()=>{if(!dead)paintAll()});
   if(S.cur&&doc())await openDoc(S.cur)})();
-const unmount=()=>{endText();dead=true;stop.abort();ro.disconnect();if(timer)flush();try{sessionStorage.removeItem(SID)}catch{/* private window */}unlock?.();clearTimeout(tt);clearTimeout(tipAt);clearTimeout(sharp);for(const f of frames.values()){f.seen?.disconnect();clearTimeout(f.wait)}job++;pdf?.destroy();root.replaceChildren()};
+const unmount=()=>{endText();dead=true;stop.abort();ro.disconnect();if(timer)flush();try{sessionStorage.removeItem(SID)}catch{/* private window */}unlock?.();clearTimeout(tt);clearTimeout(gone);clearTimeout(tipAt);clearTimeout(sharp);for(const f of frames.values()){f.seen?.disconnect();clearTimeout(f.wait)}job++;pdf?.destroy();root.replaceChildren()};
 return{unmount,setTrial};
 }
