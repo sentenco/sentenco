@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { mountPdfBoard } from "./pdfBoard";
 import { PDF_BOARD_CSS } from "./pdfBoardCss";
 
-// The Sentenco player, opened by Board on the Teacher's Desk: lessons and PDFs as tabs, next to a whiteboard.
+// The Sentenco player, opened by Board on the Teacher's Desk: lessons, PDFs and a whiteboard as tabs.
 // Lessons open through their normal pages, so each one still checks the teacher's plan.
 export default function PdfBoard() {
   const box = useRef(null);
