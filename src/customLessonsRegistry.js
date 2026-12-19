@@ -182,6 +182,15 @@ export const CUSTOM_LESSONS = [
     desc: "25 minutes on one task type: four short texts with three gaps each and a box of six words. Pick the word that fits and learn why the look-alikes are wrong.",
   },
   {
+    slug: "atelier-define-it",
+    added: "2026-12-19",
+    popup: [720, 900],
+    title: "Omri: The Atelier 1, Define It",
+    tag: "The Atelier",
+    level: "B2+ to C1 · The Atelier",
+    desc: "For Omri. He explains a design technique with no preparation, studies a model lecture, sharpens his definitions and metaphors, then gives a two-minute lecture to a surprise audience. Comes with a teacher script that follows the slides.",
+  },
+  {
     slug: "think-lab-correlation",
     added: "2026-12-18",
     popup: [1036, 616],
