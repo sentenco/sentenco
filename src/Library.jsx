@@ -994,6 +994,18 @@ function openWheel() {
   );
 }
 
+// The Sentenco player gets its own window. If it is still open, this only brings it forward, so a class in
+// progress isn't cleared. If the browser blocks the window, it opens here instead.
+let boardWindow = null;
+function openBoard(navigate) {
+  if (boardWindow && !boardWindow.closed) { boardWindow.focus(); return; }
+  const w = Math.min(1280, window.screen.availWidth || 1280);
+  const h = window.screen.availHeight || 860;
+  const left = Math.max(0, Math.floor(((window.screen.availWidth || w) - w) / 2));
+  boardWindow = window.open("/library/board", "sentencoPlayer", `width=${w},height=${h},left=${left},top=0,toolbar=no,location=no,menubar=no,status=no,resizable=yes`);
+  if (!boardWindow) navigate("/library/board");
+}
+
 // Same popup pattern for the post-lesson Feedback Generator.
 function openFeedbackGenerator() {
   window.open("/library/feedback", "_blank");
@@ -1068,7 +1080,7 @@ function TodayFeature({ navigate }) {
     { key: "feedback", label: "Lesson Feedback", shortLabel: "Feedback", icon: todayFeedbackIcon, run: openFeedbackGenerator },
     { key: "wheel", label: "Spin the Wheel", shortLabel: "Wheel", icon: todayWheelIcon, run: openWheel },
     { key: "notebook", label: "Digital Notebook", shortLabel: "Notebook", icon: todayNotebookIcon, run: () => navigate("/library/notebook") },
-    { key: "board", label: "Slides and Board", shortLabel: "Board", icon: todayBoardIcon, run: () => navigate("/library/board") },
+    { key: "board", label: "Slides and Board", shortLabel: "Board", icon: todayBoardIcon, run: () => openBoard(navigate) },
     { key: "syllabus", label: "Syllabus Generator", shortLabel: "Syllabus", icon: todaySyllabusIcon, run: () => navigate("/library/syllabus") },
   ];
   const needsUnlock = plan === "free";
