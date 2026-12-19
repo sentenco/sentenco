@@ -140,7 +140,7 @@ export const BOARDS = {
   "personality-1": {
     words: [
       { w: "friendly", m: "nice to new people", s: ["FRIEND", "ly"] },
-      { w: "funny", m: "makes people laugh", s: ["FUN", "ny"] },
+      { w: "funny", m: "makes people laugh", s: ["FUN", "ny"], pic: "a-family-laughing" },
       { w: "shy", m: "quiet with new people", s: ["SHY"] },
       { w: "kind", m: "good to other people", s: ["KIND"] },
       { w: "quiet", m: "doesn't talk much", s: ["QUI", "et"] },
@@ -172,11 +172,11 @@ export const BOARDS = {
     words: [
       { w: "nice", m: "good, people like them", s: ["NICE"] },
       { w: "calm", m: "quiet and not worried", s: ["CALM"] },
-      { w: "loud", m: "talks with a big voice", s: ["LOUD"] },
-      { w: "careful", m: "slow and safe, makes no mistakes", s: ["CARE", "ful"] },
+      { w: "loud", m: "talks with a big voice", s: ["LOUD"], pic: "a-loud-man" },
+      { w: "careful", m: "slow and safe, makes no mistakes", s: ["CARE", "ful"], pic: "a-careful-driver" },
       { w: "helpful", m: "helps other people", s: ["HELP", "ful"] },
       { w: "serious", m: "doesn't laugh much", s: ["SE", "ri", "ous"] },
-      { w: "interesting", m: "people like to listen to them", s: ["IN", "ter", "est", "ing"] },
+      { w: "interesting", m: "people like to listen to them", s: ["IN", "ter", "est", "ing"], pic: "a-grandfather-telling-a-story" },
     ],
     questions: [
       { q: "Who is in your photo?", guide: ["This is my ___.", "He is ___.", "She is ___."], pics: [] },
@@ -200,12 +200,12 @@ export const BOARDS = {
 
   "personality-3": {
     words: [
-      { w: "tidy", m: "keeps things clean and in their place", s: ["TI", "dy"] },
+      { w: "tidy", m: "keeps things clean and in their place", s: ["TI", "dy"], pic: "a-tidy-bedroom" },
       { w: "busy", m: "has a lot to do", s: ["BU", "sy"] },
       { w: "polite", m: "says please and thank you", s: ["po", "LITE"] },
       { w: "noisy", m: "makes a lot of noise", s: ["NOI", "sy"] },
-      { w: "nervous", m: "a little scared and worried", s: ["NER", "vous"] },
-      { w: "relaxed", m: "calm, no stress", s: ["re", "LAXED"] },
+      { w: "nervous", m: "a little scared and worried", s: ["NER", "vous"], pic: "a-nervous-student" },
+      { w: "relaxed", m: "calm, no stress", s: ["re", "LAXED"], pic: "a-relaxed-person-on-a-sofa" },
     ],
     questions: [
       { q: "Are you tidy?", guide: ["Yes, I am.", "No, I'm not."], pics: ["a tidy bedroom"] },
