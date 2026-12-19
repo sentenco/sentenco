@@ -1067,6 +1067,7 @@ function TodayFeature({ navigate }) {
     { key: "feedback", label: "Lesson Feedback", shortLabel: "Feedback", icon: todayFeedbackIcon, run: openFeedbackGenerator },
     { key: "wheel", label: "Spin the Wheel", shortLabel: "Wheel", icon: todayWheelIcon, run: openWheel },
     { key: "notebook", label: "Digital Notebook", shortLabel: "Notebook", icon: todayNotebookIcon, run: () => navigate("/library/notebook") },
+    { key: "board", label: "Slides and Board", shortLabel: "Board", icon: null, run: () => navigate("/library/board") },
     { key: "syllabus", label: "Syllabus Generator", shortLabel: "Syllabus", icon: todaySyllabusIcon, run: () => navigate("/library/syllabus") },
   ];
   const needsUnlock = plan === "free";
@@ -1082,7 +1083,7 @@ function TodayFeature({ navigate }) {
       aria-disabled={!deskUnlocked}
       title={deskUnlocked ? t.label : deskLockTitle}
     >
-      <span className="tsq-pill-icon"><img src={t.icon} alt="" />{!deskUnlocked && <span className="tsq-pill-lock"><LockIcon /></span>}</span>
+      <span className="tsq-pill-icon">{t.icon ? <img src={t.icon} alt="" /> : <BoardIcon />}{!deskUnlocked && <span className="tsq-pill-lock"><LockIcon /></span>}</span>
       <span className="tsq-pill-name">{t.shortLabel}</span>
     </button>
   );
@@ -1108,6 +1109,15 @@ function TodayFeature({ navigate }) {
       </div>
 
     </div>
+  );
+}
+
+// Stands in until the Board button has a picture like the other desk tools.
+function BoardIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" style={{ display: "block", margin: 5 }} fill="none" stroke="#1B2A4A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="13" rx="2" /><path d="M12 4v13" /><path d="M8 21h8" />
+    </svg>
   );
 }
 
