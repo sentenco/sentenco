@@ -3,7 +3,7 @@
 export const PDF_BOARD_CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Figtree:wght@500&family=Quicksand:wght@600;700&family=Rubik:wght@500;700&display=swap');
 /* only the icons the player uses, in A to Z order; a new icon has to be added here too */
-@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=add,add_circle,apps,arrow_selector_tool,assignment,calendar_month,chevron_left,chevron_right,close,co_present,delete,delete_sweep,description,draw,edit,folder_open,forum,grid_on,home,ink_eraser,ink_highlighter,note_add,pause,play_arrow,redo,remove,replay,reviews,schedule,school,title,translate,undo&display=block');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=add,add_circle,apps,arrow_selector_tool,assignment,calendar_month,chevron_left,chevron_right,close,co_present,delete,delete_sweep,description,draw,edit,folder_open,forum,grid_on,home,ink_eraser,ink_highlighter,note_add,redo,remove,reviews,schedule,school,title,translate,undo&display=block');
 /* themes: the strip behind the tabs, the page, the bar's field, the tool in your hand */
 :is(.pb,.th)[data-look=coral]{--strip:linear-gradient(100deg,#FF8466,#FFB391);--on:#1B2A4A;--page:#FFF9F5;--field:#FCEBE2;--acc:linear-gradient(130deg,#FF6B4A,#FF9A62);--accink:#1B2A4A;--icon:#D4451F}
 :is(.pb,.th)[data-look=navy]{--strip:linear-gradient(100deg,#1B2A4A,#344C86);--on:#fff;--page:#F7F9FD;--field:#E8EDF7;--acc:linear-gradient(130deg,#FF6B4A,#FF9A62);--accink:#1B2A4A;--icon:#2F4A8A}
@@ -11,7 +11,7 @@ export const PDF_BOARD_CSS = `
 :is(.pb,.th)[data-look=sage]{--strip:linear-gradient(100deg,#B7DCC4,#E0EBBD);--on:#1F4433;--page:#FAFDF8;--field:#E7F2E7;--acc:linear-gradient(130deg,#23704F,#47875A);--accink:#fff;--icon:#23704F}
 :is(.pb,.th)[data-look=rose]{--strip:linear-gradient(100deg,#FBC1D3,#FFDCC4);--on:#5B1F3A;--page:#FFFAFB;--field:#FDEAF0;--acc:linear-gradient(130deg,#C2376C,#D65A68);--accink:#fff;--icon:#B93164}
 .pb,.pb *{box-sizing:border-box;min-width:0}
-.pb{--navy:#1B2A4A;--soft:#46557C;--sh:0 1px 2px #1b2a4a14,0 8px 24px #1b2a4a17;color-scheme:light;position:fixed;inset:0;overflow:hidden;letter-spacing:0;text-align:left;display:grid;grid-template:auto auto auto minmax(0,1fr) auto/minmax(0,1fr);background:var(--page,#fff);color:var(--navy);font:600 15px/1.4 Quicksand,system-ui,sans-serif}
+.pb{--navy:#1B2A4A;--soft:#46557C;--sh:0 1px 2px #1b2a4a14,0 8px 24px #1b2a4a17;color-scheme:light;position:fixed;inset:0;overflow:hidden;letter-spacing:0;text-align:left;display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);background:var(--page,#fff);color:var(--navy);font:600 15px/1.4 Quicksand,system-ui,sans-serif}
 .pb [hidden]{display:none!important}
 .pb button{font:inherit;color:inherit;background:none;border:0;border-radius:99px;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;flex:none;transition:background-color .15s,transform .15s}
 .pb button:disabled{opacity:.35;cursor:default}
@@ -26,6 +26,12 @@ export const PDF_BOARD_CSS = `
 .pb :is(#home,#plus):hover{background:#ffffff47}
 .pb #tabs{display:flex;align-items:flex-end;flex:0 1 auto;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:0 12px}
 .pb .tab{position:relative;display:flex;align-items:center;flex:0 1 206px;width:206px;min-width:112px;height:41px;border-radius:13px 13px 0 0}
+.pb .moving .tab{transition:transform .16s}
+.pb .moving .tab::before{opacity:0!important}
+.pb .moving .tab.on::before{opacity:1!important}
+.pb .moving .tab button{cursor:grabbing}
+.pb #tabs .tab.drag{transition:none;z-index:3}
+.pb .tab.drag:not(.on){background:var(--page);color:var(--navy);box-shadow:0 2px 10px #1b2a4a2e}
 .pb .tab.pin{flex:none;width:auto}
 .pb .tab>button:first-child{flex:1;justify-content:flex-start;height:100%;padding:0 6px 0 14px;border-radius:13px;outline-offset:-4px}
 .pb .tab.pin>button:first-child{padding-right:17px}
@@ -55,8 +61,7 @@ export const PDF_BOARD_CSS = `
 .pb label.field{cursor:text}
 
 /* the page */
-.pb #bars{grid-row:2}
-.pb #stage{grid-row:4;position:relative}
+.pb #stage{grid-row:3;position:relative}
 .pb .pane{position:absolute;inset:0}
 .pb #bd{inset:5px 18px 14px;border-radius:16px;box-shadow:var(--sh)}
 .pb .pane.off{visibility:hidden;z-index:-1}
@@ -129,28 +134,6 @@ export const PDF_BOARD_CSS = `
 .pb .langs button[aria-pressed=true]{background:#fff;color:var(--navy);font-weight:700;box-shadow:0 1px 3px #1b2a4a26}
 .pb .langs em{display:none;font-style:normal}
 
-/* trial class: the time */
-.pb #plan{grid-row:3;display:flex;align-items:center;gap:6px;margin:5px 18px 3px;color:var(--soft)}
-.pb #bars[hidden]+#plan{margin-top:12px}
-.pb #plan>button{width:38px;height:38px}
-.pb #plan>button:hover:not(:disabled){background:var(--field);color:var(--navy)}
-.pb #plan #tgo{width:auto;min-width:98px;padding:0 15px 0 9px;gap:4px;background:var(--acc);color:var(--accink);font-variant-numeric:tabular-nums}
-.pb #plan #tgo:hover{background:var(--acc);filter:brightness(1.05)}
-.pb #plan #tgo.late{background:#C62F25;color:#fff}
-.pb #tgo i{font-variation-settings:"FILL" 1}
-.pb #steps{flex:1;display:flex;gap:5px}
-.pb #steps button{position:relative;flex:1 1 0;height:42px;border-radius:13px;background:var(--field);flex-direction:column;gap:0;line-height:1.2;overflow:hidden;box-shadow:inset 0 0 0 2px #0000}
-.pb #steps b{font-size:14px;font-weight:700}
-.pb #steps small{font-size:12px;font-variant-numeric:tabular-nums}
-.pb #steps button::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:var(--p,0);background:var(--icon)}
-.pb #steps .now{background:#fff;color:var(--navy);box-shadow:inset 0 0 0 2px var(--icon)}
-.pb #steps .past{opacity:.78}
-.pb #todo{position:fixed;z-index:9;width:340px;max-width:calc(100vw - 24px);background:#fff;border-radius:18px;box-shadow:0 2px 4px #1b2a4a1a,0 14px 40px #1b2a4a33;padding:15px 18px 16px}
-.pb #todo h3{font:700 20px/1.2 "Baloo 2",system-ui,sans-serif;margin:0 0 6px;color:var(--navy)}
-.pb #todo ul{margin:0;padding:0 0 0 18px;display:grid;gap:6px}
-.pb #todo li::marker{color:var(--icon)}
-.pb #todo button{margin-top:13px;height:36px;padding:0 16px;background:var(--field);font-weight:700}
-
 /* trial class: the Feedback slides, measured in hundredths of the slide's width */
 .pb .slide{position:absolute;inset:0;font-size:calc(var(--w)/100);display:flex;flex-direction:column;padding:4.2em 5em;color:var(--navy)}
 .pb #pages .sf:has(.slide){border-radius:16px}
@@ -177,7 +160,7 @@ export const PDF_BOARD_CSS = `
 .pb .info span{font-size:1.95em;line-height:1.35;align-self:start}
 
 /* the writing tools */
-.pb #dock{grid-row:5;justify-self:center;display:flex;align-items:center;gap:3px;margin:0 16px 15px;padding:6px 10px;background:#fff;border-radius:99px;box-shadow:0 1px 2px #1b2a4a14,0 8px 28px #1b2a4a21;max-width:calc(100% - 32px);overflow-x:auto;scrollbar-width:none;z-index:2}
+.pb #dock{grid-row:4;justify-self:center;display:flex;align-items:center;gap:3px;margin:0 16px 15px;padding:6px 10px;background:#fff;border-radius:99px;box-shadow:0 1px 2px #1b2a4a14,0 8px 28px #1b2a4a21;max-width:calc(100% - 32px);overflow-x:auto;scrollbar-width:none;z-index:2}
 .pb #dock button{width:42px;height:42px}
 .pb #dock button:hover:not(:disabled){background:var(--field)}
 .pb #dock [data-t][aria-pressed=true]{background:var(--acc);color:var(--accink)}
@@ -232,8 +215,6 @@ export const PDF_BOARD_CSS = `
 .pb #folder h1{font-size:28px;margin-bottom:18px}
 .pb #pbar .langs button{padding:0 7px;height:30px}
 .pb #pbar:has(.langs:not([hidden])) #pname{display:none}
-.pb #plan{margin:4px 10px 2px;gap:3px}
-.pb #steps button:not(.now){display:none}
 }
 @media(prefers-reduced-motion:reduce){.pb *{transition:none!important}}
 `;
