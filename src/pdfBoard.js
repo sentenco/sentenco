@@ -5,6 +5,7 @@
 
 import { folders, LANGS, SLIDES, slide, WHO } from "./trialClass";
 import { PLAYER_START } from "./playerWindow";
+import { lightPdf } from "./lightPdf";
 
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
 let lib;
@@ -293,9 +294,10 @@ for(const id of["ps","bs","ls"])$(id).addEventListener("pointerdown",e=>{if(S.to
    Only for the site owner. One click opens two tabs next to the board: the folder of trial PDFs and the Feedback slides.
    The PDFs are kept in the owner's account (store), with a copy in this browser under "trial/" so they open at once.
    In the browser's list, "up" means it is in the account, and "gone" is when it was removed: it is hidden, and deleted
-   from the account a little later, so Undo can bring it back. */
+   from the account a little later, so Undo can bring it back.
+   A heavy PDF is made smaller first (lightPdf.js), because the account takes files up to 50 MB. */
 let store=null, syncing=null, saved="", gone=0, pickAt=0;
-const UNDO=8000;
+const UNDO=8000, HEAVY=20e6;
 // The level used to be saved as "Adults, Beginner". Who it is for is kept apart now, because the card shows only the title and the level.
 const split=l=>(l||[]).map(t=>{const m=/^(Kids|Teens|Adults), (.+)$/.exec(t.level);return m?{...t,who:m[1],level:m[2]}:t});
 const folder=async()=>split(await kv("readonly",s=>s.get("trial")));
@@ -306,12 +308,18 @@ function showSaved(is){if(is!==undefined)saved=is;$("tsave").lastChild.textConte
 // Brings this browser and the account in step: new PDFs go up, removed ones are deleted, and the rest is listed here.
 function sync(){const to=store;if(!to||dead)return;syncing??=(async()=>{const run=()=>syncNow(to);await(navigator.locks?navigator.locks.request("trial-sync",run):run())})()
     .catch(()=>{if(!dead)showSaved("no")}).finally(()=>{syncing=null;if(!dead&&store!==to)sync()});return syncing}
+// Swaps a heavy PDF for its light copy. If that doesn't work or doesn't help, the PDF stays as it is.
+async function lighter(t,file,nth){if(file.size<=HEAVY)return file;
+  try{const light=await lightPdf(await pdfLib(),file,(i,all)=>{if(dead)return false;showSaved(`Making ${t.name} smaller${nth}: page ${i} of ${all}…`)});if(!light||light.size>file.size*.8)return file;
+    // Only if it is still in the folder: it may have been removed in the meantime.
+    await kv("readwrite",s=>{const k="trial/"+t.id,r=s.getKey(k);r.onsuccess=()=>{if(r.result)s.put(light,k)};return r});return light}catch(e){console.warn(e);return file}}
 async function syncNow(to){let l=await folder(),big="",n=0;const failed=[],there=await to.list(),has=new Set(there.map(t=>t.id)),news=l.filter(t=>!t.up&&!t.gone);
-  for(const t of news){if(dead)return;try{if(!has.has(t.id)){showSaved(`Saving to your account, ${++n} of ${news.length}…`);const file=await kv("readonly",s=>s.get("trial/"+t.id));if(!file)continue;await to.add(t,file);has.add(t.id);there.push(t)}await relist(l=>l.map(x=>x.id===t.id?{...x,up:true}:x))}catch(e){failed.push(t);if(/maximum allowed size|too large/i.test(e?.message))big=t.name}}
+  for(const t of news){if(dead)return;try{if(!has.has(t.id)){n++;const file=await kv("readonly",s=>s.get("trial/"+t.id));if(!file)continue;const light=await lighter(t,file,news.length>1?` (${n} of ${news.length})`:"");if(dead)return;
+    if((await folder()).find(x=>x.id===t.id)?.gone)continue;showSaved(`Saving to your account, ${n} of ${news.length}…`);await to.add(t,light);has.add(t.id);there.push(t)}await relist(l=>l.map(x=>x.id===t.id?{...x,up:true}:x))}catch(e){failed.push(t);if(/maximum allowed size|too large/i.test(e?.message))big=t.name}}
   // A PDF that was replaced is only deleted once the new one is safe in the account.
   for(const t of l.filter(t=>t.gone&&Date.now()-t.gone>=UNDO&&!failed.some(f=>f.name===t.name))){const now=(await folder()).find(x=>x.id===t.id);if(!now?.gone)continue;if(has.has(t.id))await to.remove(there.find(x=>x.id===t.id));has.delete(t.id);await relist(l=>l.filter(x=>x.id!==t.id))}
   await relist(l=>{const here=new Set(l.map(t=>t.id));return[...l.filter(t=>!t.up||has.has(t.id)),...there.filter(t=>has.has(t.id)&&!here.has(t.id)).map(t=>({...t,up:true}))]});
-  l=(await folder()).filter(t=>!t.gone);if(dead)return;showSaved(big?`${big} is too big for your account. Add a lighter copy.`:failed.length?"no":l.length?"ok":"");if(!$("folder").hidden)showFolder()}
+  l=(await folder()).filter(t=>!t.gone);if(dead)return;showSaved(big?`${big} is too big for your account. It still opens on this computer.`:failed.length?"no":l.length?"ok":"");if(!$("folder").hidden)showFolder()}
 function openTrial(){let d=S.docs.find(x=>x.trial);const f=S.docs.find(x=>x.feedback);
   if(!d){d={id:uid(),trial:true,folder:true,name:"Trial class",ink:{},zoom:1,pos:[0,0]};S.docs.push(d)}
   if(!f)S.docs.splice(S.docs.indexOf(d)+1,0,{id:uid(),feedback:true,name:"Feedback",ink:{},zoom:1,pos:[0,0]});
@@ -334,7 +342,7 @@ async function showFolder(){const l=(await folder().catch(()=>[])).filter(t=>!t.
     front.append(...f.list.map(t=>{const w=el("div","slot"),b=el("button","go"),x=el("button","x");b.append(el("b","",t.name));if(t.level!==f.name)b.append(el("small","",t.level));b.onclick=()=>pickTrial(t);
       x.title="Remove from the folder";x.setAttribute("aria-label",`Remove ${t.name}`);x.innerHTML='<i aria-hidden="true">close</i>';
       // The file itself is only deleted a little later, so Undo can bring it back.
-      x.onclick=async()=>{const set=at=>relist(l=>l.map(y=>{if(y.id!==t.id)return y;const z={...y};delete z.gone;return at?{...z,gone:at}:z})).then(showFolder,oops);await set(Date.now());toast(`Removed ${t.name}`,"Undo",()=>set(0));clearTimeout(gone);gone=setTimeout(sync,UNDO+500)};
+      x.onclick=async()=>{const set=at=>relist(l=>l.map(y=>{if(y.id!==t.id)return y;const z={...y};delete z.gone;return at?{...z,gone:at}:z})).then(showFolder,oops);await set(Date.now());toast(`Removed ${t.name}`,"Undo",()=>set(0));clearTimeout(gone);gone=setTimeout(()=>(syncing||Promise.resolve()).then(sync),UNDO+500)};
       w.append(b,x);return w}));
     if(!f.list.length)front.append(el("p","none","No lessons yet"));box.append(pics,front);return box}))}
 for(const b of $("who").children)b.onclick=()=>{S.who=b.dataset.who;showFolder();save()};
