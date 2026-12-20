@@ -350,6 +350,12 @@ import RouteAccessGate from './RouteAccessGate.jsx'
 import AppErrorBoundary from './AppErrorBoundary.jsx'
 import ErrorPage from './ErrorPage.jsx'
 
+// Keeps a small "Sentenco will be right back" page in the browser, shown when Vercel is down (public/sw.js).
+// Not in the phone app or while developing.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !window.Capacitor) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}) })
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <AuthProvider>

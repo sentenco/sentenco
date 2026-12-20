@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sentenco will be right back</title>
+<link rel="icon" href="/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Figtree:wght@400;600;700;800&display=swap">
+<!-- Shown by sw.js when Vercel can't serve the site. It must work alone: no app code, only the picture and the logo it keeps. -->
+<style>
+body { margin: 0; }
+.ep { min-height: 100vh; box-sizing: border-box; background: #fff; color: #1B2A4A; font-family: Figtree, system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; padding: 22px 28px 28px; }
+.ep-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 800; }
+.ep-brand img { width: 34px; height: 34px; border-radius: 10px; }
+main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 12px 0 24px; }
+.ep-pic { height: min(270px, 33vh); width: auto; max-width: 100%; }
+.ep-eyebrow { font-size: 13px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #B5381C; }
+h1 { margin: 0; max-width: 520px; font-family: Fraunces, Georgia, serif; font-size: clamp(32px, 6vw, 46px); line-height: 1.06; letter-spacing: -0.02em; text-wrap: balance; }
+main > p { margin: 0; max-width: 440px; font-size: 17px; line-height: 1.55; color: #4A5470; text-wrap: pretty; }
+.ep-wait { display: flex; align-items: center; gap: 9px; padding: 8px 14px; border-radius: 999px; background: #FFF6E0; font-size: 14px; font-weight: 600; color: #6B5320; }
+.ep-wait i { width: 9px; height: 9px; border-radius: 50%; background: #E0A21B; flex: none; }
+button { min-height: 48px; margin-top: 6px; padding: 0 24px; border: none; border-radius: 999px; background: #D4421F; color: #fff; font: 700 16px Figtree, system-ui, sans-serif; cursor: pointer; }
+button:hover { background: #BF3A1A; }
+button:focus-visible, a:focus-visible { outline: 3px solid rgba(212,66,31,0.35); outline-offset: 2px; }
+.ep-help { margin: 0; text-align: center; font-size: 13px; color: #6B7290; }
+.ep-help a { color: #1B2A4A; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="ep">
+  <span class="ep-brand"><img src="/logo-sentenco.png" alt="">Sentenco</span>
+  <main>
+    <img class="ep-pic" src="/errors/down.jpg" alt="A teacher waiting with a cup of tea">
+    <span class="ep-eyebrow" id="eyebrow">Taking a short break</span>
+    <h1 id="title">Sentenco will be right back.</h1>
+    <p id="body">The company that hosts Sentenco is having trouble right now. Your lessons and saved work are safe.</p>
+    <div class="ep-wait" aria-live="polite"><i></i><span id="wait">Checking again in 30 seconds</span></div>
+    <button type="button" id="again">Try again now</button>
+  </main>
+  <p class="ep-help">Need help? <a href="mailto:hello@sentenco.com">Help and support</a></p>
+</div>
+<script>
+// Checks every 30 seconds and opens the page again as soon as Sentenco answers.
+(function () {
+  var left = 30, busy = false, wait = document.getElementById("wait");
+  function offline() {
+    document.getElementById("eyebrow").textContent = "No internet";
+    document.getElementById("title").textContent = "You're offline.";
+    document.getElementById("body").textContent = "Check your Wi-Fi or cable. Sentenco opens again by itself when you're back online.";
+  }
+  if (navigator.onLine === false) offline();
+  function check() {
+    if (busy) return;
+    busy = true; wait.textContent = "Checking now…";
+    fetch("/?up=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (r.ok) { wait.textContent = "It's back! Opening Sentenco…"; location.reload(); } else throw 0; })
+      .catch(function () { busy = false; left = 30; tick(); });
+  }
+  function tick() { if (!busy) wait.textContent = "Checking again in " + left + (left === 1 ? " second" : " seconds"); }
+  setInterval(function () { if (busy) return; left -= 1; if (left <= 0) check(); else tick(); }, 1000);
+  document.getElementById("again").onclick = check;
+  addEventListener("online", check);
+})();
+</script>
+</body>
+</html>
