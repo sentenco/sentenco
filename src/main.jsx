@@ -347,12 +347,15 @@ import LetterBoardPlay from './LetterBoardPlay.jsx'
 import { AuthProvider } from './AuthContext.jsx'
 import NameSync from './NameSync.jsx'
 import RouteAccessGate from './RouteAccessGate.jsx'
+import AppErrorBoundary from './AppErrorBoundary.jsx'
+import ErrorPage from './ErrorPage.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <AuthProvider>
       <>
         <BrowserRouter>
+          <AppErrorBoundary>
           <RouteAccessGate>
           <Routes>
             <Route path="/" element={<Library />} />
@@ -705,8 +708,10 @@ createRoot(document.getElementById('root')).render(
             <Route path="/library/spark/:lessonId" element={<IgniteLesson track="spark-kids" />} />
             <Route path="/lesson-player/:id" element={<LessonPlayerPage />} />
             <Route path="/teacher-guide/:level/:track" element={<TeacherGuide />} />
+            <Route path="*" element={<ErrorPage kind="notfound" />} />
           </Routes>
           </RouteAccessGate>
+          </AppErrorBoundary>
           <NameSync />
         </BrowserRouter>
         <Analytics />
