@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import AuthForm from "./AuthForm";
+import ErrorPage, { OpenAir } from "./ErrorPage.jsx";
 import { useAuth } from "./AuthContext";
 import { useCanSeeTeensAdults, useCanSeeTeensAdultsStories, isTeensAdultsPath } from "./audienceAccess";
 import { bookAgeTrack, storyIdFromPath } from "./bookAgeTrack";
@@ -37,23 +40,19 @@ export function requiredPlanFor(pathname) {
   return null;
 }
 
-function Screen({ title, text, actions }) {
-  return (
-    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#FBFAF7", padding: 24, fontFamily: "'Quicksand', sans-serif" }}>
-      <div style={{ maxWidth: 440, textAlign: "center", color: "#2B2A4A" }}>
-        <img src="/logo-sentenco.png" alt="" style={{ height: 40, marginBottom: 14 }} />
-        <h1 style={{ fontFamily: "'Fredoka', sans-serif", fontSize: 24, margin: "0 0 8px" }}>{title}</h1>
-        <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "#6B6E96", margin: "0 0 18px" }}>{text}</p>
-        {actions && <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>{actions}</div>}
-      </div>
-    </div>
-  );
+// "A1 Kids, Unit 2, Lesson 4", "Grammar" and so on: the lesson the teacher tried to open, for the card on the locked screen.
+const AREAS = { grammar: "Grammar", vocabulary: "Vocabulary", stress: "Word stress", writing: "Writing", listening: "Listening", forge: "Speaking: Forge", relay: "Speaking: Relay", ascend: "Speaking: Ascend", bridge: "Speaking: Bridge", derive: "Speaking: Derive", sequence: "Speaking: Sequence", shift: "Speaking: Shift" };
+function lessonName(pathname) {
+  const m = /\/curriculum\/(?:(teens|adults)\/)?([abc][12])\/unit\/(\w+)\/lesson\/(\w+)/i.exec(pathname);
+  if (m) return `${m[2].toUpperCase()} ${m[1] ? m[1][0].toUpperCase() + m[1].slice(1) : "Kids"}, Unit ${m[3]}, Lesson ${m[4]}`;
+  if (pathname.startsWith("/teacher-guide/")) return "Teacher guide";
+  const area = /^\/library\/([a-z]+)/.exec(pathname)?.[1];
+  return AREAS[area] ? `${AREAS[area]} lesson` : "Sentenco lesson";
 }
 
-const btn = (primary) => ({
-  fontFamily: "'Quicksand', sans-serif", fontWeight: 700, fontSize: 14, border: "none", borderRadius: 999, padding: "11px 24px", cursor: "pointer",
-  color: primary ? "#fff" : "#FF6B4A", background: primary ? "#FF6B4A" : "#FDECE5",
-});
+const LOCK = (
+  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B5381C" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+);
 
 export default function RouteAccessGate({ children }) {
   const { pathname } = useLocation();
@@ -61,6 +60,7 @@ export default function RouteAccessGate({ children }) {
   const { user, loading, plan, planInfo, planReady } = useAuth();
   const canSeeTeensAdults = useCanSeeTeensAdults();
   const canSeeStories = useCanSeeTeensAdultsStories();
+  const [authMode, setAuthMode] = useState(null);
   const need = requiredPlanFor(pathname);
   const teensAdults = isTeensAdultsPath(pathname);
   // Kids stories are free for everyone; Teens and Adults stories need paid access and are hidden otherwise.
@@ -68,47 +68,53 @@ export default function RouteAccessGate({ children }) {
   const hiddenStory = !!storyId && bookAgeTrack(storyId) !== "Kids" && !canSeeStories;
 
   if (!need && !teensAdults && !storyId) return children;
-  if (loading || !planReady) return <Screen title="One moment" text="Checking your access." />;
+  if (loading || !planReady) return <OpenAir title="One moment…" body="Checking your access." />;
   // Teens and Adults pages are hidden, not just locked, for accounts without Pro+.
-  if ((teensAdults && !canSeeTeensAdults) || hiddenStory) {
-    return (
-      <Screen
-        title="Page not found"
-        text="We couldn't find that page."
-        actions={<button type="button" style={btn(true)} onClick={() => navigate("/library")}>Back to Sentenco</button>}
-      />
-    );
-  }
+  if ((teensAdults && !canSeeTeensAdults) || hiddenStory) return <ErrorPage kind="notfound" />;
   if (!need) return children;
   if (RANK[plan] >= RANK[need]) return children;
 
-  const home = <button type="button" style={btn(false)} onClick={() => navigate("/library")}>Back to Sentenco</button>;
-  const plans = (label) => <button type="button" style={btn(true)} onClick={() => navigate("/library/subscription")}>{label}</button>;
   const tier = need === "pro_plus" ? "Pro+" : "Pro";
+  const card = (
+    <div className="ep-lesson">
+      <span className="ep-lock">{LOCK}</span>
+      <span className="ep-lesson-text"><small>The lesson you opened</small><b>{lessonName(pathname)}</b></span>
+      <span className="ep-tier">{tier}</span>
+    </div>
+  );
+  const free = <div className="ep-free"><i />7 days free · No card needed</div>;
+  const plans = () => navigate("/library/subscription");
+  const home = <button type="button" className="ep-soft-btn" onClick={() => navigate("/library")}>Back to Homeroom</button>;
+  const locked = { pic: "/errors/locked.jpg", alt: "A padlock and a golden key", picSize: "min(220px, 22vh)", tight: true };
 
   if (!user) {
     return (
-      <Screen
-        title="Sign in to open this lesson"
-        text={`This lesson is part of Sentenco ${tier}. Sign in, and start your free 7-day trial, no card needed.`}
-        actions={<>{plans("See how it works")}{home}</>}
-      />
+      <>
+        <OpenAir {...locked} eyebrow="Members only" title="Sign in to open this lesson." body={`This lesson is part of Sentenco ${tier}. Make a free account and try every lesson for 7 days.`}>
+          {card}{free}
+          <div className="ep-btns">
+            <button type="button" className="ep-main-btn" onClick={() => setAuthMode("signup")}>Sign up free</button>
+            <button type="button" className="ep-soft-btn" onClick={() => setAuthMode("login")}>Log in</button>
+          </div>
+        </OpenAir>
+        {authMode && <AuthForm mode={authMode} onClose={() => setAuthMode(null)} />}
+      </>
     );
   }
   if (!planInfo.notSetUp && planInfo.trialAvailable) {
     return (
-      <Screen
-        title={`This lesson is part of Sentenco ${tier}`}
-        text="Start your free 7-day trial to open it. No card needed."
-        actions={<>{plans("Start your free 7-day trial")}{home}</>}
-      />
+      <OpenAir {...locked} eyebrow={`Part of Sentenco ${tier}`} title={`This lesson is part of Sentenco ${tier}.`} body="Start your free trial to open it, and every other lesson, right away.">
+        {card}{free}
+        <div className="ep-btns"><button type="button" className="ep-main-btn" onClick={plans}>Start my free trial</button>{home}</div>
+      </OpenAir>
     );
   }
+  const title = need === "pro_plus" && plan === "pro" ? "This lesson is part of Pro+." : `This lesson is part of Sentenco ${tier}.`;
   return (
-    <Screen
-      title={need === "pro_plus" && plan === "pro" ? "This lesson is part of Pro+" : `This lesson is part of Sentenco ${tier}`}
-      text="Your access has ended or doesn't include this lesson. Paid plans open after the beta. If you were invited, redeem your code on the plans page."
-      actions={<>{plans("See plans or redeem a code")}{home}</>}
-    />
+    <OpenAir {...locked} eyebrow={`Part of Sentenco ${tier}`} title={title} body="Your trial has ended, or your plan doesn't include this lesson.">
+      {card}
+      <div className="ep-btns"><button type="button" className="ep-main-btn" onClick={plans}>See plans</button>{home}</div>
+      <p className="ep-small">Have an invite code? <button type="button" onClick={plans}>Redeem it here</button></p>
+    </OpenAir>
   );
 }
