@@ -5,6 +5,7 @@ import ErrorPage, { OpenAir } from "./ErrorPage.jsx";
 import { useAuth } from "./AuthContext";
 import { useCanSeeTeensAdults, useCanSeeTeensAdultsStories, isTeensAdultsPath } from "./audienceAccess";
 import { bookAgeTrack, storyIdFromPath } from "./bookAgeTrack";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 // Wraps every route. Lesson and activity pages that belong to a paid category
 // open only when the account's current plan covers them, so pasting a direct
@@ -68,7 +69,7 @@ export default function RouteAccessGate({ children }) {
   const hiddenStory = !!storyId && bookAgeTrack(storyId) !== "Kids" && !canSeeStories;
 
   if (!need && !teensAdults && !storyId) return children;
-  if (loading || !planReady) return <OpenAir title="One moment…" body="Checking your access." />;
+  if (loading || !planReady) return <LoadingScreen page text="Checking your access…" />;
   // Teens and Adults pages are hidden, not just locked, for accounts without Pro+.
   if ((teensAdults && !canSeeTeensAdults) || hiddenStory) return <ErrorPage kind="notfound" />;
   if (!need) return children;

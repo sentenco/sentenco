@@ -9,6 +9,7 @@ import { Ink, Items } from "./JustTalkInk.jsx";
 import { readPhoto } from "./justTalkPhoto.js";
 import { fitBoardWindow, useFitScale } from "./justTalkWindow.js";
 import FitBox from "./JustTalkFitBox.jsx";
+import ErrorPage from "./ErrorPage.jsx";
 
 // Just Talk Board: the owner's one-window lesson board for A1 speaking classes.
 // Pages: Warm-up (new or regular student) > Lesson (parts revealed one at a time) > More questions > free pages.
@@ -345,7 +346,7 @@ function Board({ check = false }) {
   }, [page, go, B, patch]);
 
   if (loading) return null;
-  if (user?.email?.toLowerCase() !== OWNER_EMAIL) return <div className="jtb"><style>{CSS}</style><p className="denied">Not available.</p></div>;
+  if (user?.email?.toLowerCase() !== OWNER_EMAIL) return <ErrorPage kind="private" />;
   if (!L || !B) return <div className="jtb"><style>{CSS}</style><p className="denied">This lesson doesn't have a board yet.</p></div>;
 
   const step = Math.min(doc.step, steps.length - 1);

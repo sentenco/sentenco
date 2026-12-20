@@ -5,6 +5,7 @@ import { useAuth } from "./AuthContext";
 import AuthForm from "./AuthForm";
 import { newDeckSlides, timeAgo } from "./slideDeckTypes";
 import ConfirmDialog from "./ConfirmDialog";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 export default function SlideDeckHub() {
   const navigate = useNavigate();
@@ -119,7 +120,7 @@ export default function SlideDeckHub() {
               ) : (
                 <div className="sdh-grid">
                   {loading ? (
-                    <div className="sdh-empty">Loading your decks…</div>
+                    <LoadingScreen small text="Loading your decks…" />
                   ) : decks.length === 0 ? (
                     <div className="sdh-empty">No decks yet — start one from the New deck tab.</div>
                   ) : (

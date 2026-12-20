@@ -19,6 +19,7 @@ import SlideStudy from "./slides/SlideStudy";
 import SlideActivate from "./slides/SlideActivate";
 import SlideWrapUp from "./slides/SlideWrapUp";
 import SlideTeacherGuide from "./slides/SlideTeacherGuide";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 const SLIDE_COMPONENTS = {
   title: SlideTitle,
@@ -175,7 +176,7 @@ export default function LessonPlayer({ lessonId: lessonIdProp }) {
     return (
       <div className={`lp-shell lp-shell--state ${shellStatePortraitClass}`}>
         <style>{CSS}</style>
-        <div className="lp-status">Loading lesson…</div>
+        <LoadingScreen text="Opening your lesson…" />
       </div>
     );
   }

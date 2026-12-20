@@ -4,6 +4,7 @@ import { supabase } from "./supabaseClient";
 import { useAuth } from "./AuthContext";
 import { timeAgo } from "./slideDeckTypes";
 import ConfirmDialog from "./ConfirmDialog";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 const ADMIN_EMAIL = "caldrin1999@gmail.com";
 const MAX_FILE_MB = 20;
@@ -291,7 +292,7 @@ export default function FileCabinet() {
                   </div>
 
                   {loading ? (
-                    <p className="fc-empty">Loading…</p>
+                    <LoadingScreen small />
                   ) : catFiles.length === 0 ? (
                     <div className="fc-empty-state">
                       {cat.key === "credential" ? <VaultIcon /> : <FolderIcon />}

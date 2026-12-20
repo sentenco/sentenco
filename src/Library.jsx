@@ -144,6 +144,7 @@ import RELAY_TRACKS from "./relayTracks";
 import BRIDGE_TRACKS from "./bridgeTracks";
 import DERIVE_TRACKS from "./deriveTracks";
 import SEQUENCE_TRACKS from "./sequenceTracks";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 const CATEGORIES = ["Articles", "Reading", "Speaking", "Grammar", "Vocabulary", "Writing", "Listening"];
 const CL_TAB_COLORS = { All: "#1B2A4A", Vocabulary: "#E0502F", Grammar: "#1B2A4A", "Exam Prep": "#6C5CE7" };
@@ -1786,7 +1787,7 @@ export default function Library() {
   }
 
   const genericContent = toolsLoading ? (
-    <p className="empty-msg">Loading library…</p>
+    <LoadingScreen text="Opening the library…" />
   ) : toolsError ? (
     <p className="empty-msg">Couldn't load the library right now. Please refresh.</p>
   ) : pageItems.length === 0 ? (
@@ -2173,7 +2174,7 @@ export default function Library() {
                 <div className={`grid-wrap ${category === "All" && !query.trim() && !showAllToday ? "grid-wrap--today" : (category === "Articles" || category === "Grammar" || category === "Reading" || category === "Speaking" || category === "Vocabulary" || category === "Writing" || category === "Listening" || category === "Customized Lessons") ? "grid-wrap--top" : ""}`} ref={gridWrapRef}>
         {category === "All" && !query.trim() && !showAllToday ? (
           toolsLoading ? (
-            <p className="empty-msg">Loading today's edition…</p>
+            <LoadingScreen small text="Loading today's edition…" />
           ) : (
             <TodayFeature navigate={navigate} />
           )
@@ -2195,7 +2196,7 @@ export default function Library() {
               </div>
               <ReadingRoomSwitch room="unseen" onChange={changeReadingRoom} />
               <div className="bkshf-row"></div>
-              <Suspense fallback={<p style={{ textAlign: "center", fontFamily: "'Nunito', sans-serif", fontWeight: 700, color: "#4E7099" }}>Loading the lessons...</p>}>
+              <Suspense fallback={<LoadingScreen text="Opening the lessons…" />}>
                 <UnseenHub canOpen={canOpenUnseen} />
               </Suspense>
             </div>

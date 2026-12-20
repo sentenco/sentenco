@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 const TRACK_META = {
   kids:   { label: "Kids",   color: "#D85A30", light: "#FAECE7", age: "Ages 6–12" },
@@ -274,10 +275,7 @@ export default function LessonsGrid({ level = "A1", ageTrack = "kids", onBackToL
       {/* ── Content ── */}
       <div className="lg-content">
         {loading && (
-          <div className="lg-loading">
-            <div className="lg-spinner" style={{ borderTopColor: track.color }} />
-            <span>Loading lessons…</span>
-          </div>
+          <LoadingScreen small text="Loading lessons…" />
         )}
         {!loading && error && (
           <div className="lg-error">

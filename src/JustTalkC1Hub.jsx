@@ -9,6 +9,7 @@ import { C1_S2 } from "./justTalkC1S2";
 import { C1_S3 } from "./justTalkC1S3";
 import { C1_S4 } from "./justTalkC1S4";
 import { C1_S5 } from "./justTalkC1S5";
+import ErrorPage from "./ErrorPage.jsx";
 
 // Just Talk C1-C2: the owner's private speaking course for advanced students.
 // Lesson pattern: Impromptu speech (wheel) > power language (trick, sound, phrases) > main task (6 formats)
@@ -52,7 +53,7 @@ export default function JustTalkC1Hub() {
   }, []);
 
   if (loading) return null;
-  if (user?.email?.toLowerCase() !== OWNER_EMAIL) return <p style={{ padding: 40, textAlign: "center", color: "#888" }}>Not available.</p>;
+  if (user?.email?.toLowerCase() !== OWNER_EMAIL) return <ErrorPage kind="private" bare />;
 
   return (
     <div className="tlp-wrap">

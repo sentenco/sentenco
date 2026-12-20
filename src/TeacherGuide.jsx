@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { supabase } from "./supabaseClient";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 const GUIDES = {
   "A1-kids": {
@@ -294,7 +295,7 @@ export default function TeacherGuide() {
         advLoading ? (
           <div className="tg-empty">
             <h1>Teacher's Guide</h1>
-            <p>Loading…</p>
+            <LoadingScreen text="Opening the teacher guide…" />
           </div>
         ) : advUnitGroups.length === 0 ? (
           <div className="tg-empty">

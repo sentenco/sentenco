@@ -4,6 +4,7 @@ import { useAuth } from "./AuthContext";
 import { unblockUser, useBlocked } from "./safetyApi.js";
 import SuggestedTeachers from "./SuggestedTeachers.jsx";
 import { getNetworkLists, getPeople, followUser, unfollowUser, respondConnection, removeConnection } from "./networkApi.js";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 // "Your network": requests waiting for you, your connections, your followers and the teachers you follow.
 
@@ -69,7 +70,7 @@ export default function TeacherNetwork() {
   const msg = (id) => <button type="button" className="tn-btn tn-btn--soft" onClick={() => navigate(`/library/messages?to=${id}`)}>Message</button>;
 
   let body = null;
-  if (lists === undefined) body = <p className="tn-status">Loading…</p>;
+  if (lists === undefined) body = <LoadingScreen small />;
   else if (lists === null) body = <p className="tn-status">Following and connecting need a quick database update first (sql/add_follow_and_connect.sql).</p>;
   else if (active === "blocked") {
     body = myBlocks.length === 0 ? (

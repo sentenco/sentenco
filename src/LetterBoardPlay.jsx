@@ -5,6 +5,7 @@ import { supabase } from "./supabaseClient";
 import { useAuth } from "./AuthContext";
 import { GROUPS, LEVELS, hasStory, levelStatus, normalizeItems, normalizeStory, taskTag } from "./letterBoardData";
 import { getLetterBoardSet } from "./letterBoardSets";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 // Letter Board: the play page. A one-to-one game for a teacher and a student.
 // The teacher picks a difficulty (which sets the number of tiles), the board
@@ -953,7 +954,7 @@ export default function LetterBoardPlay() {
       {err ? (
         <div className="lb-app lb-msgbox"><p>{err}</p></div>
       ) : !set ? (
-        <div className="lb-app lb-msgbox"><p>Loading...</p></div>
+        <LoadingScreen page text="Opening the game…" />
       ) : screen === "reading" ? (
         <StoryRead
           title={set.title}

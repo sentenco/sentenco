@@ -345,6 +345,7 @@ import NameSync from './NameSync.jsx'
 import RouteAccessGate from './RouteAccessGate.jsx'
 import AppErrorBoundary from './AppErrorBoundary.jsx'
 import ErrorPage from './ErrorPage.jsx'
+import LoadingScreen from './LoadingScreen.jsx'
 
 // Keeps a small "Sentenco will be right back" page in the browser, shown when Vercel is down (public/sw.js).
 // Not in the phone app or while developing.
@@ -590,15 +591,15 @@ createRoot(document.getElementById('root')).render(
             <Route path="/library/admin/reports" element={<LibraryPageShell><AdminReports /></LibraryPageShell>} />
             <Route path="/library/admin/access" element={<AdminAccess />} />
             <Route path="/library/admin/payments" element={<AdminPayments />} />
-            <Route path="/library/board" element={<Suspense fallback={null}><PdfBoard /></Suspense>} />
-            <Route path="/library/class-ledger" element={<LibraryPageShell><Suspense fallback={null}><ClassLedger /></Suspense></LibraryPageShell>} />
-            <Route path="/library/just-talk" element={<LibraryPageShell><Suspense fallback={null}><JustTalkHub /></Suspense></LibraryPageShell>} />
-            <Route path="/library/just-talk/:topic/:n/board" element={<Suspense fallback={null}><JustTalkBoard /></Suspense>} />
-            <Route path="/library/just-talk/:stage/check-in/board" element={<Suspense fallback={null}><JustTalkBoard check /></Suspense>} />
-            <Route path="/library/just-talk-b1" element={<LibraryPageShell><Suspense fallback={null}><JustTalkB1Hub /></Suspense></LibraryPageShell>} />
-            <Route path="/library/just-talk-b1/:lesson/board" element={<Suspense fallback={null}><JustTalkB1Board /></Suspense>} />
-            <Route path="/library/just-talk-c1" element={<LibraryPageShell><Suspense fallback={null}><JustTalkC1Hub /></Suspense></LibraryPageShell>} />
-            <Route path="/library/just-talk-c1/:lesson/board" element={<Suspense fallback={null}><JustTalkC1Board /></Suspense>} />
+            <Route path="/library/board" element={<Suspense fallback={<LoadingScreen page />}><PdfBoard /></Suspense>} />
+            <Route path="/library/class-ledger" element={<LibraryPageShell><Suspense fallback={<LoadingScreen />}><ClassLedger /></Suspense></LibraryPageShell>} />
+            <Route path="/library/just-talk" element={<LibraryPageShell><Suspense fallback={<LoadingScreen />}><JustTalkHub /></Suspense></LibraryPageShell>} />
+            <Route path="/library/just-talk/:topic/:n/board" element={<Suspense fallback={<LoadingScreen page />}><JustTalkBoard /></Suspense>} />
+            <Route path="/library/just-talk/:stage/check-in/board" element={<Suspense fallback={<LoadingScreen page />}><JustTalkBoard check /></Suspense>} />
+            <Route path="/library/just-talk-b1" element={<LibraryPageShell><Suspense fallback={<LoadingScreen />}><JustTalkB1Hub /></Suspense></LibraryPageShell>} />
+            <Route path="/library/just-talk-b1/:lesson/board" element={<Suspense fallback={<LoadingScreen page />}><JustTalkB1Board /></Suspense>} />
+            <Route path="/library/just-talk-c1" element={<LibraryPageShell><Suspense fallback={<LoadingScreen />}><JustTalkC1Hub /></Suspense></LibraryPageShell>} />
+            <Route path="/library/just-talk-c1/:lesson/board" element={<Suspense fallback={<LoadingScreen page />}><JustTalkC1Board /></Suspense>} />
             <Route path="/library/teacher/:id" element={<LibraryPageShell><TeacherProfile /></LibraryPageShell>} />
             <Route path="/library/network" element={<LibraryPageShell><TeacherNetwork /></LibraryPageShell>} />
             <Route path="/library/forge" element={<LibraryPageShell><ForgeHub /></LibraryPageShell>} />

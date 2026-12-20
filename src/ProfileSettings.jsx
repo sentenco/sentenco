@@ -7,6 +7,7 @@ import tier2Img from "./assets/community/badges/tier2-1-2yrs.png";
 import tier3Img from "./assets/community/badges/tier3-3-5yrs.png";
 import tier4Img from "./assets/community/badges/tier4-5-10yrs.png";
 import tier5Img from "./assets/community/badges/tier5-10-plus-yrs.png";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 function initials(name) {
   const parts = (name || "").trim().split(/\s+/).filter(Boolean);
@@ -175,7 +176,7 @@ export default function ProfileSettings({ onClose, onSaved }) {
         {cropSrc && <AvatarCropper src={cropSrc} onCancel={closeCropper} onDone={handleCropDone} />}
 
         {loading ? (
-          <p className="ps-loading">Loading…</p>
+          <LoadingScreen text="Opening your settings…" />
         ) : (
           <>
             <div className="ps-head">

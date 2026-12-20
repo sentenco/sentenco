@@ -8,6 +8,7 @@ import { readPhoto } from "./justTalkPhoto.js";
 import { fitBoardWindow, useFitScale } from "./justTalkWindow.js";
 import FitBox from "./JustTalkFitBox.jsx";
 import { ONAIR_CSS as CSS } from "./justTalkOnAirCss.js";
+import ErrorPage from "./ErrorPage.jsx";
 
 // Just Talk Board for B1-B2: a lighter board for students who can talk without a translator.
 // One step at a time (hook, facts, words, grammar, discuss, challenge, wrap-up), a "Fix it" drawer
@@ -141,7 +142,7 @@ function Board() {
   }, [page, loading, user]);
 
   if (loading) return null;
-  if (user?.email?.toLowerCase() !== OWNER_EMAIL) return <div className="jt1"><style>{CSS}</style><p className="denied">Not available.</p></div>;
+  if (user?.email?.toLowerCase() !== OWNER_EMAIL) return <ErrorPage kind="private" />;
   if (!L || !B) return <div className="jt1"><style>{CSS}</style><p className="denied">This lesson doesn't have a board yet.</p></div>;
 
   const step = Math.min(doc.step, steps.length - 1);
