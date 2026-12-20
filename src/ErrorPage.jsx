@@ -24,27 +24,36 @@ const PAGES = {
   },
 };
 
-export default function ErrorPage({ kind = "notfound" }) {
-  const p = PAGES[kind] || PAGES.notfound;
+// The shared "Open air" page: logo, picture, small title, big title, one line, then whatever comes under it.
+export function OpenAir({ pic, alt, eyebrow, title, body, picSize, tight, children }) {
   return (
     <div className="ep">
       <style>{CSS}</style>
       <header className="ep-top">
         <a href="/library" className="ep-brand"><img src="/logo-sentenco.png" alt="" />Sentenco</a>
       </header>
-      <main className="ep-main">
-        <img className="ep-pic" src={p.pic} alt={p.alt} />
-        <span className="ep-eyebrow">{p.eyebrow}</span>
-        <h1>{p.title}</h1>
-        <p>{p.body}</p>
-        <div className="ep-btns">
-          {p.buttons.map(([label, go], i) => (
-            <button key={label} type="button" className={i === 0 ? "ep-main-btn" : "ep-soft-btn"} onClick={go}>{label}</button>
-          ))}
-        </div>
+      <main className={tight ? "ep-main ep-tight" : "ep-main"}>
+        {pic && <img className="ep-pic" src={pic} alt={alt} style={picSize ? { height: picSize } : undefined} />}
+        {eyebrow && <span className="ep-eyebrow">{eyebrow}</span>}
+        <h1>{title}</h1>
+        {body && <p>{body}</p>}
+        {children}
       </main>
       <p className="ep-help">Need help? <a href={`mailto:${SUPPORT_EMAIL}`}>Help and support</a></p>
     </div>
+  );
+}
+
+export default function ErrorPage({ kind = "notfound" }) {
+  const p = PAGES[kind] || PAGES.notfound;
+  return (
+    <OpenAir pic={p.pic} alt={p.alt} eyebrow={p.eyebrow} title={p.title} body={p.body}>
+      <div className="ep-btns">
+        {p.buttons.map(([label, go], i) => (
+          <button key={label} type="button" className={i === 0 ? "ep-main-btn" : "ep-soft-btn"} onClick={go}>{label}</button>
+        ))}
+      </div>
+    </OpenAir>
   );
 }
 
@@ -55,6 +64,8 @@ const CSS = `
 .ep-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 800; color: #1B2A4A; text-decoration: none; }
 .ep-brand img { width: 34px; height: 34px; border-radius: 10px; }
 .ep-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 12px 0 24px; }
+.ep-tight { gap: 11px; padding-bottom: 12px; }
+.ep-tight h1 { font-size: clamp(30px, 5.4vw, 42px); }
 .ep-pic { height: min(290px, 38vh); width: auto; max-width: 100%; }
 .ep-eyebrow { font-size: 13px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #B5381C; }
 .ep h1 { margin: 0; max-width: 520px; font-family: Fraunces, Georgia, serif; font-size: clamp(32px, 6vw, 46px); line-height: 1.06; letter-spacing: -0.02em; text-wrap: balance; }
@@ -68,4 +79,15 @@ const CSS = `
 .ep-btns button:focus-visible, .ep a:focus-visible { outline: 3px solid rgba(212,66,31,0.35); outline-offset: 2px; }
 .ep-help { margin: 0; text-align: center; font-size: 13px; color: #6B7290; }
 .ep-help a { color: #1B2A4A; font-weight: 700; }
+.ep-lesson { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px; box-sizing: border-box; padding: 12px 14px; border-radius: 16px; border: 1px solid #EFE3D8; background: #FFFCFA; text-align: left; }
+.ep-lock { width: 36px; height: 36px; border-radius: 50%; background: #FFE6DD; display: flex; align-items: center; justify-content: center; flex: none; }
+.ep-lesson-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ep-lesson-text small { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #6B7290; }
+.ep-lesson-text b { font-size: 15px; overflow-wrap: anywhere; }
+.ep-tier { padding: 4px 10px; border-radius: 999px; background: #1B2A4A; color: #fff; font-size: 13px; font-weight: 800; flex: none; }
+.ep-free { display: flex; align-items: center; gap: 9px; padding: 8px 14px; border-radius: 999px; background: #EAF6EF; font-size: 14px; font-weight: 600; color: #1F6B45; }
+.ep-free i { width: 9px; height: 9px; border-radius: 50%; background: #2E9E6A; flex: none; }
+.ep-small { margin: 0; font-size: 14px; color: #6B7290; }
+.ep-small button { border: none; background: none; padding: 0; font: 700 14px Figtree, system-ui, sans-serif; color: #1B2A4A; text-decoration: underline; cursor: pointer; }
+.ep-wait-text { margin: 0; font-size: 15px; color: #6B7290; }
 `;
