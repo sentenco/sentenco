@@ -13,6 +13,7 @@ import { readPhoto } from "./justTalkPhoto.js";
 import { fitBoardWindow, useFitScale } from "./justTalkWindow.js";
 import FitBox from "./JustTalkFitBox.jsx";
 import { ONAIR_CSS } from "./justTalkOnAirCss.js";
+import ErrorPage from "./ErrorPage.jsx";
 
 // Just Talk Board for C1-C2: same board as B1-B2 (On Air look, annotation rail, Fix it, blank pages,
 // bottom step bar), recolored with the C1-C2 banner (plum, lavender, gold).
@@ -181,7 +182,7 @@ function Board() {
   const onTalked = useCallback((secs) => patch({ talked: secs }), [patch]);
 
   if (loading) return null;
-  if (user?.email?.toLowerCase() !== OWNER_EMAIL) return <div className="jt1 c1"><style>{CSS}</style><p className="denied">Not available.</p></div>;
+  if (user?.email?.toLowerCase() !== OWNER_EMAIL) return <ErrorPage kind="private" />;
   if (!L || !C) return <div className="jt1 c1"><style>{CSS}</style><p className="denied">This lesson doesn't have a board yet.</p></div>;
 
   const step = Math.min(doc.step, steps.length - 1);

@@ -5,6 +5,7 @@ import { useAuth } from "./AuthContext";
 import { STAGES, NAMES } from "./justTalkData";
 import { TLP_STYLES } from "./trackLevelStyles";
 import { BOARDS } from "./justTalkBoards";
+import ErrorPage from "./ErrorPage.jsx";
 
 // Just Talk A1-A2: the owner's private speaking course. Only the site owner's
 // account can open these pages. Every lesson and check-in opens as a Just Talk Board
@@ -21,7 +22,7 @@ function useOwner() {
 function Gate({ children }) {
   const { loading, ok } = useOwner();
   if (loading) return null;
-  if (!ok) return <div className="jt-shell"><style>{CSS}</style><p className="jt-denied">Not available.</p></div>;
+  if (!ok) return <ErrorPage kind="private" bare />;
   return children;
 }
 
@@ -177,7 +178,3 @@ const JT_HUB_CSS = `.tlp-toc.jt-toc { margin-bottom: 22px; }` + JT_LESSON_CSS;
 
 export default JustTalkHub;
 
-const CSS = `
-.jt-shell { min-height: 100vh; background: #FBFAF7; color: #2B2A4A; font-family: system-ui, sans-serif; }
-.jt-denied { padding: 60px 24px; text-align: center; color: #6F6A88; }
-`;

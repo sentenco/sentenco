@@ -5,6 +5,7 @@ import { useAuth } from "./AuthContext";
 import { TLP_STYLES } from "./trackLevelStyles";
 import { B1_STAGES, B1_THEMES, b1Slug } from "./justTalkB1Data";
 import { B1_BOARDS } from "./justTalkB1Boards";
+import ErrorPage from "./ErrorPage.jsx";
 
 // Just Talk B1-B2: the owner's private speaking course for students who can already hold a conversation.
 // 5 stages, 33 modules of 3 stand-alone lessons, a check-in after each stage. Each lesson opens as a Board.
@@ -38,7 +39,7 @@ export default function JustTalkB1Hub() {
   }, []);
 
   if (loading) return null;
-  if (user?.email?.toLowerCase() !== OWNER_EMAIL) return <p style={{ padding: 40, textAlign: "center", color: "#888" }}>Not available.</p>;
+  if (user?.email?.toLowerCase() !== OWNER_EMAIL) return <ErrorPage kind="private" bare />;
 
   const modCount = B1_STAGES.reduce((n, st) => n + st.modules.length, 0);
   const lessonCount = modCount * 3;

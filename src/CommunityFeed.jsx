@@ -11,6 +11,7 @@ import useCustomLessonAccess from "./useCustomLessonAccess";
 import { getFollowingIds } from "./networkApi.js";
 import { useBlocked, blockUser } from "./safetyApi.js";
 import ReportDialog from "./ReportDialog.jsx";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 const ADMIN_EMAIL = "caldrin1999@gmail.com";
 const AVATAR_HUES = ["#FF6B4A", "#7C5CFC", "#16BFAE", "#E0A72E", "#FF8A4C"];
@@ -1003,7 +1004,7 @@ export default function CommunityFeed({ holiday = false, afterStats, focusPostId
 
       <div className="cm-feed">
         {loadingPosts ? (
-          <p className="cm-empty">Loading…</p>
+          <LoadingScreen small />
         ) : shownPosts.length === 0 ? (
           <p className="cm-empty">
             {savedOnly ? "Nothing saved yet. Tap the bookmark on a post to keep it here." : authorId ? "No posts yet." : <>No posts yet{profile?.company_id ? ` in ${scope === "company" ? (profile.companies?.name || "your company") : "Universal"}` : ""}. Be the first to share something!</>}

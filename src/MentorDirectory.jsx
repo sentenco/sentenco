@@ -4,6 +4,7 @@ import { supabase } from "./supabaseClient";
 import { useAuth } from "./AuthContext";
 import { teachingBadge } from "./ProfileSettings.jsx";
 import { MENTOR_SPECIALTIES } from "./mentorConstants";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 function initials(name) {
   const parts = (name || "Teacher").split(" ").filter(Boolean);
@@ -73,7 +74,7 @@ export default function MentorDirectory() {
         )}
 
         {loading ? (
-          <p className="md-status">Loading…</p>
+          <LoadingScreen small />
         ) : visible.length === 0 ? (
           <p className="md-status">No mentors match yet, check back soon.</p>
         ) : (

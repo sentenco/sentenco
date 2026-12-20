@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { supabase } from "./supabaseClient";
+import ErrorPage from "./ErrorPage.jsx";
 
 const OWNER_EMAIL = "caldrin1999@gmail.com";
 const LOCAL_KEY = "sentenco_class_ledger_v1";
@@ -230,7 +231,7 @@ export default function ClassLedger() {
   if (!isOwner) {
     return (
       <div className="cl-page"><style>{CSS}</style>
-        <div className="cl-wrap"><div className="cl-card cl-empty">Not available.</div></div>
+        <ErrorPage kind="private" bare />
       </div>
     );
   }

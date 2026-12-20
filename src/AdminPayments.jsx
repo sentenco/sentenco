@@ -4,6 +4,7 @@ import { supabase } from "./supabaseClient";
 import { useAuth } from "./AuthContext";
 import { ADMIN_CSS } from "./adminStyles";
 import { lengthLabel } from "./passLengths";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 // Owner-only list of Maya payments: who paid, for which plan, how much, and when their pass ends.
 // The rows come from admin_list_payments(), which returns nothing unless the caller is the owner,
@@ -204,7 +205,7 @@ export default function AdminPayments() {
                   <button type="button" className="apy-btn is-soft" onClick={load}>Refresh</button>
                 </div>
 
-                {rows === null ? <p className="aac-status">Loading...</p> : shown.length === 0 ? (
+                {rows === null ? <LoadingScreen small /> : shown.length === 0 ? (
                   <p className="apy-empty">{filter === "paid" ? "No payments yet." : "Nothing here."}</p>
                 ) : (
                   <div className="apy-list">

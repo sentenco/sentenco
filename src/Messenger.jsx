@@ -8,6 +8,7 @@ import { blockUser, unblockUser, useBlocked } from "./safetyApi.js";
 import { teachingBadge } from "./ProfileSettings.jsx";
 import { CUSTOM_LESSONS, customLessonBySlug, openCustomLesson } from "./customLessonsRegistry";
 import useCustomLessonAccess from "./useCustomLessonAccess";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 const POLL_MS = 30000; // fallback safety net; realtime handles the instant path
 const QUICK_EMOJI = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
@@ -866,7 +867,7 @@ export default function Messenger() {
               )}
               <div className="mg-conv-list">
                 {loadingList ? (
-                  <p className="mg-empty-text">Loading…</p>
+                  <LoadingScreen small />
                 ) : conversations.length === 0 ? (
                   <div className="mg-empty-state">
                     <EmptyChatIcon />

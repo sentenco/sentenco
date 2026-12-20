@@ -11,6 +11,7 @@ import ReportDialog from "./ReportDialog.jsx";
 import ConfirmDialog from "./ConfirmDialog.jsx";
 import DeleteAccountDialog from "./DeleteAccountDialog.jsx";
 import { getNetworkState, getNetworkCounts, followUser, unfollowUser, requestConnection, removeConnection, respondConnection } from "./networkApi.js";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 function initialsOf(name) {
   const parts = (name || "Teacher").split(" ").filter(Boolean);
@@ -375,7 +376,7 @@ export default function TeacherProfile() {
       <style>{CSS}</style>
       <div className="tp-page">
         {loading ? (
-          <p className="tp-status">Loading…</p>
+          <LoadingScreen text="Opening the profile…" />
         ) : notFound ? (
           <p className="tp-status">Couldn't find that teacher.</p>
         ) : !isSelf && (iBlocked || blockedMe) ? (

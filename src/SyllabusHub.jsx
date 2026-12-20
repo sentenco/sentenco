@@ -5,6 +5,7 @@ import { useAuth } from "./AuthContext";
 import AuthForm from "./AuthForm";
 import { newSyllabusSessions, timeAgo } from "./syllabusTypes";
 import ConfirmDialog from "./ConfirmDialog";
+import LoadingScreen from "./LoadingScreen.jsx";
 
 const SKILL_COLORS = {
   grammar: "#3550B0",
@@ -129,7 +130,7 @@ export default function SyllabusHub() {
             <div className="syh-list-label">My syllabi{filteredSyllabi.length > 0 ? ` (${filteredSyllabi.length})` : ""}</div>
             <div className="syh-grid">
               {loading ? (
-                <div className="syh-empty">Loading your syllabi…</div>
+                <LoadingScreen small text="Loading your syllabi…" />
               ) : filteredSyllabi.length === 0 ? (
                 <div className="syh-empty">{query ? "No syllabi match your search." : "No syllabi yet, start one above."}</div>
               ) : (

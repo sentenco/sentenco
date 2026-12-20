@@ -22,16 +22,25 @@ const PAGES = {
     body: "We added something new while this page was open. Reload to get the newest version. Nothing is lost.",
     buttons: [["Reload now", () => window.location.reload()]],
   },
+  private: {
+    pic: "/errors/locked.jpg", alt: "A padlock and a golden key", eyebrow: "Private page",
+    title: "This page is private.",
+    body: "It's only open to the account it was made for. Everything else in Sentenco is right where you left it.",
+    buttons: [["Go to Homeroom", () => window.location.assign("/library")]],
+  },
 };
 
 // The shared "Open air" page: logo, picture, small title, big title, one line, then whatever comes under it.
-export function OpenAir({ pic, alt, eyebrow, title, body, picSize, tight, children }) {
+// bare: no logo bar and no help line, for pages that already sit inside the Sentenco menu.
+export function OpenAir({ pic, alt, eyebrow, title, body, picSize, tight, bare, children }) {
   return (
-    <div className="ep">
+    <div className={bare ? "ep ep-bare" : "ep"}>
       <style>{CSS}</style>
-      <header className="ep-top">
-        <a href="/library" className="ep-brand"><img src="/logo-sentenco.png" alt="" />Sentenco</a>
-      </header>
+      {!bare && (
+        <header className="ep-top">
+          <a href="/library" className="ep-brand"><img src="/logo-sentenco.png" alt="" />Sentenco</a>
+        </header>
+      )}
       <main className={tight ? "ep-main ep-tight" : "ep-main"}>
         {pic && <img className="ep-pic" src={pic} alt={alt} style={picSize ? { height: picSize } : undefined} />}
         {eyebrow && <span className="ep-eyebrow">{eyebrow}</span>}
@@ -39,15 +48,15 @@ export function OpenAir({ pic, alt, eyebrow, title, body, picSize, tight, childr
         {body && <p>{body}</p>}
         {children}
       </main>
-      <p className="ep-help">Need help? <a href={`mailto:${SUPPORT_EMAIL}`}>Help and support</a></p>
+      {!bare && <p className="ep-help">Need help? <a href={`mailto:${SUPPORT_EMAIL}`}>Help and support</a></p>}
     </div>
   );
 }
 
-export default function ErrorPage({ kind = "notfound" }) {
+export default function ErrorPage({ kind = "notfound", bare = false }) {
   const p = PAGES[kind] || PAGES.notfound;
   return (
-    <OpenAir pic={p.pic} alt={p.alt} eyebrow={p.eyebrow} title={p.title} body={p.body}>
+    <OpenAir pic={p.pic} alt={p.alt} eyebrow={p.eyebrow} title={p.title} body={p.body} bare={bare} picSize={bare ? "min(200px, 26vh)" : undefined} tight={bare}>
       <div className="ep-btns">
         {p.buttons.map(([label, go], i) => (
           <button key={label} type="button" className={i === 0 ? "ep-main-btn" : "ep-soft-btn"} onClick={go}>{label}</button>
@@ -77,6 +86,7 @@ const CSS = `
 .ep-soft-btn { background: #F5EFEA; color: #1B2A4A; }
 .ep-soft-btn:hover { background: #EDE4DC; }
 .ep-btns button:focus-visible, .ep a:focus-visible { outline: 3px solid rgba(212,66,31,0.35); outline-offset: 2px; }
+.ep-bare { min-height: 0; padding: 40px 20px 56px; }
 .ep-help { margin: 0; text-align: center; font-size: 13px; color: #6B7290; }
 .ep-help a { color: #1B2A4A; font-weight: 700; }
 .ep-lesson { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 420px; box-sizing: border-box; padding: 12px 14px; border-radius: 16px; border: 1px solid #EFE3D8; background: #FFFCFA; text-align: left; }
