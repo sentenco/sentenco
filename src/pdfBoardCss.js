@@ -3,7 +3,7 @@
 export const PDF_BOARD_CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Figtree:wght@500&family=Quicksand:wght@600;700&family=Rubik:wght@500;700&display=swap');
 /* only the icons the player uses, in A to Z order; a new icon has to be added here too */
-@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=add,add_circle,apps,arrow_forward,arrow_selector_tool,assignment,calendar_month,chevron_left,chevron_right,close,cloud_done,co_present,delete,delete_sweep,description,draw,edit,folder_open,forum,grid_on,home,ink_eraser,ink_highlighter,note_add,redo,remove,reviews,schedule,school,title,translate,undo&display=block');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=add,add_circle,apps,arrow_forward,arrow_right_alt,arrow_selector_tool,assignment,calendar_month,check,chevron_left,chevron_right,circle,close,cloud_done,co_present,content_copy,crop_square,delete,delete_forever,delete_sweep,description,draw,edit,favorite,flare,flip_to_front,folder_open,format_bold,forum,grid_on,highlight,home,horizontal_rule,ink_eraser,ink_highlighter,layers_clear,line_weight,note_add,question_mark,redo,remove,reviews,schedule,school,star,sync_alt,title,translate,undo&display=block');
 /* themes: the strip behind the tabs, the page, the bar's field, the tool in your hand */
 :is(.pb,.th)[data-look=coral]{--strip:linear-gradient(100deg,#FF8466,#FFB391);--on:#1B2A4A;--page:#FFF9F5;--field:#FCEBE2;--acc:linear-gradient(130deg,#FF6B4A,#FF9A62);--accink:#1B2A4A;--icon:#D4451F;--pan:#FF9576;--panink:#1B2A4A;--l1:#FFE3D8;--l2:#FFCDBA;--l3:#FFB197;--l4:#FF9576;--i4:#1B2A4A}
 :is(.pb,.th)[data-look=navy]{--strip:linear-gradient(100deg,#1B2A4A,#344C86);--on:#fff;--page:#F7F9FD;--field:#E8EDF7;--acc:linear-gradient(130deg,#FF6B4A,#FF9A62);--accink:#1B2A4A;--icon:#2F4A8A;--pan:#24386A;--panink:#fff;--l1:#DDE5F5;--l2:#BCC8E5;--l3:#97A9D2;--l4:#24386A;--i4:#fff}
@@ -68,8 +68,6 @@ export const PDF_BOARD_CSS = `
 .pb .scroll{position:absolute;inset:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#1b2a4a33 #0000}
 .pb #bs{background:#fff;border-radius:16px}
 .pb #pages{display:grid;padding:6px 14px 20px;width:max-content;min-width:100%;min-height:100%;place-content:center}
-.pb.hand .scroll{cursor:grab}
-.pb.hand .scroll:active{cursor:grabbing}
 .pb .sf{position:relative;background:#fff}
 .pb #pages .sf{box-shadow:var(--sh);border-radius:6px;overflow:hidden}
 .pb .sf canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -219,20 +217,49 @@ export const PDF_BOARD_CSS = `
 
 /* the writing tools */
 .pb #dock{grid-row:4;justify-self:center;display:flex;align-items:center;gap:3px;margin:0 16px 15px;padding:6px 10px;background:#fff;border-radius:99px;box-shadow:0 1px 2px #1b2a4a14,0 8px 28px #1b2a4a21;max-width:calc(100% - 32px);overflow-x:auto;scrollbar-width:none;z-index:2}
-.pb #dock button{width:42px;height:42px}
+.pb #dock button{width:42px;height:42px;position:relative;flex:none}
 .pb #dock button:hover:not(:disabled){background:var(--field)}
-.pb #dock [data-t][aria-pressed=true]{background:var(--acc);color:var(--accink)}
-.pb #dock [data-t][aria-pressed=true] i{font-variation-settings:"FILL" 1}
+.pb #dock :is([data-t],[data-m])[aria-pressed=true]{background:var(--acc);color:var(--accink)}
+.pb #dock :is([data-t],[data-m])[aria-pressed=true] i{font-variation-settings:"FILL" 1}
 .pb #dock hr{width:1px;height:22px;border:0;background:#1b2a4a24;margin:0 6px;flex:none}
-.pb #cols{display:contents}
-.pb #dock .c{width:33px}
-.pb .c::before{content:"";width:19px;height:19px;border-radius:50%;background:var(--c)}
-.pb .c[aria-pressed=true]::before{box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px var(--c)}
-.pb #size{flex-direction:column;gap:4px}
-.pb #size u{width:20px;height:2px;border-radius:9px;background:currentColor;opacity:.25}
-.pb #size u:nth-child(2){height:3.5px}
-.pb #size u:nth-child(3){height:6px}
-.pb #size[data-n="0"] u:nth-child(1),.pb #size[data-n="1"] u:nth-child(2),.pb #size[data-n="2"] u:nth-child(3){opacity:1}
+.pb #dock .car{position:absolute;right:6px;bottom:6px;width:0;height:0;border-style:solid;border-width:0 0 5px 5px;border-color:transparent transparent currentColor;opacity:.45}
+.pb #dock [aria-expanded=true]{background:var(--field)}
+.pb #fmt::before{content:"";width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1.5px #1b2a4a33}
+.pb i.fill{font-variation-settings:"FILL" 1!important}
+.pb .c::before{content:"";width:19px;height:19px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px #1b2a4a26}
+.pb .c[aria-pressed=true]::before{box-shadow:0 0 0 2.5px #fff,0 0 0 4.5px var(--c),0 0 0 5.5px #1b2a4a22}
+.pb.point .ink{cursor:none}
+/* the menus over the tools */
+.pb #menu{position:fixed;z-index:9;display:grid;gap:2px;padding:8px;background:#fff;border-radius:18px;box-shadow:0 1px 2px #1b2a4a14,0 12px 36px #1b2a4a2e;color:var(--navy);min-width:200px;max-width:calc(100vw - 16px)}
+.pb #menu[data-m=fmt]{width:252px;padding:6px 14px 14px}
+.pb #menu .row{justify-content:flex-start;gap:12px;height:42px;padding:0 16px 0 10px;border-radius:12px;font-size:15px;font-weight:600;width:100%}
+.pb #menu .row i{font-size:22px;color:var(--icon)}
+.pb #menu :is(.row,.tile):hover{background:var(--field)}
+.pb #menu :is(.row,.tile)[aria-pressed=true]{background:var(--field);box-shadow:inset 0 0 0 1.5px var(--icon)}
+.pb #menu .row.red,.pb #menu .row.red i{color:#C8321F}
+.pb #menu .tiles{display:flex;gap:2px}
+.pb #menu .tile{width:44px;height:44px;border-radius:12px}
+.pb #menu .tile i{font-size:26px}
+.pb #menu hr{border:0;height:1px;background:#1b2a4a1a;margin:4px 2px}
+.pb #menu h4{margin:10px 2px 8px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.pb #menu .cols{display:grid;grid-template-columns:repeat(6,1fr);gap:4px 2px;justify-items:center}
+.pb #menu .c{width:34px;height:34px}
+.pb #menu .c::before{width:24px;height:24px}
+.pb #menu .thick{display:flex;align-items:center;gap:12px}
+.pb #menu input[type=range]{flex:1;accent-color:var(--icon);margin:0;height:28px}
+.pb #menu .thick u{width:28px;display:grid;place-items:center}
+.pb #menu .thick u::before{content:"";width:min(28px,calc(var(--w)*.7px + 2px));height:min(28px,calc(var(--w)*.7px + 2px));border-radius:50%;background:var(--navy)}
+.pb #menu .seg{display:flex;background:var(--field);border-radius:12px;padding:3px;gap:2px;margin-bottom:6px}
+.pb #menu .seg button{flex:1;height:34px;border-radius:9px;font-size:14px;font-weight:600}
+.pb #menu .seg [aria-pressed=true]{background:#fff;box-shadow:0 1px 3px #1b2a4a26}
+/* the small bar over what you chose */
+.pb #selbar{position:fixed;z-index:9;display:flex;align-items:center;gap:1px;padding:4px 6px;background:#fff;border-radius:99px;box-shadow:0 1px 2px #1b2a4a14,0 8px 24px #1b2a4a2a;color:var(--navy)}
+.pb #selbar button{width:36px;height:36px}
+.pb #selbar button:hover{background:var(--field)}
+.pb #selbar i{font-size:21px}
+.pb #selbar .c{width:30px}
+.pb #selbar hr{width:1px;height:20px;border:0;background:#1b2a4a24;margin:0 4px}
+.pb #selbar .red{color:#C8321F}
 
 .pb #tip{position:fixed;z-index:11;pointer-events:none;max-width:240px;padding:5px 12px;border-radius:10px;background:var(--navy);color:#fff;font-size:14px;line-height:1.35}
 .pb #toast{position:fixed;left:50%;translate:-50%;bottom:86px;z-index:10;background:var(--navy);color:#fff;border-radius:16px;padding:6px 8px 6px 18px;display:flex;align-items:center;gap:8px;min-height:48px;max-width:calc(100vw - 24px)}
