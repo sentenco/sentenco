@@ -5,37 +5,33 @@ import defaultBook from "./storybookData";
 
 // Page count per chapter varies by book -- Kids stories use 3 Build-a-Sentence
 // items, Teens/Adults use 5 -- so the page list is derived from each chapter's
-// actual buildSentence length rather than a fixed constant.
+// actual buildSentence length rather than a fixed constant. The chapter's
+// picture (or the book cover) now lives in the colour block beside every
+// page, so there is no separate intro page any more.
 function getPageTypes(chapter) {
-  // Chapters with no real image (every book except Books 1 and 2) skip the
-  // intro page entirely -- with the image gone (see ChapterIntroPage) it was
-  // just a bare "Chapter N" + title screen, and the Story page immediately
-  // after already shows that same chapter number and title above the text.
-  const types = chapter.image
-    ? ["intro", "story", "questions", "truefalse"]
-    : ["story", "questions", "truefalse"];
+  const types = ["story", "questions", "truefalse"];
   chapter.buildSentence.forEach((_, i) => types.push(`build${i}`));
   types.push("mysentence");
   return types;
 }
+const SIZES = [1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4];
 const PAGE_LABELS = {
-  intro: "Chapter",
   story: "Story",
   questions: "Questions",
   truefalse: "True or False",
-  build0: "Build-a-Sentence",
-  build1: "Build-a-Sentence",
-  build2: "Build-a-Sentence",
-  build3: "Build-a-Sentence",
-  build4: "Build-a-Sentence",
   mysentence: "My Sentence",
 };
+// Each chapter gets its own colour block: [block, ring]. Repeats after five.
+const CHAPTER_COLORS = [
+  ["#FF5A36", "#FFC93C"],
+  ["#2E7BFF", "#7FD4FF"],
+  ["#12A66A", "#B8F0A0"],
+  ["#8B5CF6", "#FFB4E1"],
+  ["#F08A00", "#FFE066"],
+];
 
-// Card-header stage label -- pairs the brand with whichever page/slide type
-// is currently showing, using the same vocabulary as PAGE_LABELS above.
-function getStageLabel(view, pageType) {
+function getStageLabel(view) {
   if (view === "toc") return "Contents";
-  if (view === "chapter") return PAGE_LABELS[pageType] || "";
   return "";
 }
 
@@ -53,10 +49,8 @@ function BookHeader({ stage }) {
   );
 }
 
-// A tile's id is always its real target position (assigned once when the
-// tray is built from words.map((text, i) => ({ text, id: i }))), so a run
-// of built[i].id === i is a genuinely correct prefix -- reliable even when
-// the sentence repeats a word, unlike comparing built[i].text directly.
+const Icon = ({ name }) => <span className="ms" aria-hidden="true">{name}</span>;
+
 // Compares by TEXT, not by each tile's original position (its `id`). A word
 // that repeats in the sentence (e.g. "his" twice) exists as multiple tiles;
 // any one of them is a valid fit for a slot that needs that word, so the
@@ -76,36 +70,83 @@ function shuffle(arr) {
   return a;
 }
 
-function ChapterIntroPage({ chapter, imageAspect }) {
-  return (
-    <div className="sb-page sb-page--intro">
-      {chapter.image && (
-        <div className="sb-intro-image" style={imageAspect ? { aspectRatio: imageAspect } : undefined}>
-          <img src={chapter.image} alt={chapter.title} />
-        </div>
-      )}
-      <span className="sb-chapter-num">Chapter {chapter.number}</span>
-      <h2 className="sb-chapter-title">{chapter.title}</h2>
-    </div>
+// Splits a story into sentences for Read along, keeping anything inside
+// quotes together ("Good choice, Ellie! Milo is a good name!" stays one piece).
+// Books use either curly or straight quotes.
+function splitSentences(text) {
+  const out = [];
+  let cur = "";
+  let inQ = false;
+  const cut = () => { out.push(cur); cur = ""; };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    const next = text[i + 1] || "";
+    cur += c;
+    if (c === "“" || (c === '"' && !inQ)) { inQ = true; continue; }
+    if (c === "”" || c === '"') {
+      inQ = false;
+      if (/[.!?]/.test(text[i - 1]) && /^\s+[A-Z“"]/.test(text.slice(i + 1))) cut();
+      continue;
+    }
+    if (!inQ && /[.!?]/.test(c) && !/[.!?”"]/.test(next) && /^(\s|$)/.test(text.slice(i + 1))) cut();
+  }
+  if (cur.trim()) out.push(cur);
+  return out.map((s) => s.trim()).filter(Boolean);
+}
+
+// What people say gets a yellow highlight.
+function withQuotes(sentence) {
+  return sentence.split(/(“[^”]+”|"[^"]+")/g).map((part, i) =>
+    /^[“"]/.test(part) && part.length > 2 ? <q key={i}>{part}</q> : part
   );
 }
 
 function StoryPage({ chapter }) {
+  const sentences = useMemo(() => splitSentences(chapter.story), [chapter.story]);
+  const [lit, setLit] = useState(-1);
+  const step = () => setLit((n) => (n + 1 >= sentences.length ? -1 : n + 1));
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== " " || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, textarea, button, [contenteditable]")) return;
+      e.preventDefault();
+      setLit((n) => (n + 1 >= sentences.length ? -1 : n + 1));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sentences.length]);
+
+  useEffect(() => {
+    if (lit >= 0) document.querySelector(`.sbb-sn[data-i="${lit}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [lit]);
+
   return (
-    <div className="sb-page sb-page--story">
-      <span className="sb-chapter-num">Chapter {chapter.number}</span>
-      <h2 className="sb-chapter-title">{chapter.title}</h2>
-      <p className="sb-story-text">{chapter.story}</p>
-    </div>
+    <>
+      <h1 className="sbb-h1">{chapter.title}</h1>
+      <p className="sbb-story">
+        {sentences.map((s, i) => (
+          <span key={i} data-i={i} className={`sbb-sn ${i === lit ? "is-on" : ""}`} onClick={() => setLit(i === lit ? -1 : i)}>
+            {withQuotes(s)}{" "}
+          </span>
+        ))}
+      </p>
+      <div className="sbb-rl">
+        <button type="button" className={`sbb-act ${lit >= 0 ? "is-on" : ""}`} onClick={step}>
+          <Icon name="highlight" />Read along
+        </button>
+        <small>or press the space bar to light up the next sentence</small>
+      </div>
+    </>
   );
 }
 
-// Questions are plain strings in every book authored so far -- support an
-// optional { text, answer } shape too, so a future book can add an answer
-// without a data migration, and the "Show answer" button just doesn't
-// render for a question that doesn't have one.
+// Questions are plain strings in some books -- support an optional
+// { text, answer } shape too; Show answer only appears when there is one.
 function QuestionsPage({ chapter }) {
   const [revealed, setRevealed] = useState(() => new Set());
+  const items = chapter.questions.map((q) => (typeof q === "string" ? { text: q } : q));
+  const withAnswers = items.map((q, i) => (q.answer ? i : -1)).filter((i) => i >= 0);
+  const allOpen = withAnswers.length > 0 && withAnswers.every((i) => revealed.has(i));
 
   function toggle(i) {
     setRevealed((prev) => {
@@ -117,77 +158,68 @@ function QuestionsPage({ chapter }) {
   }
 
   return (
-    <div className="sb-page">
-      <h3 className="sb-page-title">Comprehension Questions</h3>
-      <p className="sb-page-hint">Talk about the story with your teacher.</p>
-      <div className="sb-qcards">
-        {chapter.questions.map((q, i) => {
-          const text = typeof q === "string" ? q : q.text;
-          const answer = typeof q === "string" ? undefined : q.answer;
-          const isOpen = revealed.has(i);
-          return (
-            <div key={i} className="sb-qcard">
-              <div className="sb-qcard-top">
-                <span className="sb-qnum">{i + 1}</span>
-                <span className="sb-qtext">{text}</span>
-                {answer && (
-                  <button type="button" className="sb-qreveal-btn" onClick={() => toggle(i)}>
-                    {isOpen ? "Hide answer" : "Show answer"}
-                  </button>
-                )}
-              </div>
-              {answer && isOpen && <p className="sb-qanswer">{answer}</p>}
-            </div>
-          );
-        })}
+    <>
+      <h1 className="sbb-h1">Talk about it!</h1>
+      {withAnswers.length > 0 && (
+        <div className="sbb-qtools">
+          <button type="button" className="sbb-act" onClick={() => setRevealed(allOpen ? new Set() : new Set(withAnswers))}>
+            <Icon name="visibility" />{allOpen ? "Hide all answers" : "Show all answers"}
+          </button>
+        </div>
+      )}
+      <div className="sbb-qs">
+        {items.map((q, i) => (
+          <div key={i} className="sbb-q">
+            <span className="sbb-q-n">{i + 1}</span>
+            <p className="sbb-q-t">{q.text}</p>
+            {q.answer && (
+              <button type="button" className="sbb-q-btn" onClick={() => toggle(i)}>
+                {revealed.has(i) ? "Hide" : "Show answer"}
+              </button>
+            )}
+            {q.answer && revealed.has(i) && <div className="sbb-q-a">{q.answer}</div>}
+          </div>
+        ))}
       </div>
-    </div>
+    </>
   );
 }
 
 function TrueFalsePage({ chapter }) {
   const [picks, setPicks] = useState({});
-
-  function pick(i, value) {
-    setPicks((prev) => ({ ...prev, [i]: value }));
-  }
+  const answered = Object.keys(picks).length;
+  const right = chapter.trueFalse.filter((t, i) => picks[i] === t.answer).length;
 
   return (
-    <div className="sb-page">
-      <h3 className="sb-page-title">True or False</h3>
-      <div className="sb-tf-grid">
+    <>
+      <h1 className="sbb-h1">True or False?</h1>
+      <div className="sbb-tf">
         {chapter.trueFalse.map((item, i) => {
           const picked = picks[i];
-          const isCorrect = picked !== undefined && picked === item.answer;
-          const isWrong = picked !== undefined && picked !== item.answer;
+          const state = picked === undefined ? "" : picked === item.answer ? "is-ok" : "is-no";
           return (
-            <div key={i} className={`sb-tf-card ${isCorrect ? "is-correct" : ""} ${isWrong ? "is-wrong" : ""}`}>
-              <span className="sb-tf-text">{item.text}</span>
-              <div className="sb-tf-buttons">
-                <button
-                  type="button"
-                  className={`sb-tf-btn ${picked === true ? "is-picked" : ""}`}
-                  onClick={() => pick(i, true)}
-                >
-                  True
-                </button>
-                <button
-                  type="button"
-                  className={`sb-tf-btn ${picked === false ? "is-picked" : ""}`}
-                  onClick={() => pick(i, false)}
-                >
-                  False
-                </button>
+            <div key={i} className={`sbb-tfi ${state}`}>
+              <p className="sbb-tfi-t">{item.text}</p>
+              <div className="sbb-tfi-b">
+                {[true, false].map((v) => (
+                  <button key={String(v)} type="button" className={picked === v ? "is-picked" : ""} onClick={() => setPicks((p) => ({ ...p, [i]: v }))}>
+                    {v ? "True" : "False"}
+                  </button>
+                ))}
               </div>
+              {state && <div className="sbb-tfi-fb">{state === "is-ok" ? "Yes! That's right." : "Not quite. Try again!"}</div>}
             </div>
           );
         })}
       </div>
-    </div>
+      {answered === chapter.trueFalse.length && (
+        <div className="sbb-score">{right} of {chapter.trueFalse.length} right</div>
+      )}
+    </>
   );
 }
 
-function BuildSentencePage({ chapter, index }) {
+function BuildSentencePage({ chapter, index, onNext }) {
   const sentence = chapter.buildSentence[index];
   const words = useMemo(() => sentence.target.split(" "), [sentence]);
 
@@ -198,6 +230,7 @@ function BuildSentencePage({ chapter, index }) {
   // popup: { kind: "hint", word } | { kind: "check", correct: true }
   //       | { kind: "check", correct: false, correctText, keptBuilt, wrongTail }
   const [popup, setPopup] = useState(null);
+  const [solved, setSolved] = useState(false);
 
   const correctLen = correctPrefixLength(built, words);
   const isComplete = built.length === words.length && correctLen === words.length;
@@ -209,7 +242,7 @@ function BuildSentencePage({ chapter, index }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // clipboard unavailable -- silently ignore, teacher can select+copy manually
+      // clipboard unavailable -- teacher can select and copy by hand
     }
   }
 
@@ -222,6 +255,7 @@ function BuildSentencePage({ chapter, index }) {
   function tapBuilt(word) {
     setBuilt((prev) => prev.filter((w) => w.id !== word.id));
     setTray((prev) => [...prev, word]);
+    setSolved(false);
   }
 
   function reset() {
@@ -229,19 +263,16 @@ function BuildSentencePage({ chapter, index }) {
     setBuilt([]);
     setHintedId(null);
     setPopup(null);
+    setSolved(false);
   }
 
-  // Hint trims off anything the student built out of order, then tells the
-  // student (via popup) which word comes next -- it doesn't place it for
-  // them, they still have to find and tap that word themselves. The tile
-  // gets a highlight in the tray as a visual assist.
+  // Hint trims off anything built out of order, then says which word comes
+  // next -- the student still finds and taps it themselves.
   function giveHint() {
     if (correctLen >= words.length) return;
     const wrongTail = built.slice(correctLen);
     const keptBuilt = built.slice(0, correctLen);
     const nextWord = words[correctLen];
-    // Any tile with the right text works -- prefer one the student already
-    // placed wrong (so it visibly moves back), otherwise grab one from the tray.
     const hintTile = wrongTail.find((w) => w.text === nextWord) || tray.find((w) => w.text === nextWord);
     if (!hintTile) return;
     setBuilt(keptBuilt);
@@ -254,24 +285,17 @@ function BuildSentencePage({ chapter, index }) {
     setPopup({ kind: "hint", word: hintTile.text });
   }
 
-  // Check shows the verdict first; the wrong tail is only actually removed
-  // once the student closes the popup, so they see the popup as the
-  // moment their mistake gets cleared, not something that already
-  // happened underneath it.
+  // The wrong tail is only removed once the popup is closed, so the
+  // student sees the popup as the moment the mistake gets cleared.
   function handleCheck() {
     if (isComplete) {
       setPopup({ kind: "check", correct: true });
+      setSolved(true);
       return;
     }
     const keptBuilt = built.slice(0, correctLen);
     const wrongTail = built.slice(correctLen);
-    setPopup({
-      kind: "check",
-      correct: false,
-      correctText: keptBuilt.map((w) => w.text).join(" "),
-      keptBuilt,
-      wrongTail,
-    });
+    setPopup({ kind: "check", correct: false, correctText: keptBuilt.map((w) => w.text).join(" "), keptBuilt, wrongTail });
   }
 
   function closePopup() {
@@ -283,94 +307,73 @@ function BuildSentencePage({ chapter, index }) {
   }
 
   return (
-    <div className="sb-page">
-      <h3 className="sb-page-title">
-        Build-a-Sentence <span className="sb-page-title-sub">({index + 1} of {chapter.buildSentence.length})</span>
-      </h3>
-      <p className="sb-page-hint">Tap the words in the correct order to build a sentence from the story.</p>
-      <div className={`sb-build-row ${isComplete ? "is-correct" : ""} ${isWrong ? "is-wrong" : ""}`}>
-        {built.length === 0 && <span className="sb-build-empty">Tap words below to start building…</span>}
+    <>
+      <h1 className="sbb-h1">Build the sentence</h1>
+      <p className="sbb-sub">Tap the words in the right order.</p>
+      <div className={`sbb-slot ${solved && isComplete ? "is-ok" : ""} ${isWrong ? "is-no" : ""}`}>
+        {built.length === 0 && <span className="sbb-slot-ph">Your sentence goes here</span>}
         {built.map((w) => (
-          <button type="button" key={w.id} className="sb-word-chip sb-word-chip--built" onClick={() => tapBuilt(w)}>
-            {w.text}
-          </button>
+          <button type="button" key={w.id} className="sbb-w is-built" onClick={() => tapBuilt(w)}>{w.text}</button>
         ))}
-        <button
-          type="button"
-          className="sb-build-copy-btn"
-          disabled={built.length === 0}
-          onClick={copySentence}
-          title="Copy sentence"
-          aria-label="Copy sentence"
-        >
-          {copied ? "✓" : "⧉"}
+        <button type="button" className="sbb-copy" disabled={built.length === 0} onClick={copySentence} title="Copy sentence" aria-label="Copy sentence">
+          <Icon name={copied ? "check" : "content_copy"} />
         </button>
       </div>
-      <div className="sb-bank-label">🧺 Word bank</div>
-      <div className="sb-word-tray">
+      <div className="sbb-bank">
         {tray.map((w) => (
-          <button
-            type="button"
-            key={w.id}
-            className={`sb-word-chip ${w.id === hintedId ? "sb-word-chip--hinted" : ""}`}
-            onClick={() => tapTray(w)}
-          >
-            {w.text}
-          </button>
+          <button type="button" key={w.id} className={`sbb-w ${w.id === hintedId ? "is-hinted" : ""}`} onClick={() => tapTray(w)}>{w.text}</button>
         ))}
       </div>
-      <div className="sb-build-check-row">
-        <button type="button" className="sb-check-btn" onClick={handleCheck}>
-          ✓ Check
-        </button>
-        <button type="button" className="sb-hint-btn" disabled={correctLen >= words.length} onClick={giveHint}>
-          💡 Hint
-        </button>
-        <button type="button" className="sb-retry-btn" disabled={built.length === 0} onClick={reset}>
-          ↻ Restart
-        </button>
+      <div className="sbb-acts">
+        <button type="button" className="sbb-act is-main" onClick={handleCheck}><Icon name="check" />Check</button>
+        <button type="button" className="sbb-act" disabled={correctLen >= words.length} onClick={giveHint}><Icon name="lightbulb" />Hint</button>
+        <button type="button" className="sbb-act" disabled={built.length === 0} onClick={reset}><Icon name="restart_alt" />Start again</button>
+        {solved && isComplete && onNext && (
+          <button type="button" className="sbb-act is-go" onClick={onNext}>{index + 1 < chapter.buildSentence.length ? "Next sentence" : "Next"}<Icon name="arrow_forward" /></button>
+        )}
       </div>
 
       {popup && (
-        <div className="sb-popup-overlay">
-          <div className="sb-popup-card">
+        <div className="sbb-pop" onClick={closePopup}>
+          <div className="sbb-pop-card" onClick={(e) => e.stopPropagation()}>
             {popup.kind === "hint" && (
               <>
-                <span className="sb-popup-icon">💡</span>
-                <h4 className="sb-popup-title">Hint</h4>
-                <p className="sb-popup-text">The next word is:</p>
-                <span className="sb-popup-word">{popup.word}</span>
+                <span className="sbb-pop-ic is-hint"><Icon name="lightbulb" /></span>
+                <h4>Hint</h4>
+                <p>The next word is:</p>
+                <span className="sbb-pop-word">{popup.word}</span>
               </>
             )}
             {popup.kind === "check" && popup.correct && (
               <>
-                <span className="sb-popup-icon">🎉</span>
-                <h4 className="sb-popup-title">Perfect!</h4>
-                <p className="sb-popup-text">That's the sentence exactly right.</p>
+                <span className="sbb-pop-ic is-ok"><Icon name="check" /></span>
+                <h4>Great job!</h4>
+                <p>That's the sentence exactly right.</p>
               </>
             )}
             {popup.kind === "check" && !popup.correct && (
               <>
-                <span className="sb-popup-icon">🤔</span>
-                <h4 className="sb-popup-title">Not quite</h4>
-                <p className="sb-popup-text">
+                <span className="sbb-pop-ic is-no"><Icon name="close" /></span>
+                <h4>Almost!</h4>
+                <p>
                   {popup.correctText
-                    ? <>This much of your answer is correct:<br /><span className="sb-popup-word">{popup.correctText}</span></>
+                    ? <>This much is right:<br /><span className="sbb-pop-word">{popup.correctText}</span></>
                     : "You haven't placed any words yet."}
                 </p>
               </>
             )}
-            <button type="button" className="sb-popup-ok-btn" onClick={closePopup}>OK</button>
+            <button type="button" className="sbb-act is-main" onClick={closePopup}>OK</button>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 
-function MySentencePage({ chapter }) {
+function MySentencePage({ chapter, nextTitle }) {
   const [value, setValue] = useState("");
   const [copied, setCopied] = useState(false);
+  const [showEx, setShowEx] = useState(false);
 
   async function copySentence() {
     try {
@@ -378,59 +381,32 @@ function MySentencePage({ chapter }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // clipboard unavailable -- silently ignore, teacher can select+copy manually
+      // clipboard unavailable -- teacher can select and copy by hand
     }
   }
 
   return (
-    <div className="sb-page">
-      <h3 className="sb-page-title">My Sentence</h3>
-      <p className="sb-page-hint">{chapter.mySentencePrompt}</p>
-      <p className="sb-example">
-        <em>Example: {chapter.mySentenceExample}</em>
-      </p>
-      <textarea
-        className="sb-my-sentence-input"
-        placeholder="Write your sentence here…"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        rows={3}
-      />
-      <div className="sb-my-sentence-foot">
-        <span className="sb-my-sentence-note">For the teacher: copy the student's sentence to save or check it.</span>
-        <button type="button" className="sb-copy-btn" disabled={!value.trim()} onClick={copySentence}>
-          {copied ? "✓ Copied" : "⧉ Copy sentence"}
+    <>
+      <h1 className="sbb-h1">My Sentence</h1>
+      <p className="sbb-prompt">{chapter.mySentencePrompt}</p>
+      <textarea className="sbb-ta" placeholder="Write your sentence here..." value={value} onChange={(e) => setValue(e.target.value)} rows={3} />
+      <div className="sbb-acts">
+        {chapter.mySentenceExample && (
+          <button type="button" className="sbb-act" onClick={() => setShowEx((v) => !v)}>
+            <Icon name="lightbulb" />{showEx ? "Hide example" : "Show an example"}
+          </button>
+        )}
+        <button type="button" className="sbb-act" disabled={!value.trim()} onClick={copySentence}>
+          <Icon name={copied ? "check" : "content_copy"} />{copied ? "Copied" : "Copy sentence"}
         </button>
       </div>
-    </div>
+      {showEx && <div className="sbb-ex">{chapter.mySentenceExample}</div>}
+      <div className="sbb-done">
+        <Icon name="emoji_events" />
+        <span>You finished Chapter {chapter.number}!{nextTitle ? ` Next up: ${nextTitle}` : ""}</span>
+      </div>
+    </>
   );
-}
-
-function renderPage(pageType, chapter, imageAspect) {
-  switch (pageType) {
-    case "intro":
-      return <ChapterIntroPage chapter={chapter} imageAspect={imageAspect} />;
-    case "story":
-      return <StoryPage chapter={chapter} />;
-    case "questions":
-      return <QuestionsPage chapter={chapter} />;
-    case "truefalse":
-      return <TrueFalsePage chapter={chapter} />;
-    case "build0":
-      return <BuildSentencePage chapter={chapter} index={0} />;
-    case "build1":
-      return <BuildSentencePage chapter={chapter} index={1} />;
-    case "build2":
-      return <BuildSentencePage chapter={chapter} index={2} />;
-    case "build3":
-      return <BuildSentencePage chapter={chapter} index={3} />;
-    case "build4":
-      return <BuildSentencePage chapter={chapter} index={4} />;
-    case "mysentence":
-      return <MySentencePage chapter={chapter} />;
-    default:
-      return null;
-  }
 }
 
 export default function StoryBook({ book = defaultBook }) {
@@ -452,19 +428,33 @@ export default function StoryBook({ book = defaultBook }) {
     const n = Number(searchParams.get("pg"));
     return Number.isInteger(n) && n >= 0 ? n : 0;
   });
+  const [bigPic, setBigPic] = useState(false);
+  const [isFull, setIsFull] = useState(false);
+
+  // Text size for the chapter pages: from normal up to 4 times as big, with
+  // the A buttons or the - + 0 keys. Big pages scroll. Remembered on this computer.
+  const [size, setSize] = useState(() => {
+    try { const v = Number(localStorage.getItem("sb-text-size")); return SIZES.includes(v) ? v : 1; } catch { return 1; }
+  });
+  const bump = (d) => setSize((v) => {
+    const n = d === 0 ? 1 : SIZES[Math.max(0, Math.min(SIZES.length - 1, SIZES.indexOf(v) + d))];
+    try { localStorage.setItem("sb-text-size", String(n)); } catch { /* private window */ }
+    return n;
+  });
 
   const chapter = CHAPTERS[chapterIdx];
   const pageTypes = useMemo(() => getPageTypes(chapter), [chapter]);
-  const pageType = pageTypes[pageIdx];
+  const safePage = Math.min(pageIdx, pageTypes.length - 1);
+  const pageType = pageTypes[safePage];
   const totalPages = pageTypes.length;
-  const isFirstPage = chapterIdx === 0 && pageIdx === 0;
-  const isLastPage = chapterIdx === CHAPTERS.length - 1 && pageIdx === totalPages - 1;
+  const isFirstPage = chapterIdx === 0 && safePage === 0;
+  const isLastPage = chapterIdx === CHAPTERS.length - 1 && safePage === totalPages - 1;
+  const [blockColor, ringColor] = CHAPTER_COLORS[chapterIdx % CHAPTER_COLORS.length];
+  const picture = chapter.image || book.coverImage;
+  const pictureAspect = chapter.image ? (book.chapterImageAspect || "1 / 1") : "2 / 3";
 
-  // Real book-style page numbers, counted across the whole book (not reset
-  // per chapter) so the Table of Contents can say which page a chapter
-  // actually starts on, the same way a printed book's contents page does.
+  // Real book-style page numbers for the Table of Contents.
   const chapterPageCounts = useMemo(() => CHAPTERS.map((c) => getPageTypes(c).length), [CHAPTERS]);
-  const bookTotalPages = useMemo(() => chapterPageCounts.reduce((a, b) => a + b, 0), [chapterPageCounts]);
   const chapterStartPage = useMemo(() => {
     const starts = [];
     let running = 1;
@@ -474,7 +464,6 @@ export default function StoryBook({ book = defaultBook }) {
     });
     return starts;
   }, [chapterPageCounts]);
-  const currentBookPage = chapterStartPage[chapterIdx] + pageIdx;
 
   // Mirror view/chapter/page into the URL so a refresh lands back on the
   // same page instead of resetting to the cover.
@@ -483,14 +472,14 @@ export default function StoryBook({ book = defaultBook }) {
     next.set("view", view);
     if (view === "chapter") {
       next.set("ch", String(chapterIdx));
-      next.set("pg", String(pageIdx));
+      next.set("pg", String(safePage));
     } else {
       next.delete("ch");
       next.delete("pg");
     }
     setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, chapterIdx, pageIdx]);
+  }, [view, chapterIdx, safePage]);
 
   function openChapter(idx) {
     setChapterIdx(idx);
@@ -499,8 +488,8 @@ export default function StoryBook({ book = defaultBook }) {
   }
 
   function goNext() {
-    if (pageIdx < totalPages - 1) {
-      setPageIdx((p) => p + 1);
+    if (safePage < totalPages - 1) {
+      setPageIdx(safePage + 1);
     } else if (chapterIdx < CHAPTERS.length - 1) {
       setChapterIdx((c) => c + 1);
       setPageIdx(0);
@@ -508,12 +497,121 @@ export default function StoryBook({ book = defaultBook }) {
   }
 
   function goPrev() {
-    if (pageIdx > 0) {
-      setPageIdx((p) => p - 1);
+    if (safePage > 0) {
+      setPageIdx(safePage - 1);
     } else if (chapterIdx > 0) {
       setChapterIdx((c) => c - 1);
-      setPageIdx(totalPages - 1);
+      setPageIdx(getPageTypes(CHAPTERS[chapterIdx - 1]).length - 1);
     }
+  }
+
+  // Keys on the chapter pages: arrows turn pages, + - 0 change the text size, Esc closes the big picture.
+  useEffect(() => {
+    if (view !== "chapter") return undefined;
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, textarea, [contenteditable]")) return;
+      if (e.key === "Escape") { setBigPic(false); return; }
+      if (e.key === "ArrowRight") { e.preventDefault(); goNext(); return; }
+      if (e.key === "ArrowLeft") { e.preventDefault(); goPrev(); return; }
+      const d = { "+": 1, "=": 1, "-": -1, "_": -1, "0": 0 }[e.key];
+      if (d !== undefined) { e.preventDefault(); bump(d); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  useEffect(() => {
+    const onFs = () => setIsFull(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+  async function toggleFull() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch { /* full screen not allowed here */ }
+  }
+
+  function renderPage() {
+    if (pageType === "story") return <StoryPage chapter={chapter} />;
+    if (pageType === "questions") return <QuestionsPage chapter={chapter} />;
+    if (pageType === "truefalse") return <TrueFalsePage chapter={chapter} />;
+    if (pageType === "mysentence") return <MySentencePage chapter={chapter} nextTitle={CHAPTERS[chapterIdx + 1]?.title} />;
+    if (pageType.startsWith("build")) {
+      return <BuildSentencePage chapter={chapter} index={Number(pageType.slice(5))} onNext={safePage < totalPages - 1 ? goNext : null} />;
+    }
+    return null;
+  }
+
+  if (view === "chapter") {
+    const label = pageType.startsWith("build")
+      ? `Build-a-Sentence ${Number(pageType.slice(5)) + 1} of ${chapter.buildSentence.length}`
+      : PAGE_LABELS[pageType];
+    const lastInChapter = safePage === totalPages - 1;
+    return (
+      <div className="sbb" style={{ "--c": blockColor, "--r": ringColor }}>
+        <style>{CSS}</style>
+        <aside className="sbb-blk">
+          <span className="sbb-ring" />
+          <span className="sbb-kick">Chapter</span>
+          <span className="sbb-num" key={chapter.number}>{chapter.number}</span>
+          <h2 className="sbb-title">{chapter.title}</h2>
+          <div className="sbb-dots" aria-label={`Chapter ${chapter.number} of ${CHAPTERS.length}`}>
+            {CHAPTERS.map((c, i) => <i key={c.number} className={i === chapterIdx ? "is-on" : i < chapterIdx ? "is-done" : ""} />)}
+          </div>
+          {picture && (
+            <button type="button" className="sbb-pic" style={{ aspectRatio: pictureAspect }} onClick={() => setBigPic(true)} aria-label="Make the picture bigger">
+              <img src={picture} alt="" />
+              <span className="sbb-pic-zoom"><Icon name="zoom_in" /></span>
+            </button>
+          )}
+        </aside>
+
+        <section className="sbb-main">
+          <div className="sbb-hd">
+            <button type="button" className="sbb-pill is-book" onClick={() => setView("toc")} title="Contents">
+              <Icon name="menu_book" /><span>{book.title}</span>
+            </button>
+            <span className="sbb-pill is-type">{label}</span>
+            <div className="sbb-size" role="group" aria-label="Text size">
+              <button type="button" className="is-s" onClick={() => bump(-1)} disabled={size === SIZES[0]} title="Smaller text (-)" aria-label="Smaller text">A</button>
+              <button type="button" className="sbb-size-now" onClick={() => bump(0)} title="Back to normal size (0)">{Math.round(size * 100)}%</button>
+              <button type="button" className="is-l" onClick={() => bump(1)} disabled={size === SIZES[SIZES.length - 1]} title="Bigger text (+)" aria-label="Bigger text">A</button>
+            </div>
+            <button type="button" className="sbb-fs" onClick={toggleFull} title="Full screen" aria-label="Full screen">
+              <Icon name={isFull ? "fullscreen_exit" : "fullscreen"} />
+            </button>
+          </div>
+
+          <div className="sbb-page">
+            <div className="sbb-inner" key={`${chapterIdx}-${safePage}`} style={size > 1 ? { zoom: size } : undefined}>
+              {renderPage()}
+            </div>
+          </div>
+
+          <div className="sbb-ft">
+            <button type="button" className="sbb-nav" onClick={goPrev} disabled={isFirstPage}>
+              <Icon name="arrow_back" />Back
+            </button>
+            <div className="sbb-steps">
+              {pageTypes.map((t, i) => (
+                <button key={t} type="button" aria-label={`Page ${i + 1}`} className={i === safePage ? "is-on" : i < safePage ? "is-seen" : ""} onClick={() => setPageIdx(i)} />
+              ))}
+            </div>
+            <span className="sbb-cnt">{safePage + 1} / {totalPages}</span>
+            <button type="button" className="sbb-nav is-go" onClick={goNext} disabled={isLastPage}>
+              {lastInChapter && !isLastPage ? "Next chapter" : "Next"}<Icon name="arrow_forward" />
+            </button>
+          </div>
+        </section>
+
+        {bigPic && picture && (
+          <div className="sbb-big" onClick={() => setBigPic(false)}>
+            <img src={picture} alt="" />
+          </div>
+        )}
+      </div>
+    );
   }
 
   return (
@@ -572,45 +670,14 @@ export default function StoryBook({ book = defaultBook }) {
             <div className="sb-toc-footer">{book.title}</div>
           </div>
         )}
-
-        {view === "chapter" && (
-          <div className="sb-book">
-            <BookHeader stage={getStageLabel("chapter", pageType)} />
-            <div className="sb-page-header">
-              <span className="sb-page-header-counter">Chapter {chapter.number} of {CHAPTERS.length}</span>
-              <span className="sb-page-header-pagenum">Page {currentBookPage} of {bookTotalPages}</span>
-            </div>
-            <div className="sb-progress-track">
-              <div
-                className="sb-progress-fill"
-                style={{ width: `${((pageIdx + 1) / totalPages) * 100}%` }}
-              />
-            </div>
-            <div className="sb-page-body" key={`${chapterIdx}-${pageIdx}`}>
-              {renderPage(pageType, chapter, book.chapterImageAspect)}
-            </div>
-            <div className="sb-nav-row">
-              <button type="button" className="sb-nav-btn" onClick={goPrev} disabled={isFirstPage}>
-                ← Previous
-              </button>
-              <div className="sb-nav-dots">
-                {pageTypes.map((_, i) => (
-                  <span key={i} className={`sb-nav-dot ${i === pageIdx ? "is-active" : ""}`} />
-                ))}
-              </div>
-              <button type="button" className="sb-nav-btn sb-nav-btn--primary" onClick={goNext} disabled={isLastPage}>
-                Next →
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
 }
 
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Quicksand:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&family=Quicksand:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,600,1,0&icon_names=arrow_back,arrow_forward,check,close,content_copy,emoji_events,fullscreen,fullscreen_exit,highlight,lightbulb,menu_book,restart_alt,visibility,zoom_in&display=block');
 
 .sb-shell {
   width: 100%;
@@ -859,374 +926,174 @@ const CSS = `
 }
 .sb-toc-arrow { color: #D85A30; font-weight: 700; }
 
-/* ── Chapter page chrome ── */
-.sb-page-header { display: flex; align-items: center; justify-content: space-between; }
-.sb-page-header-counter {
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 600;
-  font-size: 13px;
-  color: #94A0B8;
-}
-.sb-page-header-pagenum {
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 700;
-  font-size: 13px;
-  color: #D85A30;
-}
-.sb-progress-track { height: 3px; background: #EFEAE0; border-radius: 999px; margin: 9px 0 18px; overflow: hidden; flex-shrink: 0; }
-.sb-progress-fill { height: 100%; background: #D85A30; transition: width 0.2s ease; }
-
-.sb-page-body { flex: 1; min-height: 0; overflow: hidden; }
-.sb-page { position: relative; display: flex; flex-direction: column; gap: 10px; }
-.sb-page-title { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 23px; color: #1B2A4A; margin: 0; }
-.sb-page-title-sub { font-family: 'Quicksand', sans-serif; font-weight: 600; font-size: 15px; color: #94A0B8; }
-.sb-page-hint { font-family: 'Quicksand', sans-serif; font-weight: 500; font-size: 16px; color: #7C8598; margin: -4px 0 4px; }
-
-/* ── Chapter intro: full-page image + title, nothing else. Container is
-   square to match the source art's native 1:1 ratio -- nothing cropped. ── */
-.sb-page--intro { flex: 1; min-height: 0; align-items: center; justify-content: center; text-align: center; gap: 8px; }
-.sb-intro-image { height: 480px; width: auto; max-width: 100%; aspect-ratio: 1 / 1; border-radius: 12px; overflow: hidden; margin: 0 auto 8px; }
-.sb-intro-image .img-ph { border-radius: 12px; }
-.sb-intro-image img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.sb-page--intro .sb-chapter-title { text-align: center; }
-
-/* ── Story: centered in the frame instead of pinned to the top, so a
-   short chapter doesn't read as floating above empty space. Kept simple
-   on purpose -- no image, just the text. ── */
-.sb-page--story { flex: 1; min-height: 0; justify-content: center; align-items: center; text-align: center; }
-.sb-page--story .sb-chapter-title { text-align: center; }
-.sb-page--story .sb-story-text { max-width: 640px; text-align: justify; }
-
-.sb-chapter-num {
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: #D85A30;
-}
-.sb-chapter-title { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 34px; color: #1B2A4A; margin: 3px 0 12px; }
-.sb-story-text {
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 500;
-  font-size: 19px;
-  line-height: 1.75;
-  color: #1B2A4A;
-  margin: 0;
-  text-align: justify;
-  text-indent: 32px;
-}
-
-/* ── Questions ── */
-.sb-qcards { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; justify-content: center; overflow: hidden; }
-.sb-qcard {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  background: #FAF7EF;
-  border-left: 5px solid #D85A30;
-  border-radius: 14px;
-  padding: 16px 20px;
-}
-.sb-qcard-top { display: flex; align-items: center; gap: 14px; }
-.sb-qnum {
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: #FFF6E0;
-  color: #A9720C;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: 'Fredoka', sans-serif;
-  font-weight: 700;
-  font-size: 14px;
-}
-.sb-qtext { flex: 1; font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 17px; color: #1B2A4A; line-height: 1.4; }
-.sb-qreveal-btn {
-  flex-shrink: 0;
-  background: #fff;
-  color: #D85A30;
-  border: 2px solid #F2D2C4;
-  border-radius: 999px;
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 700;
-  font-size: 12.5px;
-  padding: 7px 14px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.sb-qreveal-btn:hover { background: #FDECE5; }
-.sb-qanswer {
-  margin: 0 0 0 44px;
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 600;
-  font-size: 15px;
-  color: #2C6B4F;
-  background: #E4F6EC;
-  border-radius: 10px;
-  padding: 9px 14px;
-}
-
-/* ── True/False: a grid instead of one tall stacked column, so 4-5 items
-   use the width of the page too, not just its height. An odd item count
-   (Kids-track books use 3) just leaves the grid's last cell empty, which
-   is fine. ── */
-.sb-tf-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-content: center; overflow: hidden; }
-.sb-tf-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  background: #FAF7EF;
-  border-radius: 14px;
-  padding: 18px 18px 16px;
-  transition: background 0.15s ease;
-}
-.sb-tf-card.is-correct { background: #E4F6EC; }
-.sb-tf-card.is-wrong { background: #FDEBEF; }
-.sb-tf-text { font-family: 'Quicksand', sans-serif; font-weight: 600; font-size: 17px; color: #1B2A4A; line-height: 1.4; }
-.sb-tf-buttons { display: flex; gap: 8px; flex-shrink: 0; }
-.sb-tf-btn {
-  background: #fff;
-  border: 2px solid #DADCE3;
-  color: #1B2A4A;
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 700;
-  font-size: 15px;
-  padding: 7px 17px;
-  border-radius: 999px;
-  cursor: pointer;
-}
-.sb-tf-btn.is-picked { background: #D85A30; border-color: #D85A30; color: #fff; }
-
-/* ── Build-a-sentence ── */
-.sb-build-row {
-  position: relative;
-  min-height: 44px;
-  border: 3px dashed #DADCE3;
-  border-radius: 12px;
-  padding: 8px 40px 8px 10px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  align-items: center;
-  justify-content: center;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-.sb-build-row.is-correct { border-color: #3B9A6B; border-style: solid; background: #E4F6EC; }
-.sb-build-row.is-wrong { border-color: #E0637A; border-style: solid; background: #FDEBEF; }
-.sb-build-copy-btn {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #fff;
-  border: 1.5px solid #DADCE3;
-  color: #1B2A4A;
-  font-size: 13px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-}
-.sb-build-copy-btn:disabled { opacity: 0.35; cursor: default; }
-.sb-build-empty { font-family: 'Quicksand', sans-serif; font-size: 15px; color: #C2C6D2; }
-.sb-bank-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 20px 0 10px;
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: #94A0B8;
-}
-.sb-word-tray { display: flex; flex-wrap: wrap; gap: 8px; min-height: 34px; justify-content: center; background: #FAF7EF; border-radius: 14px; padding: 16px; }
-.sb-word-chip {
-  background: #fff;
-  border: 2px solid #EAE6DC;
-  color: #1B2A4A;
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 700;
-  font-size: 16px;
-  padding: 7px 15px;
-  border-radius: 999px;
-  cursor: pointer;
-}
-.sb-word-chip--built { background: #D85A30; border-color: #D85A30; color: #fff; }
-.sb-build-check-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
-.sb-check-btn {
-  background: #D85A30;
-  color: #fff;
-  border: none;
-  border-radius: 999px;
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 700;
-  font-size: 15px;
-  padding: 9px 20px;
-  cursor: pointer;
-  box-shadow: 0 3px 0 #A8431F;
-}
-.sb-check-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #A8431F; }
-.sb-check-btn:disabled { opacity: 0.35; cursor: default; box-shadow: 0 3px 0 #A8431F; }
-.sb-build-feedback { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 15px; }
-.sb-build-feedback.is-good { color: #2C6B4F; }
-.sb-build-feedback.is-retry { color: #B03A52; }
-.sb-retry-btn {
-  background: #fff;
-  color: #1B2A4A;
-  border: 2px solid #DADCE3;
-  border-radius: 999px;
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 700;
-  font-size: 14px;
-  padding: 8px 16px;
-  cursor: pointer;
-}
-.sb-retry-btn:disabled { opacity: 0.35; cursor: default; }
-.sb-hint-btn {
-  background: #FFF6E0;
-  color: #A9720C;
-  border: 2px solid #F2D48A;
-  border-radius: 999px;
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 700;
-  font-size: 14px;
-  padding: 8px 16px;
-  cursor: pointer;
-}
-.sb-hint-btn:hover:not(:disabled) { background: #FCEFC7; }
-.sb-hint-btn:disabled { opacity: 0.35; cursor: default; }
-
-/* Highlights the tray tile Hint revealed, so the student can find it. */
-.sb-word-chip--hinted {
-  border-color: #D85A30;
-  box-shadow: 0 0 0 3px rgba(216,90,48,0.25);
-  animation: sb-hint-pulse 1s ease-in-out infinite;
-}
-@keyframes sb-hint-pulse {
-  0%, 100% { box-shadow: 0 0 0 3px rgba(216,90,48,0.25); }
-  50% { box-shadow: 0 0 0 6px rgba(216,90,48,0.05); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sb-word-chip--hinted { animation: none; }
-}
-
-/* ── Check/Hint popup ── */
-.sb-popup-overlay {
-  position: fixed;
-  inset: 0;
-  background: transparent;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  z-index: 20;
-  animation: sb-page-in 0.15s ease;
-}
-.sb-popup-card {
-  background: #FFFDF7;
-  border: 3px solid #1B2A4A;
-  border-radius: 16px;
-  box-shadow: 0 20px 50px rgba(0,0,0,0.3);
-  padding: 26px 30px;
-  max-width: 340px;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
-}
-.sb-popup-icon { font-size: 32px; line-height: 1; }
-.sb-popup-title { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 20px; color: #1B2A4A; margin: 0; }
-.sb-popup-text { font-family: 'Quicksand', sans-serif; font-weight: 600; font-size: 15px; color: #7C8598; margin: 0; line-height: 1.5; }
-.sb-popup-word { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 22px; color: #D85A30; }
-.sb-popup-ok-btn {
-  margin-top: 6px;
-  background: #D85A30;
-  color: #fff;
-  border: none;
-  border-radius: 999px;
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 700;
-  font-size: 15px;
-  padding: 10px 30px;
-  cursor: pointer;
-  box-shadow: 0 3px 0 #A8431F;
-}
-.sb-popup-ok-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #A8431F; }
-
-/* ── My Sentence ── */
-.sb-example { font-family: 'Quicksand', sans-serif; font-size: 15px; color: #94A0B8; margin: 0; }
-.sb-my-sentence-input {
-  font-family: 'Quicksand', sans-serif;
-  font-size: 16px;
-  color: #1B2A4A;
-  border: 2px solid #EAE6DC;
-  border-radius: 12px;
-  padding: 12px 14px;
-  resize: none;
-  outline: none;
-}
-.sb-my-sentence-input:focus { border-color: #D85A30; }
-.sb-my-sentence-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 2px; }
-.sb-my-sentence-note { font-family: 'Quicksand', sans-serif; font-size: 13px; color: #94A0B8; }
-.sb-copy-btn {
-  flex-shrink: 0;
-  background: #fff;
-  color: #1B2A4A;
-  border: 2px solid #DADCE3;
-  border-radius: 999px;
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 700;
-  font-size: 14px;
-  padding: 8px 16px;
-  cursor: pointer;
-}
-.sb-copy-btn:disabled { opacity: 0.4; cursor: default; }
-
-/* ── Nav row: a navy footer bar bled to the card's true edges (same
-   negative-margin trick as .sb-book-header), matching the header at the
-   top of every page. ── */
-.sb-nav-row {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 18px -36px -30px;
-  padding: 16px 36px;
-  background: #1B2A4A;
-}
-.sb-nav-btn {
-  background: transparent;
-  color: #fff;
-  border: 1.5px solid rgba(255,255,255,0.4);
-  border-radius: 999px;
-  font-family: 'Quicksand', sans-serif;
-  font-weight: 700;
-  font-size: 14.5px;
-  padding: 9px 17px;
-  cursor: pointer;
-}
-.sb-nav-btn--primary { background: #D85A30; border-color: #D85A30; color: #fff; }
-.sb-nav-btn:disabled { opacity: 0.35; cursor: default; }
-.sb-nav-dots { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
-.sb-nav-dot { width: 6px; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.25); }
-.sb-nav-dot.is-active { width: 14px; background: #D85A30; }
-
 @media (max-width: 520px) {
   .sb-book { padding: 22px 18px; }
   .sb-book-header { margin: -22px -18px 14px; padding: 12px 18px; }
-  .sb-nav-row { margin: 18px -18px -22px; padding: 14px 18px; }
   .sb-toc-footer { margin: 18px -18px -22px; padding: 12px 18px; }
+}
+
+/* ══ Chapter pages: Big Blocks ══
+   A colour block on the left (chapter number, title, chapter dots, the
+   chapter picture or the book cover) and the page on clean white. Each
+   chapter has its own block colour. Under 820px wide the block becomes a
+   short band across the top so half a screen still reads well. */
+.sbb {
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: clamp(260px, 26vw, 360px) minmax(0, 1fr);
+  background: #fff;
+  color: #111;
+  font-family: 'Nunito', sans-serif;
+}
+.sbb * { box-sizing: border-box; }
+.sbb :where(button) { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; padding: 0; margin: 0; }
+.sbb button:focus-visible { outline: 3px solid #2E7BFF; outline-offset: 3px; }
+.sbb .ms { font-family: 'Material Symbols Rounded'; font-weight: normal; font-style: normal; font-size: 24px; line-height: 1; display: inline-block; white-space: nowrap; direction: ltr; -webkit-font-smoothing: antialiased; font-variation-settings: 'FILL' 1, 'wght' 600; }
+
+.sbb-blk { position: relative; overflow: hidden; background: var(--c); color: #fff; padding: 26px; display: flex; flex-direction: column; transition: background 0.35s; }
+.sbb-ring { position: absolute; right: -80px; top: -80px; width: 230px; height: 230px; border-radius: 50%; background: var(--r); transition: background 0.35s; }
+.sbb-kick { position: relative; font-weight: 900; font-size: 14px; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.9; }
+.sbb-num { position: relative; color: #fff; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: clamp(150px, 16vw, 230px); line-height: 0.8; letter-spacing: -0.04em; margin-top: 12px; animation: sbb-num-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes sbb-num-in { from { opacity: 0; transform: translateY(30px) scale(0.8); } }
+.sbb-title { position: relative; color: #fff; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: clamp(26px, 2.6vw, 36px); line-height: 1.05; margin: 12px 0 0; }
+.sbb-dots { position: relative; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.sbb-dots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,0.4); }
+.sbb-dots i.is-done { background: rgba(255,255,255,0.75); }
+.sbb-dots i.is-on { width: 26px; border-radius: 9px; background: #fff; }
+.sbb-pic { position: relative; display: block; margin: auto auto 0; width: min(100%, 250px); max-height: 46vh; border-radius: 22px; overflow: hidden; border: 6px solid #fff !important; box-shadow: 0 18px 30px rgba(0,0,0,0.22); transform: rotate(-3deg); transition: transform 0.25s; }
+.sbb-pic:hover { transform: rotate(0) scale(1.03); }
+.sbb-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sbb-pic-zoom { position: absolute; right: 10px; bottom: 10px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.92); color: #111; display: grid; place-items: center; }
+
+.sbb-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.sbb-hd { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 22px clamp(20px, 4vw, 48px) 14px; }
+.sbb-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 9px 16px; font-weight: 900; font-size: 14px; }
+.sbb-pill.is-book { background: #F1F1F1; max-width: 260px; }
+.sbb-pill.is-book span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sbb-pill.is-book:hover { background: #E8E8E8; }
+.sbb-pill.is-type { background: #2E7BFF; color: #fff; }
+.sbb-size { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.sbb-size .is-s, .sbb-size .is-l { width: 50px; height: 50px; border-radius: 50%; background: #111 !important; color: #fff !important; font-family: 'Fredoka', sans-serif !important; font-weight: 700; transition: transform 0.1s; }
+.sbb-size .is-s { font-size: 17px !important; }
+.sbb-size .is-l { font-size: 27px !important; background: #2E7BFF !important; }
+.sbb-size .is-s:active, .sbb-size .is-l:active { transform: scale(0.92); }
+.sbb-size button:disabled { opacity: 0.3; cursor: default; }
+.sbb-size-now { min-width: 62px; border-radius: 999px !important; padding: 8px 0 !important; font-weight: 900; font-size: 16px; }
+.sbb-size-now:hover { background: #F4F4F4 !important; }
+.sbb-fs { width: 50px; height: 50px; border-radius: 50%; background: #F1F1F1 !important; display: grid; place-items: center; }
+.sbb-fs:hover { background: #E8E8E8 !important; }
+
+.sbb-page { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px clamp(20px, 4vw, 48px) 22px; }
+.sbb-inner { max-width: 780px; animation: sbb-in 0.28s ease; }
+@keyframes sbb-in { from { opacity: 0; transform: translateY(8px); } }
+.sbb-h1 { color: #111; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 38px; line-height: 1.05; margin: 0 0 16px; }
+.sbb-sub { font-weight: 800; color: #777; font-size: 17px; margin: -8px 0 18px; }
+
+.sbb-story { font-family: 'Andika', sans-serif; font-size: 25px; line-height: 1.65; margin: 0; }
+.sbb-story q { quotes: none; background: #FFC93C; border-radius: 6px; padding: 0 4px; font-weight: 700; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.sbb-sn { cursor: pointer; border-radius: 6px; transition: background 0.15s; }
+.sbb-sn:hover { background: #F1F6FF; }
+.sbb-sn.is-on { background: #DCE9FF; box-shadow: 0 0 0 3px #DCE9FF; }
+.sbb-rl { margin-top: 18px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sbb-rl small { font-weight: 800; color: #999; font-size: 14px; }
+
+.sbb-act { height: 50px; padding: 0 20px !important; border-radius: 999px; background: #F1F1F1 !important; font-weight: 900; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
+.sbb-act:hover:not(:disabled) { background: #E8E8E8 !important; }
+.sbb-act:disabled { opacity: 0.35; cursor: default; }
+.sbb-act.is-on { background: #2E7BFF !important; color: #fff !important; }
+.sbb-act.is-main { background: #111 !important; color: #fff !important; }
+.sbb-act.is-go { background: #2E7BFF !important; color: #fff !important; margin-left: auto; }
+.sbb-acts { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 20px; }
+
+.sbb-qtools { display: flex; justify-content: flex-end; margin: -6px 0 12px; }
+.sbb-qs { display: grid; gap: 12px; }
+.sbb-q { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 14px 16px; border-radius: 22px; background: #FFE9E3; }
+.sbb-q:nth-child(3n+2) { background: #E3EDFF; }
+.sbb-q:nth-child(3n+3) { background: #FFF4D1; }
+.sbb-q-n { width: 36px; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 38px; line-height: 1; }
+.sbb-q-t { margin: 0; font-family: 'Andika', sans-serif; font-weight: 700; font-size: 21px; line-height: 1.3; }
+.sbb-q-btn { height: 44px; padding: 0 16px !important; border-radius: 999px; background: #111 !important; color: #fff !important; font-weight: 900; font-size: 14px; white-space: nowrap; }
+.sbb-q-a { grid-column: 2 / -1; justify-self: start; background: #fff; border-radius: 14px; padding: 8px 14px; font-family: 'Andika', sans-serif; font-size: 20px; animation: sbb-in 0.2s; }
+
+.sbb-tf { display: grid; gap: 12px; }
+.sbb-tfi { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 14px; align-items: center; padding: 14px 16px; border-radius: 22px; background: #F6F6F6; transition: background 0.2s; }
+.sbb-tfi.is-ok { background: #DDF7E6; }
+.sbb-tfi.is-no { background: #FFE3E0; }
+.sbb-tfi-t { margin: 0; font-family: 'Andika', sans-serif; font-weight: 700; font-size: 21px; line-height: 1.3; }
+.sbb-tfi-b { display: flex; gap: 8px; }
+.sbb-tfi-b button { height: 46px; padding: 0 18px !important; border-radius: 999px; background: #fff !important; border: 3px solid #E5E5E5 !important; font-weight: 900; font-size: 15px; }
+.sbb-tfi.is-ok .is-picked { background: #1DB954 !important; border-color: #1DB954 !important; color: #fff !important; }
+.sbb-tfi.is-no .is-picked { background: #FF5A36 !important; border-color: #FF5A36 !important; color: #fff !important; }
+.sbb-tfi-fb { grid-column: 1 / -1; font-weight: 900; font-size: 15px; }
+.sbb-tfi.is-ok .sbb-tfi-fb { color: #12823A; }
+.sbb-tfi.is-no .sbb-tfi-fb { color: #C2361A; }
+.sbb-score { margin-top: 16px; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 22px; }
+
+.sbb-slot { position: relative; min-height: 78px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 56px 12px 12px; border-radius: 22px; border: 3px dashed #D5D5D5; transition: border-color 0.2s, background 0.2s; }
+.sbb-slot.is-ok { border-style: solid; border-color: #1DB954; background: #DDF7E6; }
+.sbb-slot.is-no { border-style: solid; border-color: #FF5A36; background: #FFE9E3; animation: sbb-shake 0.35s; }
+@keyframes sbb-shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
+.sbb-slot-ph { padding-left: 6px; color: #AAA; font-weight: 800; font-size: 16px; }
+.sbb-copy { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #999 !important; }
+.sbb-copy:hover:not(:disabled) { background: rgba(0,0,0,0.06) !important; color: #111 !important; }
+.sbb-copy:disabled { opacity: 0.3; cursor: default; }
+.sbb-copy .ms { font-size: 20px; }
+.sbb-bank { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; min-height: 52px; }
+.sbb-w { height: 52px; padding: 0 18px !important; border-radius: 16px; background: #fff !important; border: 3px solid #111 !important; box-shadow: 0 4px 0 #111; font-family: 'Andika', sans-serif !important; font-weight: 700; font-size: 21px; transition: transform 0.1s; }
+.sbb-w:active { transform: translateY(3px); box-shadow: 0 1px 0 #111; }
+.sbb-w.is-built { background: #2E7BFF !important; border-color: #2E7BFF !important; color: #fff !important; box-shadow: 0 4px 0 #1A5ED6; }
+.sbb-w.is-hinted { background: #FFF1B8 !important; animation: sbb-hint 1.2s ease-in-out infinite; }
+@keyframes sbb-hint { 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .sbb-w.is-hinted, .sbb-slot.is-no, .sbb-num { animation: none; } }
+
+.sbb-pop { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(17,17,17,0.45); animation: sbb-fade 0.15s; }
+@keyframes sbb-fade { from { opacity: 0; } }
+.sbb-pop-card { width: min(380px, 100%); background: #fff; border-radius: 28px; padding: 26px 24px 22px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.sbb-pop-card h4 { margin: 4px 0 0; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 26px; }
+.sbb-pop-card p { margin: 0; font-weight: 700; font-size: 16px; color: #555; line-height: 1.5; }
+.sbb-pop-card .sbb-act { margin-top: 10px; min-width: 120px; justify-content: center; }
+.sbb-pop-ic { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+.sbb-pop-ic .ms { font-size: 34px; }
+.sbb-pop-ic.is-hint { background: #FFC93C; color: #111; }
+.sbb-pop-ic.is-ok { background: #1DB954; }
+.sbb-pop-ic.is-no { background: #FF5A36; }
+.sbb-pop-word { display: inline-block; margin-top: 6px; font-family: 'Andika', sans-serif; font-weight: 700; font-size: 24px; color: #111; }
+
+.sbb-prompt { margin: 0 0 14px; font-family: 'Andika', sans-serif; font-weight: 700; font-size: 22px; line-height: 1.4; }
+.sbb-ta { width: 100%; min-height: 130px; padding: 16px 18px; border-radius: 22px; border: 3px solid #111; font-family: 'Andika', sans-serif; font-size: 21px; line-height: 1.5; resize: vertical; background: #fff; color: #111; }
+.sbb-ta:focus { outline: none; border-color: #2E7BFF; box-shadow: 0 0 0 4px #DCE9FF; }
+.sbb-ex { margin-top: 14px; padding: 12px 16px; border-radius: 18px; background: #FFF4D1; font-family: 'Andika', sans-serif; font-size: 20px; }
+.sbb-done { margin-top: 22px; display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 24px; background: #111; color: #fff; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 20px; }
+.sbb-done .ms { font-size: 36px; color: #FFC93C; }
+
+.sbb-ft { display: flex; align-items: center; gap: 12px; padding: 14px clamp(20px, 4vw, 48px) 20px; border-top: 2px solid #F1F1F1; }
+.sbb-nav { height: 58px; padding: 0 24px !important; border-radius: 999px; background: #F1F1F1 !important; font-weight: 900; font-size: 18px; display: inline-flex; align-items: center; gap: 8px; transition: transform 0.1s; }
+.sbb-nav:active:not(:disabled) { transform: scale(0.96); }
+.sbb-nav:disabled { opacity: 0.35; cursor: default; }
+.sbb-nav.is-go { margin-left: auto; background: #2E7BFF !important; color: #fff !important; }
+.sbb-steps { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.sbb-steps button { width: 28px; height: 12px; border-radius: 9px; background: #E6E6E6 !important; transition: background 0.2s, width 0.2s; }
+.sbb-steps button.is-seen { background: #BDBDBD !important; }
+.sbb-steps button.is-on { width: 44px; background: var(--c) !important; }
+.sbb-cnt { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 18px; white-space: nowrap; }
+
+.sbb-big { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(17,17,17,0.6); cursor: zoom-out; animation: sbb-fade 0.15s; }
+.sbb-big img { max-width: min(900px, 92vw); max-height: 88vh; border-radius: 26px; border: 8px solid #fff; display: block; }
+
+@media (max-width: 820px) {
+  .sbb { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .sbb-blk { flex-direction: row; align-items: center; gap: 14px; padding: 14px 18px; }
+  .sbb-kick, .sbb-dots, .sbb-pic-zoom, .sbb-fs { display: none !important; }
+  .sbb-num { font-size: 84px; margin: 0; }
+  .sbb-title { flex: 1; font-size: 24px; margin: 0; }
+  .sbb-pic { flex: none; width: 78px; max-height: none; margin: 0; border-width: 4px !important; border-radius: 14px; }
+  .sbb-ring { width: 150px; height: 150px; right: -60px; top: -60px; }
+  .sbb-hd { padding: 12px 18px 8px; }
+  .sbb-page { padding: 4px 18px 14px; }
+  .sbb-ft { padding: 10px 18px 14px; }
+  .sbb-pill.is-book span:last-child, .sbb-steps { display: none; }
+  .sbb-nav { height: 52px; padding: 0 18px !important; }
+  .sbb-h1 { font-size: 30px; }
 }
 `;
