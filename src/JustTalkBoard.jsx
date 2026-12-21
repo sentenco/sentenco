@@ -5,7 +5,8 @@ import { STAGES, NAMES } from "./justTalkData";
 import { BOARDS, WARM } from "./justTalkBoards";
 import { writtenTranslation } from "./justTalkTranslations";
 import { WheelBlock, DiceBlock, teensGameStyles } from "./TeensGames.jsx";
-import { Ink, Items } from "./JustTalkInk.jsx";
+import { InkLayer, InkRail } from "./JustTalkInk.jsx";
+import { useInk } from "./useInk.js";
 import { readPhoto } from "./justTalkPhoto.js";
 import { fitBoardWindow, useFitScale } from "./justTalkWindow.js";
 import FitBox from "./JustTalkFitBox.jsx";
@@ -293,9 +294,7 @@ function Board({ check = false }) {
   const [teacher, setTeacher] = useState(() => lsGet("jt-teacher", { name: "Paul", facts: ["I'm your English teacher.", "", ""] }));
   const [doc, setDoc] = useState(EMPTY_DOC);
   const [page, setPage] = useState("warm");
-  const [tool, setTool] = useState("move");
-  const [color, setColor] = useState("#1B2A4A");
-  const [stamp, setStamp] = useState(null);
+  const ink = useInk({ ink: "#1B2A4A", look: { r: 999, rot: -7, w: 700, s: 18 }, badges: STAMPS, accent: "#FF6B4A" });
   const [height, setHeight] = useState(1200);
   const [fixOpen, setFixOpen] = useState(false);
   const [phrases, setPhrases] = useState(false);
@@ -325,13 +324,19 @@ function Board({ check = false }) {
     return () => ro.disconnect();
   }, [page, loading, user]);
 
-  // Keyboard: arrows move the lesson, Esc drops the current tool.
+  // Focus a card lights up one card; any other tool puts the board back.
+  useEffect(() => {
+    if (ink.s.tool === "focus") return;
+    sheetRef.current?.classList.remove("spot");
+    sheetRef.current?.querySelectorAll(".lit").forEach((x) => x.classList.remove("lit"));
+  }, [ink.s.tool]);
+
+  // Keyboard: arrows move the lesson. The writing tools have their own keys (JustTalkInk.jsx).
   const go = useCallback((d) => patch((x) => ({ step: Math.max(0, Math.min(steps.length - 1, x.step + d)) })), [patch, steps.length]);
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape") { setFixOpen(false); setPhrases(false); }
       if (e.target.closest?.("[contenteditable], input, select, textarea")) return;
-      if (e.key === "Escape") { setTool("move"); setStamp(null); clearSpot(); }
       if (page === "more" && B) {
         if (e.key === "ArrowRight") patch((d) => ({ mi: Math.min(B.more.length - 1, d.mi + 1) }));
         if (e.key === "ArrowLeft") patch((d) => ({ mi: Math.max(0, d.mi - 1) }));
@@ -356,9 +361,6 @@ function Board({ check = false }) {
   // Drawings, text and stamps belong to the part on screen: each lesson step, warm-up question and extra question has its own.
   const mi = Math.min(doc.mi, B.more.length - 1);
   const drawKey = page === "lesson" ? `lesson:${step}` : page === "more" ? `more:${mi}` : page === "warm" ? `warm:${doc.mode}:${Math.min(doc.wi, 9)}` : page;
-  const pageItems = doc.items[drawKey] || [];
-  const pageStrokes = doc.strokes[drawKey] || [];
-  const setItems = (list) => patch((d) => ({ items: { ...d.items, [drawKey]: list } }));
   const kicker = L.n ? `Module ${String(L.modNum).padStart(2, "0")} · ${L.module} · Lesson ${L.n}` : `Stage ${L.stage} · Check-in`;
 
   const fixes = doc.fixes || [];
@@ -378,14 +380,7 @@ function Board({ check = false }) {
 
   function clearSpot() { sheetRef.current?.classList.remove("spot"); sheetRef.current?.querySelectorAll(".lit").forEach((x) => x.classList.remove("lit")); }
   function onSheetClick(e) {
-    if (e.target.closest(".item")) return;
-    const el = sheetRef.current;
-    const r = el.getBoundingClientRect();
-    const k = el.offsetWidth ? r.width / el.offsetWidth : 1;
-    const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k + el.scrollTop;
-    if (tool === "text") { setItems([...pageItems, { id: uid(), type: "txt", x: x - 10, y: y - 18, text: "", focus: true }]); setTool("move"); }
-    else if (tool === "stamp" && stamp) { setItems([...pageItems, { id: uid(), type: "stamp", x: x - 60, y: y - 18, text: stamp[0], bg: stamp[1] }]); setTool("move"); setStamp(null); }
-    else if (tool === "spot") {
+    if (ink.s.tool === "focus") {
       const hit = e.target.closest(".stack, .words, .explain, .replies, .fix, .lcard, .meet, .act-box, .phrases, .sticky-wrap");
       const already = hit?.classList.contains("lit");
       clearSpot();
@@ -398,7 +393,7 @@ function Board({ check = false }) {
     setPage(id);
   }
   function addPicture(file) {
-    readPhoto(file, (src) => { setItems([...pageItems, { id: uid(), type: "img", x: 60, y: 120 + (sheetRef.current?.scrollTop || 0), w: 300, src }]); setTool("move"); });
+    readPhoto(file, (src) => ink.api.addImage(src));
   }
   const setTeacherField = (p) => setTeacher((t) => { const nt = { ...t, ...p }; lsSet("jt-teacher", nt); return nt; });
 
@@ -469,7 +464,7 @@ function Board({ check = false }) {
     const yi = Math.min(doc.yi, B.yours.frames.length - 1);
     const [ya, ...yrest] = B.yours.frames[yi].split("___");
     const said = B.yours.frames.map((f, i) => (doc.mine[i] || "").trim() ? f.replace("___", doc.mine[i].trim()).replace(/___/g, "...") : "").filter(Boolean);
-    const stamps = Object.entries(doc.items).filter(([k]) => k === "lesson" || k.startsWith("lesson:")).flatMap(([, v]) => v).filter((x) => x.type === "stamp").length;
+    const stamps = ink.api.count((k) => k.startsWith("lesson:"), "badge");
     const fillBlank = (w) => patch((d) => {
       const f = [...(d.built[d.qi] || [])];
       const to = start + parts.length - 1;
@@ -584,7 +579,7 @@ function Board({ check = false }) {
                 ))}
                 {freePages.map((p, i) => (
                   <button type="button" key={p.id} className={`pg${page === p.id ? " on" : ""}`} onClick={() => setPage(p.id)}>{p.title || `Page ${i + 4}`}
-                    <span className="ms x" role="button" aria-label="Remove page" onClick={(ev) => { ev.stopPropagation(); patch((d) => ({ pages: d.pages.filter((x) => x.id !== p.id) })); if (page === p.id) setPage("lesson"); }}>close</span>
+                    <span className="ms x" role="button" aria-label="Remove page" onClick={(ev) => { ev.stopPropagation(); ink.api.drop(p.id); patch((d) => ({ pages: d.pages.filter((x) => x.id !== p.id) })); if (page === p.id) setPage("lesson"); }}>close</span>
                   </button>
                 ))}
                 <button type="button" className="pg add" onClick={() => addPage("")} aria-label="Add a blank page" title="Add a blank page"><Ms n="add" /></button>
@@ -596,26 +591,14 @@ function Board({ check = false }) {
             </div>
           </header>
 
-          <div className="rail" role="toolbar" aria-label="Board tools">
-            {[["move", "arrow_selector_tool", "Select"], ["pen", "stylus", "Pen"], ["text", "text_fields", "Text"], ["eraser", "ink_eraser", "Eraser"]].map(([id, ic, label]) => (
-              <button type="button" key={id} className={`tl${tool === id ? " on" : ""}`} onClick={() => { setTool(tool === id && id !== "move" ? "move" : id); setStamp(null); if (id !== "spot") clearSpot(); }}><Ms n={ic} />{label}</button>
-            ))}
-            <div className="inks">{["#1B2A4A", "#FF6B4A", "#E0A21F"].map((c) => <button type="button" key={c} className={`dot${color === c ? " on" : ""}`} style={{ background: c }} aria-label="Ink color" onClick={() => { setColor(c); setTool("pen"); }} />)}</div>
-            <hr />
-            <button type="button" className={`tl${tool === "spot" ? " on" : ""}`} onClick={() => { if (tool === "spot") { setTool("move"); clearSpot(); } else setTool("spot"); }}><Ms n="highlight" />Spotlight</button>
-            <div className="stamps">{STAMPS.map((s) => <button type="button" key={s[0]} className={`stp${stamp?.[0] === s[0] ? " on" : ""}`} style={{ background: s[1] }} onClick={() => { setStamp(s); setTool("stamp"); }}>{s[0].replace(" sentence!", "!").replace(" ★", "")}</button>)}</div>
-            <hr />
-            <label className="tl"><Ms n="add_photo_alternate" />Picture<input type="file" accept="image/*" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (f) addPicture(f); }} /></label>
-            <button type="button" className="tl" onClick={() => patch((d) => ({ strokes: { ...d.strokes, [drawKey]: [] } }))}><Ms n="mop" />Clear</button>
-          </div>
+          <div className="rail" role="toolbar" aria-label="Board tools"><InkRail ink={ink} onPicture={addPicture} /></div>
 
-          <section ref={sheetRef} className={`sheet${free ? " free" : ""}`} onClick={onSheetClick} style={{ cursor: tool === "text" ? "text" : tool === "stamp" ? "copy" : tool === "spot" ? "zoom-in" : undefined }}>
+          <section ref={sheetRef} className={`sheet${free ? " free" : ""}`} onClick={onSheetClick}>
             {page === "warm" && <FitBox>{WarmPage()}</FitBox>}
             {page === "lesson" && <FitBox key={`s${step}`}>{LessonPage()}</FitBox>}
             {page === "more" && <FitBox key={`m${mi}`}>{MorePage()}</FitBox>}
             {free && <div className="free-hint"><b>{free.title || `Page ${freePages.indexOf(free) + 4}`}</b></div>}
-            <Ink strokes={pageStrokes} tool={tool} color={color} height={height} onStroke={(s) => patch((d) => ({ strokes: { ...d.strokes, [drawKey]: [...(d.strokes[drawKey] || []), s] } }))} />
-            <Items items={pageItems} tool={tool} onChange={setItems} />
+            <InkLayer ink={ink} height={height} pageKey={drawKey} />
           </section>
 
           {page === "warm" && phrases && (

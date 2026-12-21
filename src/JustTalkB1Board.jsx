@@ -3,7 +3,8 @@ import { useLocation, useParams } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { B1_LESSONS } from "./justTalkB1Data";
 import { B1_BOARDS, B1_PHRASES, B1_REACT } from "./justTalkB1Boards";
-import { Ink, Items } from "./JustTalkInk.jsx";
+import { InkLayer, InkRail } from "./JustTalkInk.jsx";
+import { useInk } from "./useInk.js";
 import { readPhoto } from "./justTalkPhoto.js";
 import { fitBoardWindow, useFitScale } from "./justTalkWindow.js";
 import FitBox from "./JustTalkFitBox.jsx";
@@ -14,7 +15,7 @@ import ErrorPage from "./ErrorPage.jsx";
 // One step at a time (hook, facts, words, grammar, discuss, challenge, wrap-up), a "Fix it" drawer
 // for live corrections. Never saved: every time it opens it is fresh, from the first step; no student picker.
 // Look: "On Air" in the B1-B2 banner colors (deep teal, mint, bulb yellow). Same clean frame as A1-A2: 735 x 860, scaled to the window, never scrolls, one part per step (Bricolage Grotesque + Outfit), 25-minute lessons,
-// with the A1-A2 annotation rail on the left (pen, text, eraser, spotlight, stamps, picture). Drawings are kept per step.
+// with the writing tools on the left (JustTalkInk.jsx, the same as the Sentenco Player's). Drawings are kept per step.
 
 const OWNER_EMAIL = "caldrin1999@gmail.com";
 
@@ -99,9 +100,13 @@ function Board() {
   const [fKind, setFKind] = useState("fix");
   const [phrOpen, setPhrOpen] = useState(false);
   const fitK = useFitScale();
-  const [tool, setTool] = useState("move");
-  const [color, setColor] = useState(INKS[0]);
-  const [stamp, setStamp] = useState(null);
+  const ink = useInk({ ink: INKS[0], look: { r: 8, rot: -6, w: 800, s: 17 }, badges: STAMPS, accent: "#2C7A6E" });
+  // Focus a card lights up one card; any other tool puts the board back.
+  useEffect(() => {
+    if (ink.s.tool === "focus") return;
+    sheetRef.current?.classList.remove("spot");
+    sheetRef.current?.querySelectorAll(".lit").forEach((x) => x.classList.remove("lit"));
+  }, [ink.s.tool]);
   const [height, setHeight] = useState(1000);
   const saidRef = useRef(null);
   const sheetRef = useRef(null);
@@ -114,7 +119,7 @@ function Board() {
   const goStep = useCallback((i) => { patch({ step: Math.max(0, Math.min(steps.length - 1, i)) }); setPhrOpen(false); }, [patch, steps.length]);
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === "Escape") { setFixOpen(false); setPhrOpen(false); setTool("move"); setStamp(null); sheetRef.current?.classList.remove("spot"); sheetRef.current?.querySelectorAll(".lit").forEach((x) => x.classList.remove("lit")); }
+      if (e.key === "Escape") { setFixOpen(false); setPhrOpen(false); }
       if (e.target.closest?.("[contenteditable], input, select, textarea")) return;
       if (page === "more" && moreN) {
         if (e.key === "ArrowRight") patch((d) => ({ mi: Math.min(moreN - 1, d.mi + 1) }));
@@ -160,23 +165,11 @@ function Board() {
   // Drawings, text and stamps belong to the part on screen: each step and each extra question has its own.
   const ak = page === "lesson" ? `s:${stepKey}` : page === "more" ? `more:${mi}` : page;
   const free = page.startsWith("p-");
-  const layer = free ? scratch : doc;
-  const pageItems = (layer.items || {})[ak] || [];
-  const pageStrokes = (layer.strokes || {})[ak] || [];
-  const setLayer = (fn) => (free ? setScratch((x) => ({ ...x, ...fn(x) })) : patch(fn));
-  const setItems = (list) => setLayer((d) => ({ items: { ...(d.items || {}), [ak]: list } }));
   const addPage = () => { const id = `p-${uid()}`; setScratch((x) => ({ ...x, pages: [...x.pages, id] })); setPage(id); };
-  const closePage = (id) => { setScratch((x) => { const strokes = { ...x.strokes }, items = { ...x.items }; delete strokes[id]; delete items[id]; return { pages: x.pages.filter((p) => p !== id), strokes, items }; }); if (page === id) setPage("lesson"); };
+  const closePage = (id) => { ink.api.drop(id); setScratch((x) => ({ ...x, pages: x.pages.filter((p) => p !== id) })); if (page === id) setPage("lesson"); };
   function clearSpot() { sheetRef.current?.classList.remove("spot"); sheetRef.current?.querySelectorAll(".lit").forEach((x) => x.classList.remove("lit")); }
-  function pickTool(id) { setTool(tool === id && id !== "move" ? "move" : id); setStamp(null); if (id !== "spot") clearSpot(); }
   function onSheetClick(e) {
-    if (e.target.closest(".item")) return;
-    const el = sheetRef.current, r = el.getBoundingClientRect();
-    const k = el.offsetWidth ? r.width / el.offsetWidth : 1; // the frame is scaled, so screen pixels become board pixels
-    const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
-    if (tool === "text") { setItems([...pageItems, { id: uid(), type: "txt", x: x - 10, y: y - 18, text: "", focus: true }]); setTool("move"); }
-    else if (tool === "stamp" && stamp) { setItems([...pageItems, { id: uid(), type: "stamp", x: x - 60, y: y - 18, text: stamp[0], bg: stamp[1] }]); setTool("move"); setStamp(null); }
-    else if (tool === "spot") {
+    if (ink.s.tool === "focus") {
       const hit = e.target.closest(".stack, .wcard, .rule, .act-box, .sticky-wrap, .notes, .words, .lines, .fixes, .fu-wrap, .tf-card");
       const already = hit?.classList.contains("lit");
       clearSpot();
@@ -184,7 +177,7 @@ function Board() {
     }
   }
   function addPicture(file) {
-    readPhoto(file, (src) => { setItems([...pageItems, { id: uid(), type: "img", x: 60, y: 120, w: 300, src }]); setTool("move"); });
+    readPhoto(file, (src) => ink.api.addImage(src));
   }
   const popup = stepKey === "facts" ? B1_REACT : stepKey === "discuss" ? phrases : [];
   const phrBtn = <button type="button" className="phr-btn" aria-expanded={phrOpen} onClick={() => setPhrOpen(!phrOpen)}><Ms n="chat" />Useful phrases</button>;
@@ -498,25 +491,13 @@ function Board() {
         </div>
       </header>
 
-        <div className="rail" role="toolbar" aria-label="Board tools">
-          {[["move", "arrow_selector_tool", "Select"], ["pen", "stylus", "Pen"], ["text", "text_fields", "Text"], ["eraser", "ink_eraser", "Eraser"]].map(([id, ic, label]) => (
-            <button type="button" key={id} className={`tl${tool === id ? " on" : ""}`} onClick={() => pickTool(id)}><Ms n={ic} />{label}</button>
-          ))}
-          <div className="inks">{INKS.map((c) => <button type="button" key={c} className={`dot${color === c ? " on" : ""}`} style={{ background: c }} aria-label="Ink color" onClick={() => { setColor(c); setTool("pen"); }} />)}</div>
-          <hr />
-          <button type="button" className={`tl${tool === "spot" ? " on" : ""}`} onClick={() => { if (tool === "spot") { setTool("move"); clearSpot(); } else setTool("spot"); }}><Ms n="highlight" />Spotlight</button>
-          <div className="stamps">{STAMPS.map((st) => <button type="button" key={st[0]} className={`stmp${stamp?.[0] === st[0] ? " on" : ""}`} style={{ background: st[1] }} onClick={() => { setStamp(st); setTool("stamp"); }}>{st[0].replace(" point!", "!").replace(" phrase!", "!")}</button>)}</div>
-          <hr />
-          <label className="tl"><Ms n="add_photo_alternate" />Picture<input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture(f); }} /></label>
-          <button type="button" className="tl" onClick={() => setLayer((d) => ({ strokes: { ...(d.strokes || {}), [ak]: [] }, items: { ...(d.items || {}), [ak]: [] } }))}><Ms n="mop" />Clear</button>
-        </div>
+        <div className="rail" role="toolbar" aria-label="Board tools"><InkRail ink={ink} onPicture={addPicture} /></div>
 
-          <section ref={sheetRef} className={`sheet${free ? " free" : ""}`} onClick={onSheetClick} style={{ cursor: tool === "text" ? "text" : tool === "stamp" ? "copy" : tool === "spot" ? "zoom-in" : undefined }}>
+          <section ref={sheetRef} className={`sheet${free ? " free" : ""}`} onClick={onSheetClick}>
             {free
               ? <div className="free-hint"><b>Page {scratch.pages.indexOf(page) + 1}</b></div>
               : <FitBox key={ak}><div className="lesson anim">{page === "more" ? MorePage() : View()}</div></FitBox>}
-            <Ink strokes={pageStrokes} tool={tool} color={color} height={height} onStroke={(st) => setLayer((d) => ({ strokes: { ...(d.strokes || {}), [ak]: [...((d.strokes || {})[ak] || []), st] } }))} />
-            <Items items={pageItems} tool={tool} onChange={setItems} />
+            <InkLayer ink={ink} height={height} pageKey={ak} />
           </section>
 
       {phrOpen && popup.length > 0 && page === "lesson" && (
